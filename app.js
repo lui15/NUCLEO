@@ -41,11 +41,11 @@ const fechaC = (s) => (s ? new Date(String(s).slice(0, 10) + 'T12:00').toLocaleD
 const hora = (s) => (s ? String(s).slice(0, 5) : '');
 const diasDesde = (iso) => Math.floor((HOY - new Date(iso)) / 86400000);
 const TIPO = { mudanza: 'Mudanza', reforma: 'Reforma', montaje: 'Montaje' };
-const COL_TIPO = { mudanza: '--s1', reforma: '--s2', montaje: '--s3' };
+const COL_TIPO = { mudanza: '--c-mud', reforma: '--c-obra', montaje: '--c-arma' }; // R14: un color fijo por negocio
 const ESTADO = { pendiente: 'Pendiente', confirmado: 'Confirmado', en_curso: 'En curso', pendiente_revision: 'En revisión', finalizado: 'Finalizado', cancelado: 'Cancelado' };
 const ROL = { admin: 'Administrador', secretaria: 'Secretaría', encargado: 'Encargado', ayudante: 'Ayudante' };
 const WEB = { mudanzas360: 'Mudanzas360', obralocalmadrid: 'ObraLocal Madrid', armamuebles: 'ArmaMuebles', tramo: 'Tramo' };
-const COL_WEB = { mudanzas360: '--s1', obralocalmadrid: '--s2', armamuebles: '--s3', tramo: '--s7' };
+const COL_WEB = { mudanzas360: '--c-mud', obralocalmadrid: '--c-obra', armamuebles: '--c-arma', tramo: '--s7' };
 const WEB_TIPO = { mudanzas360: 'mudanza', obralocalmadrid: 'reforma', armamuebles: 'montaje' };
 const GASTO = { sueldos: 'Sueldos y pagos al equipo', pago_vehiculo: 'Pago de vehículo', combustible: 'Combustible', material: 'Material', herramientas: 'Herramientas', mantenimiento: 'Mantenimiento', peajes_parking: 'Peajes y parking', alquiler_equipo: 'Alquiler de equipo', otros: 'Otros' };
 const COL_GASTO = { sueldos: '--s5', otros: '--s2', combustible: '--s1', material: '--s3', herramientas: '--s4', pago_vehiculo: '--s7', mantenimiento: '--s5', peajes_parking: '--s6', alquiler_equipo: '--s8' };
@@ -483,6 +483,7 @@ const cambio = (a, b, o = {}) => {
   if (!b) return '';
   if (o.mes && o.mes === MES_ACT) return `<span class="mut">· ${esc(mesCorto(shiftMes(o.mes, -1)))}: ${eur(b)}</span>`;
   const d = Math.round(((a - b) / b) * 100), bueno = o.menosEsMejor ? d <= 0 : d >= 0;
+  if (d === 0) return '<span class="chip-igual">= igual</span>';
   return `<span class="${bueno ? 'chip-up' : 'chip-down'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} %</span>`;
 };
 const head = (t, sub, extra = '') => `<div class="topbar"><div><h1>${t}</h1><div class="sub">${sub}</div></div><div class="row">${extra}</div></div>`;
@@ -663,7 +664,7 @@ function metaHTML(e) {
   const falta = Math.max(0, obj - e.ing);
   const pt = meta.por_tipo || {};
   return `<section class="card meta-card"><div class="card-h"><div><h2>🎯 Meta de ${esc(mesLabel(mesFin))}: ${eur(obj)}</h2><div class="sub">${esc(meta.nota || 'Ingresos de trabajos finalizados')}</div></div><button class="btn2 sm" data-act="fijarMeta">Cambiar</button></div>
-    <div class="row" style="gap:22px;flex-wrap:wrap;align-items:center">${anillo(pctAct, `${Math.round(pctAct)} %`, 'conseguido', pctAct >= ritmo ? '--s3' : '--s2', 150)}
+    <div class="row" style="gap:22px;flex-wrap:wrap;align-items:center">${anillo(pctAct, `${Math.round(pctAct)} %`, 'conseguido', pctAct >= ritmo ? '--s3' : '--acc', 150)}
       <div class="grow" style="min-width:240px">
         <div class="meta-barra"><span style="width:${pctAct}%"></span><i style="left:${Math.min(100, conAbiertos)}%" title="Con lo agendado"></i><b style="left:${ritmo}%" title="Ritmo del mes"></b></div>
         <p class="sm" style="margin:10px 0 4px"><b>${eur(e.ing)}</b> de ${eur(obj)} · faltan <b>${eur(falta)}</b>. ${esc(va)}</p>
@@ -778,7 +779,7 @@ function vSolicitudes() {
   const rsWeb = rs;
   if (solFilter === 'pendientes') rs = rs.filter((r) => !r.reviewed_at); else if (solFilter === 'revisadas') rs = rs.filter((r) => r.reviewed_at);
   // tarjetas por web, como en GESTION-TRABAJO
-  const WEBS_SOL = [['mudanzas360', 'Mudanzas360', '🚚', '#2563eb'], ['obralocalmadrid', 'ObraLocal Madrid', '🏗️', '#e5484d'], ['armamuebles', 'ArmaMuebles', '🛠️', '#e08a12']];
+  const WEBS_SOL = [['mudanzas360', 'Mudanzas360', '🚚', 'var(--c-mud)'], ['obralocalmadrid', 'ObraLocal Madrid', '🏗️', 'var(--c-obra)'], ['armamuebles', 'ArmaMuebles', '🛠️', 'var(--c-arma)']];
   const ini7 = dAdd(HOYS, -6);
   const cuenta = (L) => ({ hoy: L.filter((r) => r.created_at.slice(0, 10) === HOYS).length, semana: L.filter((r) => r.created_at.slice(0, 10) >= ini7).length, pend: L.filter((r) => !r.reviewed_at).length, total: L.length, ult: L.map((r) => r.created_at).sort().pop() });
   const tot = cuenta(D.requests);
@@ -1372,12 +1373,12 @@ function flujoCuentasHTML(M) {
   const agrupa = (arr) => Object.entries(arr.reduce((a, m) => { const k = etiqueta(m); a[k] = (a[k] || 0) + Math.abs(n(m.importe)); return a; }, {})).map(([label, val]) => ({ label, val: r2(val) })).sort((a, b) => b.val - a.val);
   const ent = agrupa(L.filter((m) => m.importe > 0 && m.destino !== 'transferencia')), sal = agrupa(L.filter((m) => m.importe < 0 && m.destino !== 'transferencia'));
   const tE = r2(ent.reduce((a, x) => a + x.val, 0)), tS = r2(sal.reduce((a, x) => a + x.val, 0));
-  const barras2 = (arr, tot, col) => arr.length ? arr.slice(0, 9).map((x) => `<div class="fl-i"><span class="sm">${esc(x.label)}</span><b class="num">${eur(x.val)}</b><div class="fl-b"><span style="width:${tot ? (x.val / tot) * 100 : 0}%;background:${col}"></span></div></div>`).join('') : '<div class="empty">Nada este mes.</div>';
+  const barras2 = (arr, tot, col, signo = '') => arr.length ? arr.slice(0, 9).map((x) => `<div class="fl-i"><span class="sm">${esc(x.label)}</span><b class="num">${signo}${eur(x.val)}</b><div class="fl-b"><span style="width:${tot ? (x.val / tot) * 100 : 0}%;background:${col}"></span></div></div>`).join('') : '<div class="empty">Nada este mes.</div>';
   const mesesOpc = [MES_ACT, shiftMes(MES_ACT, -1), shiftMes(MES_ACT, -2)];
   return `<section class="card mt"><div class="card-h"><div><h2>De dónde entra y a dónde va</h2><div class="sub">${bancoFiltro === 'todos' ? 'Tus dos bancos' : esc(bancoFiltro)} · sin contar lo que pasas de una cuenta a otra</div></div>
     <div class="tabs">${mesesOpc.map((m) => `<button data-ctames="${m}" class="${mes === m ? 'on' : ''}">${esc(cap(mesLabel(m).split(' ')[0]))}</button>`).join('')}</div></div>
-    <div class="grid g2"><div class="fl ent"><div class="fl-cab"><span>↗ Entra</span><b class="num pos">${eur(tE)}</b></div>${barras2(ent, tE, '#1baf7a')}</div>
-    <div class="fl sal"><div class="fl-cab"><span>↘ Sale</span><b class="num neg">${eur(tS)}</b></div>${barras2(sal, tS, '#d03b3b')}</div></div>
+    <div class="grid g2"><div class="fl ent"><div class="fl-cab"><span>↗ Entra</span><b class="num pos">${eur(tE)}</b></div>${barras2(ent, tE, 'var(--ok-t)', '+')}</div>
+    <div class="fl sal"><div class="fl-cab"><span>↘ Sale</span><b class="num neg">${eur(tS)}</b></div>${barras2(sal, tS, 'var(--mal-t)', '−')}</div></div>
     <div class="fl-neto">Te queda este mes en ${bancoFiltro === 'todos' ? 'tus cuentas' : esc(bancoFiltro)}: <b class="num ${tE - tS < 0 ? 'neg' : 'pos'}">${eur(r2(tE - tS))}</b></div></section>`;
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ctames]'); if (b) { cuentasMes = b.dataset.ctames; render(); } });
@@ -1435,11 +1436,11 @@ function vBanco() {
   const top = Object.entries(M.filter((m) => m.importe < 0 && !['transferencia', 'ignorar', 'casa'].includes(m.destino)).reduce((a, m) => { const k = (m.contraparte || m.concepto || '—').slice(0, 40); a[k] = (a[k] || 0) + Math.abs(n(m.importe)); return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, val]) => ({ label, val: r2(val), col: '--s2' }));
   const mov = (m) => `<div class="bmov ${m.importe < 0 ? 'sal' : 'ent'}" style="--bk:${BK[bkDe(m.banco)].col}"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mov-tag ${m.importe < 0 ? 'sal' : 'ent'}">${m.importe < 0 ? '↘ Salida' : '↗ Entrada'}</span>${bkChip(m.banco)}<b>${esc(m.contraparte || m.concepto || 'Movimiento')}</b></div><div class="xs mut" style="margin-top:3px">${esc(fecha(m.fecha))}${m.cuenta_nombre ? ' · ' + esc(m.cuenta_nombre) : ''}${m.contraparte && m.concepto ? ' · ' + esc(m.concepto) : ''}</div></div><span style="font-size:18px">${importeHTML(n(m.importe))}</span></div>${formMovBanco(m)}</div>`;
   return `${srcErr('banco')}${head('Mis cuentas', act.length ? `${act.length} ${act.length === 1 ? 'banco conectado' : 'bancos conectados'} · solo lectura · se sincroniza solo 2 veces al día` : 'Lo que tienes en cada banco y de dónde entra cada cosa · con los extractos de Santander e Imagin', act.length ? '<button class="btn2" data-act="bancoSync">↻ Sincronizar ahora</button>' : '')}
-  ${tocaExt.length ? `<div class="banner" style="background:linear-gradient(135deg,#3a1d12,#7a3417)"><span class="b-ic">📄</span><div class="grow"><b>Pásame el extracto de ${esc(tocaExt.join(' e '))}</b><div class="mut sm">Así apunto tus últimos gastos. Abajo tienes el botón para subirlo.</div></div></div>` : ''}
+  ${tocaExt.length ? `<div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Falta el extracto de ${esc(tocaExt.join(' y de '))} para cuadrar tus cuentas.</div>${tocaExt.map((b) => `<label class="btn2 sm">${tocaExt.length > 1 ? 'Subir de ' + esc(b) : 'Subir extracto'}<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="${esc(b)}" hidden></label>`).join('')}</div>` : ''}
   <div class="bk-cab">
     ${BANCOS_EXT.map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b), sal = r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)), ent = r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0));
-      return `<button class="bk-card ${bancoFiltro === b ? 'on' : ''}" data-bkf="${bancoFiltro === b ? 'todos' : b}" style="--bk:${BK[b].col}"><span class="bk-nom">${b}</span><b class="num">${u && u.saldo_final !== null && u.saldo_final !== undefined ? eur(u.saldo_final) : '—'}</b><span class="xs">${u ? 'saldo del extracto del ' + esc(fecha(u.created_at.slice(0, 10))) : 'sin extractos aún'}</span><div class="bk-mes"><span class="pos">↗ ${eur(ent)}</span><span class="neg">↘ ${eur(sal)}</span><span class="xs">en ${esc(mesCorto(MES_ACT))}</span></div></button>`; }).join('')}
-    <div class="bk-card total"><span class="bk-nom">Total</span><b class="num">${haySaldo ? eur(saldo) : '—'}</b><span class="xs">entre tus cuentas</span><div class="bk-mes"><span class="pos">↗ ${eur(entraMes)}</span><span class="neg">↘ ${eur(gastoMes)}</span><span class="xs">en ${esc(mesCorto(MES_ACT))}</span></div>${pend.length ? `<span class="bk-pend">${pend.length} por confirmar</span>` : '<span class="xs pos">Todo apuntado ✓</span>'}</div>
+      return `<button class="bk-card ${bancoFiltro === b ? 'on' : ''}" data-bkf="${bancoFiltro === b ? 'todos' : b}" style="--bk:${BK[b].col}"><span class="bk-nom">${b}</span><b class="num">${u && u.saldo_final !== null && u.saldo_final !== undefined ? eur(u.saldo_final) : '—'}</b><span class="xs">${u ? 'saldo del extracto del ' + esc(fecha(u.created_at.slice(0, 10))) : 'sin extractos aún'}</span><div class="bk-mes"><span class="pos">+ ${eur(ent)}</span><span class="neg">− ${eur(sal)}</span><span class="xs">en ${esc(mesCorto(MES_ACT))}</span></div></button>`; }).join('')}
+    <div class="bk-card total"><span class="bk-nom">Total</span><b class="num">${haySaldo ? eur(saldo) : '—'}</b><span class="xs">entre tus cuentas</span><div class="bk-mes"><span class="pos">+ ${eur(entraMes)}</span><span class="neg">− ${eur(gastoMes)}</span><span class="xs">en ${esc(mesCorto(MES_ACT))}</span></div>${pend.length ? `<span class="bk-pend">${pend.length} por confirmar</span>` : '<span class="xs pos">Todo apuntado ✓</span>'}</div>
   </div>
   ${pend.length ? `<section class="card mt"><div class="card-h"><div><h2>❓ ¿Qué fue esto?</h2><div class="sub">Dime qué es cada uno y lo apunto donde toca. Si marcas “Recordar”, la próxima vez lo apunto solo.</div></div><span class="pill p-alta">${pend.length}</span></div><div class="grid" style="gap:10px">${pend.slice(0, 15).map(mov).join('')}</div>${pend.length > 15 ? `<p class="sm mut">Y ${pend.length - 15} más: ve confirmando y aparecerán.</p>` : ''}</section>` : ''}
   ${flujoCuentasHTML(M)}
@@ -1488,7 +1489,7 @@ function vInversiones() {
   const porMes = meses.map((m) => r2(I.filter((i) => i.fecha.startsWith(m)).reduce((a, i) => a + n(i.importe), 0)));
   const top = porCat.slice().sort((a, b) => b.val - a.val)[0];
   return `${srcErr('central')}${head('Inversiones', 'Lo que has metido en tus proyectos, vehículos, herramientas o inmuebles')}
-  ${!I.length ? '<div class="banner"><span class="b-ic">📈</span><div><b>Todavía no hay inversiones apuntadas.</b><div class="mut sm">Apunta lo que has invertido en las webs, dominios, la furgoneta, herramientas o las apps para saber qué se recupera.</div></div></div>' : ''}
+  ${!I.length ? '<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow"><b>Todavía no hay inversiones apuntadas.</b><div class="mut sm">Apunta lo que has invertido en las webs, dominios, la furgoneta, herramientas o las apps para saber qué se recupera.</div></div></div>' : ''}
   <div class="grid g4">
     ${kpi('kv', '💰', 'Total invertido', eur(tot), `${I.length} apuntes`, porMes)}
     ${kpi('kb', '📅', `En ${anio}`, eur(totA), '', porMes)}
