@@ -1285,10 +1285,7 @@ html.dark .rs.aviso{background:#2d220c;border-color:#5a4417}html.dark .rs.aviso 
 .fl-b{grid-column:1/-1;height:7px;border-radius:999px;background:var(--card);overflow:hidden}.fl-b span{display:block;height:100%;border-radius:999px}
 .fl-neto{margin-top:12px;font-size:15px;text-align:right}.fl-neto b{font-size:18px}
 
-/* El chat con los agentes ahora es en Claude: se ocultan los botones que llevaban a él (3-12-2026) */
-[data-chat] { display: none !important; }
-/* Sin motor de agentes en la página (3-12-2026): los informes y auditorías de las webs se piden en Claude */
-[data-webpide], .w-acc { display: none !important; }
+/* (paso 3) Los botones de los agentes vuelven: abren la ventana «Encargar» */
 
 
 /* ---------- Portada nueva (3-12-2026) ---------- */
@@ -1491,3 +1488,65 @@ main.anim>.grid,main.anim>section,main.anim>.banner,main.anim>.topbar,main.anim>
   .avisos,.me-menu{position:fixed;top:60px;left:12px;right:12px;width:auto;min-width:0}
   .qres{left:12px;right:12px}
 }
+
+/* =====================================================================
+   PASO 3 DEL DISEÑO FINAL (3-12-2026): Agentes con Encargar y Respuestas.
+   Apartados 6.2–6.4 y 2.4 · R3, R4, R6, R7.
+   ===================================================================== */
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.subtabs a{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--mut);font-weight:600;font-size:14px;text-decoration:none;box-shadow:none;border:1px solid var(--line)}
+.subtabs a.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.subtabs a .num{font-size:12px;opacity:.85}
+.chips-f{margin:0 0 14px;flex-wrap:wrap}
+.topbar.sub-top{margin-top:4px}.topbar.sub-top h2{font-size:20px}
+[data-chat] svg.i,[data-archivar] svg.i,#encCopiar svg.i{width:16px;height:16px}
+
+/* estado vacío (2.4) */
+.vacio{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 16px}
+.vacio-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--soft);color:var(--mut);margin-bottom:4px}
+.vacio-ic svg.i{width:24px;height:24px}
+.vacio b{font-size:16px;font-weight:600}
+.vacio>span:not(.vacio-ic){color:var(--mut);font-size:14px;max-width:420px}
+.vacio .btn2{margin-top:8px}
+
+/* Decides tú: una tarjeta por propuesta (6.3) */
+.opp-grid{align-items:start}
+.opp{display:flex;flex-direction:column;gap:8px}
+.opp-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.opp-quien{font-size:12.5px;color:var(--mut)}
+.opp-t{margin:0;font-size:16px;font-weight:600;line-height:1.35}
+.opp-d{margin:0;font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.opp.abierta .opp-d{display:block}
+.opp-mas{align-self:flex-start;font-size:12.5px}
+.opp-datos{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px}
+.opp-datos span{color:var(--mut);margin-right:6px}.opp-datos b{font-weight:600}
+.opp-bot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin-top:6px}
+.recos-v .item{gap:12px}
+
+/* Te informan y Respuestas: filas */
+.inf-lista,.resp-lista{padding:4px 16px}
+.inf-it,.resp-it{padding:12px 0;border-top:1px solid var(--line)}
+.inf-it:first-child,.resp-it:first-child{border-top:0}
+.inf-cab,.resp-cab{display:flex;align-items:flex-start;gap:10px;width:100%;padding:0;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.inf-cab .grow,.resp-cab .grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.inf-cab b,.resp-cab b{font-weight:600;font-size:14px}
+.sin-leer .inf-cab b,.sin-leer .resp-cab b{font-weight:700}
+.sin-leer .inf-cab .pill::after,.sin-leer .resp-cab .ag-q::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.inf-txt{margin:8px 0 0;white-space:pre-wrap}
+.inf-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ag-q{font-size:12.5px;color:var(--mut);white-space:nowrap;flex:none}
+.resp-cab .ag-q{min-width:120px;padding-top:2px}
+.resp-cab .pill{flex:none}
+.resp-tarde{color:var(--at-t);font-weight:600}
+.resp-det{margin:10px 0 0 130px;padding:12px 14px;background:var(--soft);border-radius:var(--r-s)}
+.resp-det p{margin:4px 0 12px}
+.resp-txt{font-size:14px;line-height:1.6;margin-top:4px}
+@media(max-width:700px){.resp-cab{flex-wrap:wrap}.resp-cab .ag-q{min-width:0;width:100%}.resp-det{margin-left:0}}
+
+/* ventana «Encargar» (6.2) */
+.enc-form textarea{font-size:16px;min-height:120px}
+.enc-nota{margin:0;font-size:12.5px;color:var(--mut)}
+.enc-bot{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+/* aviso inferior con botón (Ver, Deshacer) */
+.toast-acc{margin-left:12px;background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}

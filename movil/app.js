@@ -4,6 +4,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
+import { aprobarPropuesta, nombreAgente } from '../comun/aprobar.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -202,8 +203,8 @@ function vAjustes() {
   const voces = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
   const actual = localStorage.getItem('nv-voz') || 'Kore';
   return `<section class="pag">
-    <div class="card"><b>Voz de la directora</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
-    <div class="card"><b>Avisos</b><p class="sm mut">Los informes y propuestas te esperan en Avisos (con el número en el menú). Los avisos con el móvil bloqueado llegarán en una próxima versión.</p></div>
+    <div class="card"><b>Voz de Nova</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
+    <div class="card"><b>Avisos</b><p class="sm mut">Los informes y propuestas te esperan en Avisos (con el número en el menú).</p></div>
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     <p class="sm mut">Trabajos nuevos, solicitudes de las webs y documentos: en Núcleo del ordenador.</p></section>`;
 }
@@ -221,7 +222,7 @@ async function cargarAvisos() {
   const hace7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const [i, o, n, t] = await Promise.all([
     sb.from('cos_informes').select('id,tipo,agente,titulo,resumen,contenido,leido,created_at').order('created_at', { ascending: false }).limit(15),
-    sb.from('cos_oportunidades').select('id,titulo,agente,descripcion,beneficio,coste,riesgo,accion,created_at').eq('estado', 'nueva').order('created_at', { ascending: false }).limit(20),
+    sb.from('cos_oportunidades').select('id,titulo,agente,descripcion,beneficio,coste,riesgo,accion,web,created_at').eq('estado', 'nueva').order('created_at', { ascending: false }).limit(20),
     sb.from('cos_notas').select('id,texto,tipo,prioridad,fijada,created_at').eq('hecha', false).order('fijada', { ascending: false }).order('created_at', { ascending: false }).limit(60),
     sb.from('tareas').select('id,titulo,respuesta,hecha_at,updated_at').eq('estado', 'hecha').gte('updated_at', hace7).order('updated_at', { ascending: false }).limit(10),
   ]);
@@ -251,10 +252,15 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.abrir) { abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir; const inf = D.informes.find((x) => x.id === el.dataset.abrir); if (inf && !inf.leido) { inf.leido = true; sb.from('cos_informes').update({ leido: true }).eq('id', inf.id); } return pintar(); }
   if (el.dataset.opp) {
     el.disabled = true;
-    const { error } = await sb.from('cos_oportunidades').update({ estado: el.dataset.dec, decidida_at: new Date().toISOString() }).eq('id', el.dataset.opp);
-    if (error) { el.disabled = false; return toast('No se ha guardado: ' + errMsg(error), true); }
-    D.opps = D.opps.filter((o) => o.id !== el.dataset.opp); pintar();
-    return toast(el.dataset.dec === 'aprobada' ? 'Aprobada. Se trabaja en la próxima revisión.' : 'Rechazada.');
+    // (R7) Aprobar hace lo mismo que en el ordenador: un solo encargo y el mismo estado
+    const o = D.opps.find((x) => x.id === el.dataset.opp);
+    let quien = null;
+    try {
+      if (el.dataset.dec === 'aprobada' && o) quien = (await aprobarPropuesta(sb, o)).quien;
+      else { const { error } = await sb.from('cos_oportunidades').update({ estado: el.dataset.dec, decidida_at: new Date().toISOString() }).eq('id', el.dataset.opp); if (error) throw error; }
+    } catch (error) { el.disabled = false; return toast('No se ha guardado: ' + errMsg(error), true); }
+    D.opps = D.opps.filter((x) => x.id !== el.dataset.opp); pintar();
+    return toast(el.dataset.dec === 'aprobada' ? `Aprobada. Apuntado para ${nombreAgente(quien || 'desarrollo')}: pídeselo en Claude.` : 'Rechazada.');
   }
   if (el.dataset.hecha) { const { error } = await sb.from('cos_notas').update({ hecha: true, hecha_en: new Date().toISOString() }).eq('id', el.dataset.hecha); if (error) return toast('No se ha guardado', true); D.notas = D.notas.filter((x) => x.id !== el.dataset.hecha); pintar(); }
 });

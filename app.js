@@ -6,6 +6,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from './comun/ia-live.js?v=3';
 import { DECL_VOZ } from './comun/declaraciones.js?v=9';
+import { aprobarPropuesta, nombreAgente } from './comun/aprobar.js?v=1';
 
 const TRAMO = { url: 'https://cheyhtidyfthlgodzrhh.supabase.co', key: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' };
 const SOL = { url: 'https://obdetimymgchgqnlxbew.supabase.co', key: 'sb_publishable_vGYxgkMKDNJr1G0aq7vBMQ_lLUQfJqn' };
@@ -53,9 +54,10 @@ const INV_CAT = { proyecto: 'Proyectos', vehiculo: 'Vehículos', herramientas: '
 const COL_INV = { proyecto: '--s7', vehiculo: '--s1', herramientas: '--s4', marketing: '--s2', inmueble: '--s3', formacion: '--s5', otros: '--s8' };
 const PALETA = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
 
-function toast(msg, bad) {
+function toast(msg, bad, accion) {
   const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
-  clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast'; }, 3200);
+  if (accion) { const b = document.createElement('button'); b.className = 'toast-acc'; b.textContent = accion.texto; b.onclick = () => { t.className = 'toast'; accion.hacer(); }; t.append(' ', b); }
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast'; }, accion ? 6000 : 3200);
 }
 function errMsg(e) {
   const m = e?.message || String(e || 'Error');
@@ -889,7 +891,7 @@ function analisisWeb(s) {
   return `<div class="wi">
     <div class="row between" style="gap:8px;align-items:baseline"><h3 style="margin:0">Informe de ${esc(inf ? nomAg(inf.agente) : 'SEO')}</h3>${inf ? `<span class="xs mut">${esc(fechaCorta(inf.created_at))}${inf.periodo ? ' · ' + esc(inf.periodo) : ''}</span>` : ''}</div>
     ${inf ? `<p class="sm wi-res">${esc(inf.resumen)}</p>${bloque('Cómo va', inf.como_va)}${bloque('Qué ha cambiado', inf.que_cambio)}${bloque('Por qué búsquedas llega la gente', inf.busquedas)}${bloque('Qué hacer', inf.que_hacer)}${inf.informe ? `<button class="btn2 sm" data-webinf="${esc(inf.id)}" style="margin-top:8px">Leer el informe completo</button>` : ''}`
-      : '<p class="sm mut">Aún no hay informe de esta web. SEO lo deja en su turno de los martes, o pídeselo ahora.</p>'}
+      : '<p class="sm mut">Aún no hay informe de esta web. Pídeselo a SEO en Claude cuando quieras. Usa «Encargar a SEO».</p>'}
     ${ops.length ? `<div class="wi-b"><b class="xs">Propuestas para esta web</b>${ops.map((o) => `<a class="wi-op" href="#propuestas"><span class="sm">${esc(o.titulo)}</span><span class="pill ${o.estado === 'nueva' || o.estado === 'para_subir' ? 'p-media' : ''}">${estado(o)}</span></a>`).join('')}</div>` : ''}
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn2 sm" data-webpide="${esc(k)}:seo">📊 Pedir informe nuevo</button><button class="btn2 sm" data-webpide="${esc(k)}:auditoria">🔍 Auditar esta web</button></div>
   </div>`;
@@ -899,11 +901,7 @@ async function pedirWeb(k, quien) {
   const txt = quien === 'auditoria'
     ? `Auditoría completa de ${nombre}, pedida por Luis: qué falla, qué funciona y cómo arreglarlo (técnico, contenido, SEO, velocidad, móvil, conversión: WhatsApp y llamada visibles). Usa las compilaciones locales y git (WEBS DE TRABAJO), pocas peticiones en directo. Si necesitas a SEO o Desarrollo, pídeselo como subtrabajo. Cada arreglo, como propuesta con web = '${k}' (así Luis puede darle a «Dale» y Desarrollo lo prepara). Deja el resumen en cos_web_informes (tipo auditoria${k === 'todas' ? ', una fila por web' : ''}) y tu informe en la respuesta.`
     : `Informe nuevo de ${nombre}, pedido por Luis: cómo va, qué ha cambiado, por qué búsquedas llega la gente y qué hacer. Guárdalo en cos_web_informes (tipo a_demanda${k === 'todas' ? ', una fila por web' : ''}) y resúmelo en tu respuesta.`;
-  try {
-    const n = await encargar(quien, txt, 'panel', [], { titulo: quien === 'auditoria' ? `Auditoría de ${nombre.split(' (')[0]}` : `Informe de ${nombre.split(' (')[0]}` });
-    ponerATrabajar(quien, { encargo: n.id, motivo: 'encargo' }, true);
-    toast(`${quien === 'auditoria' ? '🔍 Auditoría' : '📊 SEO'} se pone con ello. Lo verás en Agentes › Tus pedidos y aquí debajo de la web.`);
-  } catch (e) { toast(errMsg(e), true); }
+  formEncargo(quien, txt, quien === 'auditoria' ? `Auditoría de ${nombre.split(' (')[0]}` : `Informe de ${nombre.split(' (')[0]}`);
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-webpide]'); if (b) { const [k, q] = b.dataset.webpide.split(':'); return pedirWeb(k, q); }
@@ -932,10 +930,10 @@ function vAnuncios() {
   const ops = (D.opps || []).filter((o) => re.test(`${o.titulo} ${o.descripcion} ${o.area}`) && !['descartada', 'rechazada'].includes(o.estado));
   const trabajos = (D.encargos || []).filter((e) => e.agente === 'marketing' && e.respuesta && re.test(`${e.titulo} ${e.texto} ${e.respuesta}`)).slice(0, 4);
   const infs = (D.informes || []).filter((r) => /marketing/i.test(r.agente) && !r.archivado).slice(0, 3);
-  return `${head('Anuncios', 'Google Ads, anuncios en Maps, Servicios Locales y Meta. Lo lleva tu agente Marketing y Anuncios: nada se activa ni se paga sin tu sí.', '<button class="btn" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: qué web, qué búsquedas, zona, presupuesto de prueba y cómo medir los contactos. ">📣 Pedir plan de anuncios</button>')}
+  return `${head('Anuncios', 'Google Ads, anuncios en Maps, Servicios Locales y Meta. Lo lleva tu agente Marketing y Anuncios: nada se activa ni se paga sin tu sí.', '<button class="btn" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: qué web, qué búsquedas, zona, presupuesto de prueba y cómo medir los contactos. "><svg class="i"><use href="#i-agentes"/></svg>Encargar plan de anuncios a Marketing</button>')}
   <section class="an-cab"><div><span class="xs">Campañas activas</span><b class="num">0</b><span class="xs">no hay anuncios en marcha</span></div><div><span class="xs">Gastado este mes</span><b class="num">0 €</b><span class="xs">sin gasto publicitario</span></div><div><span class="xs">Contactos por anuncios</span><b class="num">—</b><span class="xs">se medirán al activar alguno</span></div></section>
   <div class="grid g2 mt">
-    ${card('Propuestas de anuncios', ops.length ? `${ops.length} de tus agentes` : 'Ninguna todavía', ops.length ? `<div class="list">${ops.slice(0, 6).map((o) => `<div class="item" style="align-items:flex-start"><span class="ico">📣</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(EST_OPP[o.estado]?.[0] || o.estado)}${o.coste ? ' · coste: ' + esc(o.coste) : ''}</div></div><button class="btn2 sm" data-chat="marketing" data-tema="${esc(`Sobre la propuesta «${o.titulo}»: `)}">Hablarlo</button></div>`).join('')}</div>` : '<div class="empty">Pídele a Marketing y Anuncios un plan con el botón de arriba.</div>')}
+    ${card('Propuestas de anuncios', ops.length ? `${ops.length} de tus agentes` : 'Ninguna todavía', ops.length ? `<div class="list">${ops.slice(0, 6).map((o) => `<div class="item" style="align-items:flex-start"><span class="ico">📣</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(EST_OPP[o.estado]?.[0] || o.estado)}${o.coste ? ' · coste: ' + esc(o.coste) : ''}</div></div><button class="btn2 sm" data-chat="marketing" data-tema="${esc(`Sobre la propuesta «${o.titulo}»: `)}">Encargar a Marketing</button></div>`).join('')}</div>` : vacio('i-megafono', 'Sin conectar', 'Conecta Google Ads o Meta, o pídele un plan a Marketing.', '<button class="btn2" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: ">Encargar a Marketing</button>'))}
     ${card('Lo último de Marketing y Anuncios', '', (trabajos.length || infs.length) ? `<div class="list">${trabajos.map((e) => `<button class="item" data-trabajo="${esc(e.id)}" style="width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;align-items:flex-start"><span class="ico">💬</span><div class="grow"><b class="sm">${esc(e.titulo || limpio(e.texto).slice(0, 70))}</b><div class="xs mut">${esc(limpio(e.respuesta).slice(0, 160))}</div></div></button>`).join('')}${infs.map((r) => `<button class="item" data-inf="${esc(r.id)}" style="width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer"><span class="ico">📄</span><div class="grow"><b class="sm">${esc(r.titulo)}</b><div class="xs mut">${esc(r.resumen || '')}</div></div></button>`).join('')}</div>` : '<div class="empty">Aún no ha trabajado en anuncios.</div>', '<a class="sm" href="#agentes" data-chat="marketing">Abrir su chat</a>')}
   </div>
   <p class="xs mut" style="margin-top:12px">Cuando tengas campañas en Google Ads o Meta, aquí verás cada una con su gasto, clics, contactos y coste por contacto. Para eso hará falta conectar esas cuentas (lo hacemos juntos cuando quieras).</p>`;
@@ -1780,17 +1778,24 @@ function vTorre() {
 }
 
 // ----- encargar algo a mano -----
-function formEncargo(clave) {
-  const a = agentes().find((x) => x.clave === clave);
-  abrirModal(`<h2>📋 Encargo para ${esc(a?.nombre || clave)}</h2><p class="sm mut">${esc(a?.funcion || '')}</p>
-    <form id="encForm" class="form" style="margin-top:12px"><label class="full">Qué quieres que haga<textarea id="encTxt" rows="4" maxlength="4000" required placeholder="Ej. Prepárame 3 anuncios de Google para mudanzas en Madrid con presupuesto de 5 € al día"></textarea></label>
-    <label class="full chkrow"><input id="encYa" type="checkbox" checked> Que se ponga a trabajar ahora</label>
-    <div class="full row"><button class="btn">Encargar</button><button type="button" class="btn2" data-act="cerrar">Cancelar</button></div></form>`);
-  $('encForm').onsubmit = async (ev) => {
-    ev.preventDefault(); const t = $('encTxt').value.trim(); if (t.length < 3) return;
-    try { await encargar(clave, t, 'panel'); cerrarModal(); toast('Encargo apuntado.'); if ($('encYa')?.checked) ponerATrabajar(clave); else render(); }
-    catch (err) { toast('No se pudo: ' + errMsg(err), true); }
+function formEncargo(clave, tema = '', titulo = '') {
+  const a = agentes().find((x) => x.clave === clave) || agentePorNombre(clave), nom = a?.nombre || nombreAgente(clave);
+  abrirModal(`<h2>Encargar a ${esc(nom)}</h2>
+    <form id="encForm" class="form enc-form" style="margin-top:12px"><label class="full">Qué necesitas<textarea id="encTxt" rows="5" maxlength="4000" required placeholder="Ej. Prepárame 3 anuncios de Google para mudanzas en Madrid con presupuesto de 5 € al día">${esc(tema)}</textarea></label>
+    <p class="full enc-nota">Lo hará cuando abras su chat en Claude. La respuesta saldrá en Agentes › Respuestas.</p>
+    <div class="full row enc-bot"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button type="button" class="btn2" id="encCopiar"><svg class="i"><use href="#i-copiar"/></svg>Copiar para Claude</button><button class="btn">Encargar</button></div></form>`);
+  const ta = $('encTxt'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const guardar = async (copiar) => {
+    const t = ta.value.trim(); if (t.length < 3) { ta.reportValidity(); return; }
+    try {
+      await encargar(a?.clave || clave, t, 'panel', [], titulo ? { titulo } : {});
+      if (copiar) { try { await navigator.clipboard.writeText(`${nom}, ${t}`); } catch { /* el navegador no deja copiar */ } }
+      cerrarModal(); render();
+      toast(copiar ? `Copiado. Pégaselo a ${nom} en Claude.` : `Apuntado para ${nom}. Pídeselo en Claude.`, false, { texto: 'Ver', hacer: () => { ageTab = 'respuestas'; location.hash = '#respuestas'; } });
+    } catch (err) { toast('No se pudo: ' + errMsg(err), true); }
   };
+  $('encForm').onsubmit = (ev) => { ev.preventDefault(); guardar(false); };
+  $('encCopiar').onclick = () => guardar(true);
 }
 
 // ----- chat con cada agente (Gemini hace de ese agente; los acuerdos se convierten en encargos) -----
@@ -1845,7 +1850,7 @@ function dictarChatAgente() {
 }
 document.addEventListener('click', (e) => {
   const tr = e.target.closest('[data-trabajar]'); if (tr) { e.preventDefault(); return ponerATrabajar(tr.dataset.trabajar, tr.dataset.todos ? { pedido: 'Revisión general: mira avisos, propuestas y encargos de todos, detecta lo urgente o lo contradictorio, encarga a quien haga falta (sin lanzar a todos) y dame el resumen.' } : {}); }
-  const ch = e.target.closest('[data-chat]'); if (ch) return irAlChat(ch.dataset.chat, ch.dataset.tema || '');
+  const ch = e.target.closest('[data-chat]'); if (ch) return formEncargo(ch.dataset.chat, ch.dataset.tema || '');
   const en = e.target.closest('[data-encargar]'); if (en) return formEncargo(en.dataset.encargar);
   const sa = e.target.closest('[data-agsel]'); if (sa) { e.stopPropagation(); agenteSel = sa.dataset.agsel; if (sa.dataset.agplanta) plantaSel = sa.dataset.agplanta; fichaTab = 'resumen'; return render(); }
   if (e.target.closest('[data-chatcerrar]')) { $('chatAg')?.remove(); CHAT_AG.dir?.cerrar(); CHAT_AG.dir = null; CHAT_AG.clave = null; return; }
@@ -2049,7 +2054,7 @@ const HERR_VOZ = {
   },
   async poner_a_trabajar({ agente }) {
     const a = agentePorNombre(agente); if (!a) return { error: 'No encuentro a ese agente.' };
-    await ponerATrabajar(a.clave); return { ok: true, nota: `${a.nombre} se ha puesto a trabajar. Tarda unos minutos; avisará al terminar.` };
+    return { ok: true, nota: `Apuntado para ${a.nombre}: lo hará cuando Luis abra su chat en Claude.` };
   },
   buscar_documentos(a) { const r = HERRAMIENTAS.buscar_documentos(a); return JSON.parse(enmascarar(JSON.stringify(r))); },
   ver_avisos() {
@@ -2240,7 +2245,7 @@ function botonPrincipal() {
 
 function vDirectora() {
   return `<div class="gem">
-    <div class="gem-cab"><span class="gem-titulo">Nova <small>Gemini</small></span>${DIR.msgs.length ? '<button class="btn2 sm" data-gem="nueva">Nueva conversación</button>' : ''}</div>
+    <div class="gem-cab"><span class="gem-titulo">Nova</span>${DIR.msgs.length ? '<button class="btn2 sm" data-gem="nueva">Nueva conversación</button>' : ''}</div>
     <div class="gem-hilo" id="gemHilo">${hiloHTML()}</div>
     <div class="gem-abajo">
       <div class="gem-estado" id="gemEstado" aria-live="polite"></div>
@@ -2254,7 +2259,7 @@ function vDirectora() {
       <p class="gem-nota">Lo que apunte o mande te lo enseña y solo lo guarda cuando le dices que sí. Lo que subas con + va a tu Segundo cerebro, en este ordenador.</p>
     </div>
     <div class="vivo-capa" id="vivoCapa" hidden data-estado="${DIR.estado}">
-      <div class="vivo-top"><span>Directora · en directo</span></div>
+      <div class="vivo-top"><span>Nova · en directo</span></div>
       <div class="orbe" id="orbe"><i></i><i></i><i></i><span class="nucleo"></span></div>
       <div class="vivo-estado" id="vivoEstado" aria-live="polite"></div>
       <div class="vivo-ctrl"><button class="redondo" id="vivoMute" data-gem="mute" aria-label="Silenciar micrófono">${SVG_MIC}</button><button class="colgar" data-gem="colgar" aria-label="Terminar la conversación">✕</button></div>
@@ -2287,31 +2292,44 @@ const EST_MEJ = { pendiente: 'Pendiente', en_curso: 'En curso', hecha: 'Hecha', 
 const ORD_EST = { pendiente: 0, en_curso: 1, hecha: 2, descartada: 3 }, ORD_PRI = { alta: 0, media: 1, baja: 2 };
 // ================= propuestas de los agentes (oportunidades + informes) =================
 let propTab = 'nuevas';
-const EST_OPP = { nueva: ['Pendiente', 'est-test'], aprobada: ['Aprobada', 'est-on'], en_ejecucion: ['En preparación', 'est-test'], para_subir: ['¿Lo subo?', 'est-test'], publicando: ['Publicando…', 'est-test'], publicada: ['Publicada', 'est-on'], hecha: ['Completada', 'est-on'], fallida: ['Fallida', 'p-alta'], cancelada: ['Cancelada', ''], rechazada: ['Rechazada', ''], descartada: ['Descartada', ''] };
+const EST_OPP = { nueva: ['Por decidir', 'est-atencion'], aprobada: ['Aprobada · esperando en Claude', 'est-info'], en_ejecucion: ['Aprobada · esperando en Claude', 'est-info'], para_subir: ['Lista para subir', 'est-atencion'], publicando: ['Subida pedida · esperando en Claude', 'est-info'], publicada: ['Hecha', 'est-bien'], hecha: ['Hecha', 'est-bien'], fallida: ['No salió · ver motivo', 'est-mal'], cancelada: ['Rechazada', 'est-neutro'], rechazada: ['Rechazada', 'est-neutro'], descartada: ['Rechazada', 'est-neutro'] };
 const NIV = { baja: 1, bajo: 1, media: 2, medio: 2, alta: 3, alto: 3 };
 const fechaCorta = (d) => (d ? new Date(String(d).length === 10 ? d + 'T12:00' : d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '');
 function oppHTML(o) {
-  const chip = (lab, v) => (v ? `<span class="pill">${lab}: <b>${esc(v)}</b></span>` : '');
-  const quienHace = o.web ? 'Desarrollo' : (o.agente || 'el agente');
-  const botones = o.estado === 'nueva'
-    ? `<button class="btn" data-opp="${o.id}:aprobada">${o.web ? '✓ Dale: que lo prepare Desarrollo' : '✓ Aprobar y que empiece'}</button><button class="btn2" data-opp="${o.id}:rechazada">Rechazar</button><button class="btn2" data-chat="${esc(agentePorNombre(o.agente)?.clave || 'director')}" data-tema="${esc(`Sobre tu propuesta «${o.titulo}»: `)}">💬 Hablarlo en el chat</button>`
-    : ['aprobada', 'en_ejecucion'].includes(o.estado) ? `<span class="xs mut">🚀 En marcha: lo está haciendo ${esc(quienHace)}. Te aviso cuando esté.</span><button class="btn2" data-opp="${o.id}:cancelada">Cancelar</button>`
-    : o.estado === 'para_subir' ? `<button class="btn" data-opp="${o.id}:publicando">🚀 Súbelo a la web</button><button class="btn2" data-chat="desarrollo">💬 Pedir cambios</button><button class="btn2" data-opp="${o.id}:cancelada">Descartar</button>`
-    : o.estado === 'publicando' ? '<span class="xs mut">⏳ Desarrollo lo está publicando. Hostinger tarda unos 5 minutos.</span>'
-    : o.estado === 'publicada' && o.url_publicada ? `<a class="btn2" href="${esc(o.url_publicada)}" target="_blank" rel="noopener">Ver en la web ↗</a>` : '';
-  const preparado = o.preparado && ['para_subir', 'publicando', 'publicada'].includes(o.estado)
-    ? `<div class="sm opp-prep"><b>🛠️ Preparado por Desarrollo${o.rama ? ` · rama <code>${esc(o.rama)}</code>` : ''}:</b><div style="white-space:pre-wrap;margin-top:4px">${esc(o.preparado)}</div>${o.rama ? `<div class="xs" style="margin-top:6px">${repos(o.web).map((r) => `<a href="https://github.com/lui15/${r}/compare/main...${encodeURIComponent(o.rama)}" target="_blank" rel="noopener">Ver los cambios en GitHub (${r}) ↗</a>`).join(' · ')}</div>` : ''}${o.commit ? `<div class="xs mut">Commit ${esc(o.commit)}</div>` : ''}</div>` : '';
+  const ag = agentePorNombre(o.agente), nom = ag?.nombre || o.agente || 'el agente', clave = ag?.clave || 'director';
+  const [txt, cls] = EST_OPP[o.estado] || [o.estado, 'est-neutro'];
+  const enc = `<button class="btn2 sm" data-chat="${esc(clave)}" data-tema="${esc(`Sobre tu propuesta «${o.titulo}»: `)}"><svg class="i"><use href="#i-agentes"/></svg>Encargar cambios a ${esc(nom)}</button>`;
+  const botones = o.estado === 'nueva' ? `<button class="btn2 sm" data-opp="${o.id}:rechazada">Rechazar</button>${enc}<button class="btn sm" data-opp="${o.id}:aprobada">Aprobar</button>`
+    : o.estado === 'para_subir' ? `${enc}<button class="btn sm" data-opp="${o.id}:publicando">Subir a la web</button>`
+    : `<button class="btn-enlace" data-oppver="${o.id}">Ver detalle</button>`;
+  const dato = (lab, v) => (v ? `<div><span>${lab}</span><b>${esc(v)}</b></div>` : '');
   return `<article class="card opp">
-    <div class="row between" style="gap:10px;align-items:flex-start"><div><h3 style="margin:0">${esc(o.titulo)}</h3>
-      <div class="opp-quien"><span>${ICO_AG[agentePorNombre(o.agente)?.clave] || '🤖'}</span><b>${esc(o.agente)}</b> te propone esto · ${esc(o.area)} · ${fechaCorta(o.fecha_investigacion)}</div></div>
-      <span class="pill ${EST_OPP[o.estado]?.[1] || ''}">${EST_OPP[o.estado]?.[0] || esc(o.estado)}</span></div>
-    <p class="sm" style="margin:10px 0 6px">${esc(o.descripcion)}</p>
-    <div class="sm"><b>Qué hacer:</b> ${esc(o.accion)}</div>
-    ${preparado}
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin:10px 0">${chip('Web', WEB_OPP[o.web])}${chip('Beneficio', o.beneficio)}${chip('Coste', o.coste)}${chip('Dificultad', o.dificultad)}${chip('Riesgo', o.riesgo)}${chip('Confianza', o.confianza)}</div>
-    <details class="xs"><summary>Pruebas, fuentes y cómo se mide</summary><div style="margin-top:6px;white-space:pre-wrap">${esc(o.evidencias)}</div>${o.indicador ? `<div style="margin-top:6px"><b>Se mide con:</b> ${esc(o.indicador)}</div>` : ''}${o.novedades ? `<div style="margin-top:6px;white-space:pre-wrap"><b>Novedades:</b>\n${esc(o.novedades)}</div>` : ''}</details>
-    ${botones ? `<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">${botones}</div>` : ''}
+    <div class="opp-top"><span class="opp-quien">${ICO_AG[clave] || '🤖'} ${esc(nom)}${o.web && WEB_OPP[o.web] ? ' · ' + esc(WEB_OPP[o.web]) : ''}</span><span class="pill ${cls}">${esc(txt)}</span></div>
+    <h3 class="opp-t">${esc(o.titulo)}</h3>
+    <p class="opp-d">${esc(o.descripcion || '')}</p>${(o.descripcion || '').length > 220 ? `<button class="btn-enlace opp-mas" data-oppmas>Ver más</button>` : ''}
+    <div class="opp-datos">${dato('Beneficio', o.beneficio)}${dato('Coste', o.coste)}${dato('Dificultad', o.dificultad)}${dato('Riesgo', o.riesgo)}</div>
+    <div class="opp-bot">${botones}</div>
   </article>`;
+}
+function verOpp(id) {
+  const o = (D.opps || []).find((x) => x.id === id); if (!o) return;
+  const preparado = o.preparado ? `<div class="sm opp-prep"><b>Preparado por Desarrollo${o.rama ? ` · rama <code>${esc(o.rama)}</code>` : ''}:</b><div style="white-space:pre-wrap;margin-top:4px">${esc(o.preparado)}</div>${o.commit ? `<div class="xs mut">Commit ${esc(o.commit)}</div>` : ''}</div>` : '';
+  abrirModal(`<h2>${esc(o.titulo)}</h2><div class="xs mut" style="margin:-4px 0 12px">${esc(o.agente)} · ${esc(o.area || '')} · ${fechaCorta(o.fecha_investigacion)} · ${esc(EST_OPP[o.estado]?.[0] || o.estado)}</div>
+    <div class="sm" style="max-height:60vh;overflow:auto;line-height:1.6">
+    <p>${esc(o.descripcion || '')}</p>${o.accion ? `<p><b>Qué hacer:</b> ${esc(o.accion)}</p>` : ''}${preparado}
+    ${o.nota_luis ? `<p><b>Tu nota:</b> ${esc(o.nota_luis)}</p>` : ''}${o.novedades ? `<p style="white-space:pre-wrap"><b>Novedades:</b>\n${esc(o.novedades)}</p>` : ''}
+    ${o.evidencias ? `<p style="white-space:pre-wrap"><b>Pruebas y fuentes:</b>\n${esc(o.evidencias)}</p>` : ''}${o.indicador ? `<p><b>Se mide con:</b> ${esc(o.indicador)}</p>` : ''}
+    ${o.url_publicada ? `<p><a href="${esc(o.url_publicada)}" target="_blank" rel="noopener">Ver en la web ↗</a></p>` : ''}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="cerrar">Cerrar</button></div>`);
+}
+// Pregunta antes de hacer algo importante: [No] · [Sí, …] (ventana 2.2). Devuelve null si dice que no.
+function preguntar({ titulo, texto = '', si, peligro = false, campo = '' }) {
+  return new Promise((ok) => {
+    abrirModal(`<h2>${esc(titulo)}</h2>${texto ? `<p class="sm mut">${esc(texto)}</p>` : ''}${campo ? `<label class="full" style="display:block;margin-top:10px">${esc(campo)}<textarea id="pregCampo" rows="3" maxlength="1000"></textarea></label>` : ''}
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn2" id="pregNo">${campo ? 'Cancelar' : 'No'}</button><button class="${peligro ? 'btn-peligro' : 'btn'}" id="pregSi">${esc(si)}</button></div>`);
+    $('pregNo').onclick = () => { cerrarModal(); ok(null); };
+    $('pregSi').onclick = () => { const v = $('pregCampo')?.value.trim() || ''; cerrarModal(); ok({ motivo: v }); };
+  });
 }
 const WEB_OPP = { armamuebles: 'ArmaMuebles', obralocal: 'ObraLocal Madrid', mudanzas360: 'Mudanzas360', todas: 'Las 3 webs' };
 const REPO_OPP = { armamuebles: 'ARMAMUEBLES', obralocal: 'OBRA-LOCAL-MADRID', mudanzas360: 'MUDANZAS360' };
@@ -2344,30 +2362,27 @@ function vPropuestas() {
     ${cuerpo}</section>`;
 }
 async function decidirOpp(id, estado) {
-  const o0 = (D.opps || []).find((x) => x.id === id);
-  if (estado === 'publicando' && !confirm(`¿Publicar «${o0?.titulo || ''}» en ${WEB_OPP[o0?.web] || 'la web'}? Se sube a la web en directo (se puede deshacer).`)) return;
-  const nota = estado === 'rechazada' ? (prompt('¿Por qué la rechazas? (opcional, ayuda a que no se repita)') ?? null) : null;
-  const cambio = { estado, updated_at: new Date().toISOString(), ...(estado !== 'hecha' ? { decidida_at: new Date().toISOString() } : {}), ...(nota ? { nota_luis: nota } : {}) };
+  const o = (D.opps || []).find((x) => x.id === id); if (!o) return;
+  const nom = o.web ? 'Desarrollo' : (agentePorNombre(o.agente)?.nombre || o.agente || 'el agente');
+  if (estado === 'aprobada') {
+    if (o.web && !(await preguntar({ titulo: `¿Aprobar «${o.titulo}»?`, texto: 'Se apunta para Desarrollo, que lo hará en local y te lo enseñará antes de subirlo.', si: 'Sí, aprobar' }))) return;
+    try { const r = await aprobarPropuesta(tramo, o); o.estado = r.estado; if (D.encargos && !D.encargos.some((x) => x.id === r.encargo.id)) D.encargos.unshift(r.encargo); }
+    catch (err) { return toast('No se ha guardado: ' + errMsg(err), true); }
+    toast(`Aprobada. Apuntado para ${nom}: pídeselo en Claude.`); return render();
+  }
+  let nota = null;
+  if (estado === 'rechazada') { const r = await preguntar({ titulo: '¿Rechazar esta propuesta?', campo: 'Motivo (opcional)', si: 'Rechazar', peligro: true }); if (!r) return; nota = r.motivo || null; }
+  if (estado === 'publicando' && !(await preguntar({ titulo: `¿Subir «${o.titulo}» a ${WEB_OPP[o.web] || 'la web'}?`, texto: 'Se publica en la web en unos 5 minutos. Se puede deshacer.', si: 'Sí, subir' }))) return;
+  const cambio = { estado, updated_at: new Date().toISOString(), decidida_at: new Date().toISOString(), ...(nota ? { nota_luis: nota } : {}) };
   const { error } = await tramo.from('cos_oportunidades').update(cambio).eq('id', id);
   if (error) return toast(errMsg(error), true);
-  const o = D.opps.find((x) => x.id === id); if (o) Object.assign(o, cambio);
-  if (estado === 'aprobada' && o && o.web) {
-    try {
-      await encargar('desarrollo', `Luis ha APROBADO la propuesta «${o.titulo}» (id ${o.id}) de ${o.agente} para ${WEB_OPP[o.web]}. Qué hay que hacer: ${o.accion || ''}\nContexto: ${(o.descripcion || '').slice(0, 1200)}\nPrepáralo en una rama siguiendo «Cambios en las webs» de tus instrucciones. NO publiques: al terminar deja la propuesta en para_subir con rama y preparado. Si falta un dato real de Luis, pregúntaselo con un aviso y no lo inventes.`.slice(0, 3990), 'sistema');
-      await tramo.from('cos_oportunidades').update({ estado: 'en_ejecucion' }).eq('id', id); o.estado = 'en_ejecucion';
-      ponerATrabajar('desarrollo', { motivo: 'encargo', pedido: `Propuesta aprobada para ${WEB_OPP[o.web]}: «${o.titulo}».` });
-    } catch { /* sin conexión */ }
-    return render();
+  Object.assign(o, cambio);
+  if (estado === 'publicando') {
+    try { await encargar('desarrollo', `Luis ha dicho SÚBELO (${new Date().toLocaleString('es-ES')}, botón del panel) a la propuesta «${o.titulo}» (id ${o.id}). Publica la rama ${o.rama || '(mira la propuesta)'} en ${WEB_OPP[o.web] || 'la web'} siguiendo «Cambios en las webs» de tus instrucciones, compruébalo en directo y deja la propuesta en publicada con commit y url_publicada.`, 'panel', [], { titulo: `Subir: ${o.titulo}`.slice(0, 200) }); }
+    catch { toast('No se ha podido apuntar para Desarrollo.', true); return render(); }
+    toast('Apuntado para Desarrollo: pídeselo en Claude.'); return render();
   }
-  if (estado === 'publicando' && o) {
-    try {
-      await encargar('desarrollo', `Luis ha dicho SÚBELO (${new Date().toLocaleString('es-ES')}, botón del panel) a la propuesta «${o.titulo}» (id ${o.id}). Publica la rama ${o.rama || '(mira la propuesta)'} en ${WEB_OPP[o.web] || 'la web'} siguiendo «Cambios en las webs» de tus instrucciones, compruébalo en directo y deja la propuesta en publicada con commit y url_publicada.`, 'panel');
-      ponerATrabajar('desarrollo', { motivo: 'encargo', pedido: `Luis ha dicho SÚBELO: publicar «${o.titulo}».` });
-    } catch { toast('No se ha podido avisar a Desarrollo.', true); }
-    return render();
-  }
-  if (estado === 'aprobada' && o) { const a = agentePorNombre(o.agente) || agentes().find((x) => x.clave === 'director'); if (a) { try { await encargar(a.clave, `Luis ha APROBADO tu propuesta «${o.titulo}». Ponte a trabajar en ella: ${o.accion || ''}. Si hay que tocar código, encárgaselo a desarrollo; si hay que publicar, gastar o escribir a clientes, prepáralo y pide el visto bueno final.`, 'sistema'); } catch { /* sin conexión */ } } }
-  toast(estado === 'cancelada' ? 'Cancelada.' : estado === 'fallida' ? 'Marcada como fallida.' : estado === 'aprobada' ? `Aprobada. Se la he encargado a ${agentePorNombre(o?.agente)?.nombre || 'Director'}: empieza en su próximo turno.` : estado === 'rechazada' ? 'Rechazada. No se volverá a proponer.' : 'Marcada como hecha.');
+  toast(estado === 'rechazada' ? 'Rechazada. No se volverá a proponer.' : estado === 'cancelada' ? 'Cancelada.' : 'Guardado.');
   render();
 }
 async function abrirInforme(id) {
@@ -2380,6 +2395,8 @@ async function abrirInforme(id) {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-ptab]'); if (t) { propTab = t.dataset.ptab; return render(); }
   const o = e.target.closest('[data-opp]'); if (o) { const [id, est] = o.dataset.opp.split(':'); return decidirOpp(id, est); }
+  const ov = e.target.closest('[data-oppver]'); if (ov) return verOpp(ov.dataset.oppver);
+  const om = e.target.closest('[data-oppmas]'); if (om) { const c = om.closest('.opp'); c.classList.toggle('abierta'); om.textContent = c.classList.contains('abierta') ? 'Ver menos' : 'Ver más'; return; }
   const i = e.target.closest('[data-inf]'); if (i) return abrirInforme(i.dataset.inf);
 });
 
@@ -2814,7 +2831,6 @@ function vNotasCerebro() {
   </div>
   <div class="grid g2 mt">
     ${card('Lo que apuntas', 'Últimas 12 semanas', heat(cuenta, { col: '--s7', unidad: 'apuntes' }))}
-    ${card('Encargos por planta de la torre', 'Cada cosa va al director de su área. Ninguno funciona todavía: esperan, y los gestionas tú.', porPlanta.length ? hbars(porPlanta, { money: false }) : '<div class="empty">Aún no hay encargos repartidos.</div>', '<a class="sm" href="#torre">Ver la torre</a>')}
   </div>`;
 }
 
@@ -2860,7 +2876,7 @@ function irA(k) {
   if (t === 'nota') { const x = D.notas.find((y) => y.id === id); if (x) formNota(x); }
   else if (t === 'job') { const j = D.jobs.find((y) => y.id === id); if (j) verTrabajo(j); }
   else if (t === 'ev') { const e = D.eventos.find((y) => y.id === id); if (e) { calDia = e.fecha >= HOYS ? e.fecha : HOYS; calMes = calDia.slice(0, 7); location.hash = '#calendario'; render(); } }
-  else if (t === 'ag') { plantaSel = id; location.hash = '#torre'; render(); }
+  else if (t === 'ag') { plantaSel = id; location.hash = '#agentes'; render(); }
   else if (t === 'v') location.hash = '#' + id;
 }
 
@@ -3328,8 +3344,8 @@ document.addEventListener('submit', async (e) => {
 });
 
 // ================= páginas con pestañas (orden v7) =================
-const ALIAS = { observaciones: ['agentes', 'obs'], 'por-mejorar': ['agentes', 'mejorar'], pedidos: ['agentes', 'obs'], 'avisos-agentes': ['agentes', 'obs'], banco: ['finanzas', 'banco'], inversiones: ['finanzas', 'inversiones'], torre: ['agentes', 'obs'], propuestas: ['agentes', 'mejorar'], mejoras: ['agentes', 'recos'] };
-let hubTab = 'resumen', ageTab = 'obs';
+const ALIAS = { observaciones: ['agentes', 'obs'], 'por-mejorar': ['agentes', 'mejorar'], pedidos: ['agentes', 'respuestas'], respuestas: ['agentes', 'respuestas'], 'avisos-agentes': ['agentes', 'obs'], banco: ['finanzas', 'banco'], inversiones: ['finanzas', 'inversiones'], torre: ['agentes', 'respuestas'], propuestas: ['agentes', 'mejorar'], mejoras: ['agentes', 'mejorar'] };
+let hubTab = 'resumen', ageTab = 'mejorar';
 const subtabs = (act, items) => `<nav class="subtabs" aria-label="Apartados">${items.map(([k, l, c, h]) => `<a href="#${h}" class="${act === k ? 'on' : ''}"${act === k ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="num">${c}</span>` : ''}</a>`).join('')}</nav>`;
 function vFinanzasHub() {
   const bpend = (D.banco?.movs || []).filter((x) => x.clasif === 'pendiente').length;
@@ -3349,10 +3365,115 @@ const nuevosBandeja = () => itemsBandeja().filter((i) => i.f > BAND_VISTO()).len
 const nuevasObs = () => itemsBandeja().filter((i) => i.tipo !== 'propuesta' && i.f > BAND_VISTO()).length;
 const porDecidir = () => (D.opps || []).filter((o) => ['nueva', 'para_subir'].includes(o.estado)).length;
 function vAgentes() {
-  const vistas = new Set(JSON.parse(localStorage.getItem('cos-recos-vistas') || '[]'));
-  const nr = (D.mejoras || []).filter((m) => m.estado === 'pendiente' && !vistas.has(m.id)).length;
-  const t = subtabs(ageTab, [['mejorar', 'Decides tú', porDecidir(), 'propuestas'], ['obs', 'Te informan', nuevasObs(), 'observaciones'], ['recos', 'Recomendaciones', nr, 'mejoras']]);
-  return t + (ageTab === 'recos' ? vRecos() : vBandeja());
+  const t = subtabs(ageTab, [['mejorar', 'Decides tú', porDecidir(), 'propuestas'], ['obs', 'Te informan', sinLeerInf(), 'observaciones'], ['respuestas', 'Respuestas', respEsperando(), 'respuestas']]);
+  const cuerpo = ageTab === 'obs' ? vTeInforman() : ageTab === 'respuestas' ? vRespuestas() : vDecides();
+  return `${srcErr('central')}${head('Agentes', 'Lo que te proponen, lo que te cuentan y lo que te han contestado. Trabajan cuando abres su chat en Claude.')}${t}${cuerpo}`;
+}
+const vacio = (ic, tit, linea, boton = '') => `<div class="vacio"><span class="vacio-ic"><svg class="i"><use href="#${ic}"/></svg></span><b>${esc(tit)}</b><span>${esc(linea)}</span>${boton}</div>`;
+const chipsF = (attr, act, items) => `<div class="tabs chips-f" role="group">${items.map(([k, l, c]) => `<button data-${attr}="${k}" class="${act === k ? 'on' : ''}" aria-pressed="${act === k}">${l}${c != null ? ` <span class="mut num">${c}</span>` : ''}</button>`).join('')}</div>`;
+const quienAg = (ag) => { const a = agentePorNombre(ag); return `<span class="ag-q">${ICO_AG[a?.clave] || '🤖'} ${esc(a?.nombre || ag || 'Sistema')}</span>`; };
+
+// --- Decides tú: propuestas (antes «Por mejorar»)
+let decFiltro = 'decidir';
+function vDecides() {
+  const O = D.opps || [];
+  const G = { decidir: O.filter((o) => ['nueva', 'para_subir'].includes(o.estado)), marcha: O.filter((o) => ['aprobada', 'en_ejecucion', 'publicando'].includes(o.estado)), cerradas: O.filter((o) => ['hecha', 'publicada', 'rechazada', 'cancelada', 'fallida'].includes(o.estado)) };
+  const L = G[decFiltro] || G.decidir;
+  const recos = (D.mejoras || []).filter((m) => m.estado === 'pendiente');
+  const viejas = recos.length && decFiltro === 'decidir' ? `<section class="card mt recos-v"><div class="card-h"><div><h2>Recomendaciones antiguas</h2><div class="sub">Esta sección ya no existe. Revísalas una sola vez: pásala a propuesta o ciérrala.</div></div></div>
+    <div class="list">${recos.map((m) => `<div class="item" style="align-items:flex-start"><div class="grow"><b class="sm">${esc(m.titulo)}</b><div class="xs mut">${esc(m.area || '')}${m.detalle ? ' · ' + esc(limpio(m.detalle).slice(0, 160)) : ''}</div></div><div class="row" style="gap:8px;flex:none"><button class="btn2 sm" data-recov="${esc(m.id)}:cerrar">Cerrar</button><button class="btn2 sm" data-recov="${esc(m.id)}:propuesta">Pasar a propuesta</button></div></div>`).join('')}</div></section>` : '';
+  return `${chipsF('decf', decFiltro, [['decidir', 'Por decidir', G.decidir.length], ['marcha', 'En marcha', G.marcha.length], ['cerradas', 'Cerradas', G.cerradas.length]])}
+  ${L.length ? `<div class="grid g2 opp-grid">${L.map(oppHTML).join('')}</div>` : `<section class="card">${decFiltro === 'decidir' ? vacio('i-check', 'Nada por decidir', 'Las propuestas de los agentes aparecerán aquí.') : vacio('i-agentes', 'Nada aquí', 'No hay propuestas en este apartado.')}</section>`}${viejas}`;
+}
+async function recoVieja(id, que) {
+  const m = (D.mejoras || []).find((x) => x.id === id); if (!m) return;
+  if (que === 'propuesta') {
+    const nom = agentePorNombre(m.agente)?.nombre || m.area || 'Director';
+    const { data, error } = await tramo.from('cos_oportunidades').insert({ titulo: m.titulo, agente: nom, area: m.area, descripcion: m.detalle || m.titulo, accion: m.boton || m.titulo, estado: 'nueva', prioridad: m.prioridad }).select().single();
+    if (error) return toast(errMsg(error), true);
+    D.opps = [data, ...(D.opps || [])];
+  }
+  const nuevo = que === 'propuesta' ? 'hecha' : 'descartada';
+  const { error } = await tramo.from('cos_mejoras').update({ estado: nuevo, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) return toast(errMsg(error), true);
+  m.estado = nuevo; toast(que === 'propuesta' ? 'Pasada a propuesta.' : 'Cerrada.'); render();
+}
+
+// --- Te informan: avisos e informes (antes «Observaciones»), R6
+let infFiltro = 'nuevos', avAbierto = null;
+const HACE30 = () => new Date(Date.now() - 30 * 864e5).toISOString();
+const sinLeerInf = () => (D.avisosAg || []).filter((x) => !x.leido && !x.archivado).length + (D.informes || []).filter((r) => !r.leido && !r.archivado).length;
+function vTeInforman() {
+  const arch = infFiltro === 'archivados', d30 = HACE30();
+  const L = [...(D.avisosAg || []).map((x) => ({ tipo: 'info', f: x.created_at, x, tabla: 'cos_avisos' })), ...(D.informes || []).map((x) => ({ tipo: 'informe', f: x.created_at, x, tabla: 'cos_informes' }))]
+    .filter((i) => (arch ? i.x.archivado && i.f >= d30 : !i.x.archivado)).sort((a, b) => b.f.localeCompare(a.f));
+  const nArch = [...(D.avisosAg || []), ...(D.informes || [])].filter((x) => x.archivado && x.created_at >= d30).length;
+  const NIVEL = { urgente: ['Urgente', 'est-mal'], atencion: ['Atención', 'est-atencion'] };
+  const fila = (i) => {
+    const x = i.x, a = agentePorNombre(x.agente), nom = a?.nombre || x.agente || 'el Director';
+    const [nv, cls] = i.tipo === 'informe' ? ['Informe', 'est-neutro'] : NIVEL[x.nivel] || ['Información', 'est-info'];
+    const abierto = avAbierto === x.id;
+    const cuerpo = i.tipo === 'info' && abierto && x.texto ? `<p class="sm inf-txt">${esc(x.texto)}</p>` : '';
+    return `<div class="inf-it${x.leido ? '' : ' sin-leer'}">
+      <button class="inf-cab" data-infabre="${i.tipo}:${esc(x.id)}" aria-expanded="${abierto}"><span class="pill ${cls}">${nv}</span><span class="grow"><b>${esc(x.titulo)}</b><span class="xs mut">${quienAg(x.agente)} · ${esc(fechaHora(i.f))}${x.fuente ? ' · ' + esc(x.fuente) : ''}</span></span></button>
+      ${cuerpo}${i.tipo === 'informe' && x.resumen ? `<p class="sm mut inf-txt">${esc(x.resumen)}</p>` : ''}
+      <div class="inf-acc"><button class="btn2 sm" data-chat="${esc(a?.clave || 'director')}" data-tema="${esc(`Sobre tu ${i.tipo === 'informe' ? 'informe' : 'aviso'} «${x.titulo}»: `)}"><svg class="i"><use href="#i-agentes"/></svg>Encargar a ${esc(nom)}</button>${arch ? `<button class="btn2 sm" data-recuperar="${i.tabla}:${esc(x.id)}">Recuperar</button>` : `<button class="btn2 sm" data-archivar="${i.tabla}:${esc(x.id)}"><svg class="i"><use href="#i-archivar"/></svg>Archivar</button>`}</div>
+    </div>`;
+  };
+  return `${chipsF('inff', infFiltro, [['nuevos', 'Nuevos', null], ['archivados', 'Archivados (30 días)', nArch]])}
+  ${L.length ? `<section class="card inf-lista">${L.map(fila).join('')}</section>` : `<section class="card">${arch ? vacio('i-archivar', 'Nada archivado', 'Lo que archives en los últimos 30 días saldrá aquí.') : vacio('i-agentes', 'Nada nuevo', 'Cuando un agente te deje un aviso o un informe, saldrá aquí.', '<button class="btn2" data-inff="archivados">Ver archivados</button>')}</section>`}`;
+}
+async function marcarLeido(tabla, x) { if (x.leido) return; x.leido = true; await tramo.from(tabla).update({ leido: true }).eq('id', x.id); }
+
+// --- Respuestas (nueva): lo que pediste y lo que te contestaron, R3
+let respFiltro = 'todas', respAbierta = null;
+const ENC_ESPERA = ['pendiente', 'en_curso', 'esperando_aprobacion', 'cambios'];
+const estResp = (e) => (e.estado === 'hecho' ? ['Respondida', 'est-bien'] : ['rechazado', 'descartado'].includes(e.estado) ? ['Rechazada', 'est-neutro'] : ['Esperando en Claude', 'est-info']);
+const respuestas = () => (D.encargos || []).filter((e) => !e.padre_id && e.origen !== 'agente');
+const respEsperando = () => respuestas().filter((e) => ENC_ESPERA.includes(e.estado)).length;
+function vRespuestas() {
+  const T = respuestas(), esp = T.filter((e) => ENC_ESPERA.includes(e.estado)), hech = T.filter((e) => e.estado === 'hecho');
+  const L = respFiltro === 'esperando' ? esp : respFiltro === 'respondidas' ? hech : T;
+  const dos = Date.now() - 2 * 864e5;
+  const fila = (e) => {
+    const [et, cls] = estResp(e), abierto = respAbierta === e.id;
+    const tarde = ENC_ESPERA.includes(e.estado) && new Date(e.created_at) < dos ? `<span class="xs resp-tarde">Esperando desde el ${esc(new Date(e.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }))}</span>` : `<span class="xs mut">${esc(fechaHora(e.created_at))}</span>`;
+    return `<div class="resp-it${abierto ? ' abierta' : ''}${e.respuesta && !e.leido ? ' sin-leer' : ''}">
+      <button class="resp-cab" data-respabre="${esc(e.id)}" aria-expanded="${abierto}">${quienAg(e.agente)}<span class="grow"><b>${esc(e.titulo || limpio(e.texto).slice(0, 90))}</b>${tarde}</span><span class="pill ${cls}">${et}</span></button>
+      ${abierto ? `<div class="resp-det"><div class="xs mut">Lo que pediste</div><p class="sm mut" style="white-space:pre-wrap">${esc(e.texto)}</p>
+        ${e.respuesta ? `<div class="xs mut">Lo que te contestó${e.terminado_at ? ' · ' + esc(fechaHora(e.terminado_at)) : ''}</div><div class="resp-txt">${mdLite(e.respuesta)}</div>` : '<p class="sm mut">Aún no ha contestado. Ábrele su chat en Claude y pídeselo.</p>'}</div>` : ''}
+    </div>`;
+  };
+  return `${chipsF('respf', respFiltro, [['todas', 'Todas', T.length], ['esperando', 'Esperando', esp.length], ['respondidas', 'Respondidas', hech.length]])}
+  ${L.length ? `<section class="card resp-lista">${L.map(fila).join('')}</section>` : `<section class="card">${vacio('i-agentes', 'Aún no has encargado nada', 'Usa «Encargar» en cualquier sección y aquí verás la respuesta.')}</section>`}`;
+}
+document.addEventListener('click', async (e) => {
+  const f = e.target.closest('[data-decf],[data-inff],[data-respf]');
+  if (f) { if (f.dataset.decf) decFiltro = f.dataset.decf; if (f.dataset.inff) { infFiltro = f.dataset.inff; avAbierto = null; } if (f.dataset.respf) respFiltro = f.dataset.respf; if (f.dataset.inff && view !== 'agentes') location.hash = '#observaciones'; return render(); }
+  const rv = e.target.closest('[data-recov]'); if (rv) { const [id, q] = rv.dataset.recov.split(':'); return recoVieja(id, q); }
+  const ia = e.target.closest('[data-infabre]');
+  if (ia) {
+    const [tipo, id] = ia.dataset.infabre.split(':');
+    if (tipo === 'informe') return abrirInforme(id);
+    const x = (D.avisosAg || []).find((y) => y.id === id); if (!x) return;
+    avAbierto = avAbierto === id ? null : id; render(); marcarLeido('cos_avisos', x).then(() => render()); return;
+  }
+  const ra = e.target.closest('[data-respabre]');
+  if (ra) {
+    const id = ra.dataset.respabre; respAbierta = respAbierta === id ? null : id;
+    const x = (D.encargos || []).find((y) => y.id === id);
+    if (x && x.respuesta && !x.leido) { x.leido = true; tramo.from('cos_encargos').update({ leido: true }).eq('id', id).then(() => {}); }
+    return render();
+  }
+  const rc = e.target.closest('[data-recuperar]');
+  if (rc) { const [tabla, id] = rc.dataset.recuperar.split(':'); return archivarInf(tabla, id, false); }
+});
+async function archivarInf(tabla, id, archivar = true) {
+  const cambio = archivar ? { archivado: true, leido: true } : { archivado: false };
+  const { error } = await tramo.from(tabla).update(cambio).eq('id', id); if (error) return toast(errMsg(error), true);
+  const x = ((tabla === 'cos_avisos' ? D.avisosAg : D.informes) || []).find((y) => y.id === id); if (x) Object.assign(x, cambio);
+  render();
+  if (archivar) toast('Archivado.', false, { texto: 'Deshacer', hacer: () => archivarInf(tabla, id, false) }); else toast('Recuperado.');
 }
 let bandFiltro = 'todo';
 function vBandeja() {
@@ -3405,8 +3526,9 @@ const trabajosNuevos = () => { const v = localStorage.getItem('chat-visto') || '
 async function recargarTrabajos() { const { data } = await tramo.from('cos_encargos').select('*').order('created_at', { ascending: false }).limit(200); if (data) { D.encargos = data; if (view === 'agentes' && ageTab === 'pedidos') render(); else void 0; } }
 function abrirTrabajo(id) {
   const L = D.encargos || [], M = Object.fromEntries(L.map((x) => [x.id, x])), e = M[id];
-  pedSel = e ? raizDe(e, M).id : id; ageTab = 'pedidos'; if (e) chatAg = e.agente;
-  if (location.hash !== '#pedidos') location.hash = '#pedidos'; else render();
+  respAbierta = e ? raizDe(e, M).id : id; respFiltro = 'todas'; ageTab = 'respuestas';
+  const x = e && raizDe(e, M); if (x && x.respuesta && !x.leido) { x.leido = true; tramo.from('cos_encargos').update({ leido: true }).eq('id', x.id).then(() => {}); }
+  if (location.hash !== '#respuestas') location.hash = '#respuestas'; else render();
 }
 function filaPedido(g) {
   const r = g.raiz, quien = g.ultResp ? g.ultResp.agente : r.agente;
@@ -3643,7 +3765,7 @@ function render() {
   insignia('bSol', 'solicitudes', view === 'solicitudes' || view === 'clientes', D.requests.filter((r) => !r.reviewed_at).map((r) => r.id), 'Solicitudes nuevas');
   // Agentes junta en un globo lo que antes iba en «Por mejorar» y «Observaciones»
   const nProp = insignia(null, 'por-mejorar', view === 'agentes' && ageTab === 'mejorar', (D.opps || []).filter((o) => ['nueva', 'para_subir'].includes(o.estado)).map((o) => `${o.id}:${o.estado}`));
-  globo('bAge', nProp + nuevasObs(), 'Propuestas por decidir y avisos nuevos');
+  globo('bAge', nProp + sinLeerInf(), 'Propuestas por decidir y avisos sin leer');
   insignia('bCal', 'calendario', view === 'calendario', agenda(HOYS, HOYS, 'todo')[HOYS].filter((i) => !i.hecho && i.k !== 'turno').map((i) => `${HOYS}:${i.k}:${i.id}`), 'Cosas nuevas para hoy');
   insignia('bCer', 'cerebro', view === 'cerebro', D.notas.filter((x) => x.para === 'bandeja' && !x.hecha).map((x) => x.id), 'Nuevo en la bandeja');
   insignia('bBan', 'banco', view === 'finanzas' && hubTab === 'banco', (D.banco?.movs || []).filter((x) => x.clasif === 'pendiente').map((x) => x.id), 'Movimientos nuevos por confirmar');
@@ -3653,7 +3775,7 @@ function render() {
   $('main').classList.toggle('anim', view !== vistaPintada); vistaPintada = view;
   try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); } catch (e) { console.error(e); $('main').innerHTML = `<div class="srcerr">Error al dibujar esta sección: ${esc(e.message)}</div>`; }
 }
-function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else ageTab = tab; v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') ageTab = 'obs'; view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); }
+function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else ageTab = tab; v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') ageTab = 'mejorar'; view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); }
 addEventListener('hashchange', ruta);
 // Tema claro / oscuro (claro por defecto, se recuerda en este navegador)
 function ponerTema(oscuro) {
@@ -3715,17 +3837,13 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-so
 // Ir al chat de un agente con el tema ya escrito en la caja (desde Informes y propuestas, Recomendaciones o la torre)
 function irAlChat(clave, tema = '') {
   const a = agentePorNombre(clave) || agentes().find((x) => x.clave === clave); if (!a) return;
-  chatAg = a.clave; ageTab = 'pedidos'; $('modal').hidden = true;
-  if (location.hash !== '#agentes') location.hash = '#agentes'; else render();
-  setTimeout(() => { const t = $('pdTxt'); if (t) { t.value = tema; t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 120);
+  formEncargo(a.clave, tema);
 }
 
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-archivar]'); if (!b) return;
   const [tabla, id] = b.dataset.archivar.split(':');
-  const { error } = await tramo.from(tabla).update({ archivado: true, leido: true }).eq('id', id); if (error) return toast(errMsg(error), true);
-  const L = tabla === 'cos_avisos' ? D.avisosAg : D.informes; const x = (L || []).find((y) => y.id === id); if (x) { x.archivado = true; x.leido = true; }
-  b.closest('.band-it')?.classList.add('sale'); setTimeout(render, 250);
+  return archivarInf(tabla, id, true);
 });
 
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-recopri]'); if (b) { recoPri = b.dataset.recopri; render(); } });
