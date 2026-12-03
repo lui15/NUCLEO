@@ -1055,9 +1055,17 @@ async function cargarBanco() {
   D.banco = { conexiones: c.data, reglas: r.data, importes: im.data, movs: await all(() => tramo.from('fin_banco_movs').select('*').gte('fecha', desde).order('fecha', { ascending: false }).order('id')), ok: true };
 }
 // ---------- colores de cada banco ----------
-const BK = { Santander: { col: '#ec0000', ic: '🔴' }, Imagin: { col: '#12a454', ic: '🟢' }, Otro: { col: '#6b7280', ic: '🏦' } };
-const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : 'Otro');
-const bkChip = (b) => { const k = bkDe(b); return `<span class="bk" style="--bk:${BK[k].col}">${k === 'Otro' ? esc(b || 'Banco') : k}</span>`; };
+// (Mi dinero v2, 3-12-2026) Colores propios de cada cuenta: variables --san, --ima y --efe de estilo.css
+const BK = { Santander: { col: 'var(--san)', ic: '' }, Imagin: { col: 'var(--ima)', ic: '' }, Efectivo: { col: 'var(--efe)', ic: '' }, Otro: { col: 'var(--mut)', ic: '' } };
+const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : /efectivo/i.test(b || '') ? 'Efectivo' : 'Otro');
+const SVGI = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const CTA = { Santander: ['san', 'i-tarjeta'], Imagin: ['ima', 'i-tarjeta'], Efectivo: ['efe', 'i-billete'] };
+// Insignia de cuenta: esquinas de 6 px e icono (las píldoras de estado son redondas, así no se confunden)
+const cuentaChip = (b) => { const k = bkDe(b); if (k === 'Otro') return `<span class="cuenta sin">${esc(b || 'Sin cuenta')}</span>`; return `<span class="cuenta ${CTA[k][0]}">${SVGI(CTA[k][1])}${k}</span>`; };
+const bkChip = cuentaChip;
+// Entra / sale, igual en todo Núcleo: flecha, color y signo
+const SG_IN = `<span class="sg in" title="Entra">${SVGI('i-entra')}</span>`, SG_OUT = `<span class="sg out" title="Sale">${SVGI('i-sale')}</span>`;
+const impIn = (v) => `<span class="imp-in num">+${eur(Math.abs(v))}</span>`, impOut = (v) => `<span class="imp-out num">−${eur(Math.abs(v))}</span>`;
 let bancoFiltro = 'todos';
 // Casa compartida: total del mes, lo que pasan tus hermanos y tu parte
 function casaMes(m = MES_ACT) {
@@ -1086,27 +1094,149 @@ function adelantos() {
   return Object.values(por).map((a) => ({ ...a, pagado: r2(a.pagado), devuelto: r2(a.devuelto), debe: r2(a.pagado - a.devuelto) }));
 }
 // Lista del mes: qué fijos están pagados, cuáles faltan, y qué dinero tiene que entrar
-function pagosMesCard(m = MES_ACT) {
-  const pm = personalMes(m); if (!pm) return '';
+let pcLado = 'sale';
+function pagosMesDatos(m = MES_ACT) {
+  const pm = personalMes(m); if (!pm) return null;
   const esHoy = m === MES_ACT, diaHoy = Number(HOYS.slice(8));
   const movsMes = (D.banco?.movs || []).filter((x) => x.fecha.startsWith(m));
   const diaDe = (f) => f.dia || (f.proxima_fecha ? Number(f.proxima_fecha.slice(8)) : null);
-  const filas = fijosMes(m, pm.pag).map((f) => {
-    const pagado = typeof pm.pag[f.id] === 'number', mv = movsMes.find((x) => x.fijo_id === f.id || (f.id === 'casa' && x.destino === 'casa' && x.importe < 0)), dia = diaDe(f);
-    const estado = pagado ? `<span class="pill est-on">✓ Pagado${mv ? ` · ${esc(fecha(mv.fecha))}` : ''}</span>` : esHoy && dia && dia < diaHoy ? `<span class="pill p-alta">Atrasado · día ${dia}</span>` : `<span class="pill p-media">Pendiente${dia ? ` · día ${dia}` : ''}</span>`;
-    return `<tr><td><b class="sm">${esc(f.nombre)}</b>${mv ? `<div>${bkChip(mv.banco)}</div>` : f.banco ? `<div>${bkChip(f.banco)}</div>` : ''}</td><td class="r num">${eur(pagado ? pm.pag[f.id] : f.monto)}</td><td><input type="number" min="1" max="31" class="sel-mini" style="width:64px" data-fdia="${esc(f.id)}" value="${dia || ''}" placeholder="día" aria-label="Día de cobro de ${esc(f.nombre)}" ${f.proxima_fecha && !f.dia ? 'title="Sale de la fecha de renovación"' : ''}></td><td>${estado}</td></tr>`;
-  }).join('');
-  const nPag = fijosMes(m, pm.pag).filter((f) => typeof pm.pag[f.id] === 'number').length, nTot = fijosMes(m, pm.pag).length;
-  const dn = n(D.fin.config?.dia_nomina) || 29, casa = casaMes(m), ad = adelantos().filter((a) => a.debe > 0.009);
-  const entra = [
-    `<div class="item"><span class="ico">💼</span><div class="grow"><b class="sm">Nómina</b><div class="xs mut">Suele llegar el ${dn}–30</div></div>${pm.nomina !== null ? `<span class="pill est-on">✓ ${eur(pm.nomina)}</span>` : `<span class="pill ${esHoy && diaHoy > dn + 1 ? 'p-alta' : 'p-media'}">Pendiente</span>`}</div>`,
-    casa ? `<div class="item"><span class="ico">🏠</span><div class="grow"><b class="sm">Casa · lo de tus hermanos</b><div class="xs mut">Han pasado ${eur(casa.herm)} de ${eur(casa.debenHerm)} (casa ${eur(r2(casa.total - casa.parte))} + internet ${eur(casa.internet)})</div></div>${casa.faltan ? `<span class="pill p-media">Faltan ${eur(casa.faltan)}</span>` : '<span class="pill est-on">✓ Completo</span>'}</div>` : '',
-    ...ad.map((a) => `<div class="item"><span class="ico">👵</span><div class="grow"><b class="sm">${esc(a.quien)} te tiene que devolver</b><div class="xs mut">Pagaste ${eur(a.pagado)} por ${esc(a.quien.toLowerCase() === 'mamá' ? 'ella' : a.quien)} · te devolvió ${eur(a.devuelto)}</div></div><span class="pill p-media">${eur(a.debe)}</span></div>`),
-    ...pm.deudas.filter((d) => d.pend > 0).map((d) => `<div class="item"><span class="ico">🤝</span><div class="grow"><b class="sm">${esc(d.nombre)} te debe</b><div class="xs mut">Cobrado ${eur(d.cob)} de ${eur(d.total)}</div></div><span class="pill p-media">${eur(d.pend)}</span></div>`),
-  ].join('');
-  return `<section class="card"><div class="card-h"><div><h2>🧾 Pagos y cobros de ${esc(mesLabel(m))}</h2><div class="sub">${nPag} de ${nTot} gastos fijos pagados · pon el día de cobro de cada uno y te aviso el día antes</div></div><span class="pill ${nPag === nTot ? 'est-on' : 'p-media'}">${nPag}/${nTot}</span></div>
-    <div class="grid g21" style="gap:18px"><div class="tw"><table class="mtab"><thead><tr><th>Gasto fijo</th><th class="r">Importe</th><th>Día</th><th>Estado</th></tr></thead><tbody>${filas || '<tr><td colspan="4" class="empty">Sin gastos fijos.</td></tr>'}</tbody></table></div>
-    <div><h3>Lo que tiene que entrar</h3><div class="list">${entra}</div></div></div></section>`;
+  const sale = fijosMes(m, pm.pag).map((f) => {
+    const pagado = typeof pm.pag[f.id] === 'number', mv = movsMes.find((x) => x.fijo_id === f.id || (f.id === 'casa' && x.destino === 'casa' && x.importe < 0));
+    // si el banco ya apuntó el pago, la cuenta es la del banco por el que salió de verdad
+    return { f, pagado, mv, dia: diaDe(f), imp: r2(pagado ? pm.pag[f.id] : n(f.monto)), cta: mv ? bkDe(mv.banco) : f.banco ? bkDe(f.banco) : null };
+  });
+  const dn = n(D.fin.config?.dia_nomina) || 29, casa = casaMes(m);
+  const entra = [{ k: 'nomina', ini: 'N', nombre: 'Nómina', sub: pm.nomina !== null ? 'Cobrada este mes' : `Suele llegar el ${dn}–30`, imp: pm.nomina ?? pm.ref, cobrado: pm.nomina !== null, atraso: esHoy && diaHoy > dn + 1 }];
+  if (casa) entra.push({ k: 'casa', ini: 'C', nombre: 'Casa · lo de tus hermanos', sub: `${eur(casa.herm)} de ${eur(casa.debenHerm)}`, mini: casa.debenHerm ? Math.min(100, (casa.herm / casa.debenHerm) * 100) : 0, imp: casa.faltan || casa.herm, cobrado: !casa.faltan, falta: casa.faltan });
+  adelantos().filter((a) => a.debe > 0.009).forEach((a) => entra.push({ k: 'adelanto', ini: (a.quien[0] || '?').toUpperCase(), nombre: a.quien, sub: 'Te tiene que devolver', imp: a.debe, cobrado: false, falta: a.debe }));
+  pm.deudas.forEach((d) => { const hoyCob = (D.fin.movs || []).some((x) => x.tipo === 'cobro' && x.deuda_id === d.id && x.mes === m);
+    if (d.pend > 0) entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: 'Te debe', imp: d.pend, cobrado: false, falta: d.pend });
+    else if (hoyCob) entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: 'Te ha pagado todo', imp: n(d.total), cobrado: true }); });
+  return { pm, esHoy, diaHoy, sale, entra };
+}
+const AVA_COL = [['#ffedd5', '#9a3412'], ['#e0e7ff', '#3730a3'], ['#fce7f3', '#9d174d'], ['#cffafe', '#155e75'], ['#fef9c3', '#854d0e']];
+function pagosMesCard(m = MES_ACT) {
+  const P = pagosMesDatos(m); if (!P) return '';
+  const { esHoy, diaHoy, sale, entra } = P;
+  const sum = (L) => r2(L.reduce((a, x) => a + x.imp, 0));
+  const porPagar = sale.filter((x) => !x.pagado).sort((a, b) => (a.dia || 99) - (b.dia || 99)), pagados = sale.filter((x) => x.pagado);
+  const tPend = sum(porPagar), tPag = sum(pagados), tTot = r2(tPend + tPag);
+  const falta = entra.filter((x) => !x.cobrado), cobrado = entra.filter((x) => x.cobrado);
+  const tFalta = sum(falta), tCob = sum(cobrado);
+  const estado = (x) => x.pagado ? '<span class="pill est-bien">✓ Pagado</span>'
+    : esHoy && x.dia && x.dia < diaHoy ? `<span class="pill est-mal">Atrasado · día ${x.dia}</span>`
+    : esHoy && x.dia && x.dia - diaHoy <= 1 ? `<span class="pill est-atencion">${x.dia === diaHoy ? 'Vence hoy' : 'Vence mañana'}</span>` : '<span class="pill est-neutro">Pendiente</span>';
+  const cta = (x) => x.mv ? cuentaChip(x.mv.banco) : x.cta ? `<button class="cuenta-b" data-fcuenta="${esc(x.f.id)}" aria-label="Cambiar la cuenta de ${esc(x.f.nombre)}">${cuentaChip(x.cta)}</button>` : `<button class="cuenta sin" data-fcuenta="${esc(x.f.id)}">Elegir cuenta</button>`;
+  const filaS = (x) => `<div class="fila-pago${x.pagado ? ' pagado' : ''}"><button class="check" data-fijo="${esc(x.f.id)}" aria-pressed="${x.pagado}" aria-label="${x.pagado ? 'Desmarcar' : 'Marcar como pagado'} ${esc(x.f.nombre)}"><span></span></button>
+    <div><div class="nombre">${esc(x.f.nombre)}${x.f.periodicidad === 'anual' ? ' <span class="pill est-neutro">anual</span>' : ''}</div><div class="sub">${cta(x)}${x.dia ? `<span class="dia">${SVGI('i-cal')} día ${x.dia}</span>` : ''}</div></div>
+    <div class="der">${impOut(x.imp)}${estado(x)}</div></div>`;
+  const filaE = (x, i) => { const [bg, tx] = x.cobrado ? ['var(--ok-b)', 'var(--ok-t)'] : AVA_COL[i % AVA_COL.length];
+    const quien = x.k === 'nomina' || x.k === 'deuda' ? ` data-entra="${x.k}:${esc(x.id || '')}"` : '';
+    return `<div class="fila-pago${x.cobrado ? ' pagado' : ''}"><span class="avatar" style="background:${bg};color:${tx}" aria-hidden="true">${esc(x.ini)}</span>
+    <div>${quien ? `<button class="nombre enlace-fila"${quien}>${esc(x.nombre)}</button>` : `<div class="nombre">${esc(x.nombre)}</div>`}<div class="sub">${x.mini !== undefined ? `<span class="mini" aria-hidden="true"><span style="width:${x.mini}%"></span></span>` : ''}${esc(x.sub)}</div></div>
+    <div class="der">${impIn(x.imp)}${x.cobrado ? '<span class="pill est-bien">✓ Cobrado</span>' : x.k === 'nomina' ? `<span class="pill ${x.atraso ? 'est-mal' : 'est-neutro'}">Pendiente</span>` : `<span class="pill est-atencion">Falta ${eur(x.falta)}</span>`}</div></div>`; };
+  const grupo = (tit, L, tot, fila) => L.length ? `<div class="grupo"><div class="grupo-cab"><span>${tit} · ${L.length}</span><span class="num">${eur(tot)}</span></div>${L.map(fila).join('')}</div>` : '';
+  // lo que falta por pagar en cada cuenta: para saber cuánto dejar en cada banco
+  const ctas = ['Santander', 'Imagin', 'Efectivo'].map((k) => ({ k, v: sum(porPagar.filter((x) => x.cta === k)), hay: sale.some((x) => x.cta === k) })).filter((c) => c.k !== 'Efectivo' || c.hay);
+  const sinCta = sum(porPagar.filter((x) => !x.cta));
+  const sinDia = sale.filter((x) => !x.dia && x.f.periodicidad !== 'anual').length;
+  const pct = tTot ? Math.round((tPag / tTot) * 100) : 0;
+  return `<section class="bloque" aria-labelledby="tPagos">
+    <div class="bloque-cab"><h2 id="tPagos">Pagos y cobros de ${esc(mesLabel(m).toLowerCase())}</h2><button class="btn2 sm" data-act="nuevoFijo">${SVGI('i-plus')}Añadir pago fijo</button></div>
+    <div class="cuadros4">
+      <div class="cuadro"><span class="et">${SG_OUT}Has pagado</span><span class="v">${impOut(tPag)}</span><div class="progreso" role="img" aria-label="${pct} % pagado"><span style="width:${pct}%"></span></div><span class="xs mut">${pagados.length} de ${sale.length} pagos · de ${eur(tTot)}</span></div>
+      <div class="cuadro"><span class="et">${SG_OUT}Falta por pagar</span><span class="v">${impOut(tPend)}</span><span class="xs mut">${porPagar.length} ${porPagar.length === 1 ? 'pago' : 'pagos'} este mes</span></div>
+      <div class="cuadro"><span class="et">${SG_IN}Te tienen que dar</span><span class="v">${impIn(tFalta)}</span><span class="xs mut">${falta.length} ${falta.length === 1 ? 'cobro pendiente' : 'cobros pendientes'}</span></div>
+      <div class="cuadro por-cuenta"><span class="et">Lo que falta, por cuenta</span><div class="porcuenta">
+        ${ctas.map((c) => `<div>${cuentaChip(c.k)}${c.v ? `<b class="num">${eur(c.v)}</b>` : '<span class="pill est-bien">Al día</span>'}</div>`).join('')}
+        ${sinCta ? `<div><span class="cuenta sin">Sin cuenta elegida</span><b class="num">${eur(sinCta)}</b></div>` : ''}</div></div>
+    </div>
+    <div class="pestanas" role="tablist" aria-label="Qué lista ver">
+      <button role="tab" aria-selected="${pcLado === 'sale'}" data-pclado="sale">Lo que sale · ${sale.length}</button>
+      <button role="tab" aria-selected="${pcLado === 'entra'}" data-pclado="entra">Lo que entra · ${entra.length}</button>
+    </div>
+    <div class="dos">
+      <div class="lado"${pcLado === 'sale' ? '' : ' hidden'}>
+        <div class="lado-cab">${SG_OUT}<div><h3>Lo que sale</h3><span class="xs mut">Pagos fijos del mes</span></div><div class="tot">${impOut(tTot)}</div></div>
+        ${grupo('Por pagar', porPagar, tPend, filaS)}${grupo('Ya pagado', pagados, tPag, filaS)}${sale.length ? '' : '<div class="empty">Sin pagos fijos.</div>'}
+        ${sinDia ? `<div class="pie-dias"><span class="mut">${SVGI('i-cal')} ${sinDia} ${sinDia === 1 ? 'pago no tiene' : 'pagos no tienen'} día. Con el día, te aviso antes de que se cobren.</span><button class="btn-enlace" data-act="ponerDias">Poner días</button></div>` : ''}
+      </div>
+      <div class="lado"${pcLado === 'entra' ? '' : ' hidden'}>
+        <div class="lado-cab">${SG_IN}<div><h3>Lo que entra</h3><span class="xs mut">Cobros y deudas</span></div><div class="tot">${impIn(r2(tFalta + tCob))}</div></div>
+        ${grupo('Falta por cobrar', falta, tFalta, filaE)}${grupo('Ya cobrado', cobrado, tCob, filaE)}
+      </div>
+    </div>
+  </section>`;
+}
+// Ventanas de Pagos y cobros: elegir cuenta, poner días y cobros
+function elegirCuenta(id) {
+  const f = D.fin.fijos.find((x) => x.id === id); if (!f) return;
+  abrirModal(`<h2>¿De qué cuenta sale ${esc(f.nombre)}?</h2><div class="opciones">${['Santander', 'Imagin', 'Efectivo'].map((k) => `<button type="button" data-fcta="${esc(id)}|${k}"${bkDe(f.banco) === k ? ' aria-current="true"' : ''}>${cuentaChip(k)}</button>`).join('')}</div>
+    <p class="sm mut" style="margin:12px 0 0">Se guarda para los próximos meses.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button></div>`);
+}
+function ponerDias() {
+  const L = fijosMes(mesFin, personalMes(mesFin)?.pag || {}).filter((f) => !f.dia && f.periodicidad !== 'anual');
+  abrirModal(`<h2>¿Qué día se cobra cada pago?</h2><p class="sm mut" style="margin:0 0 12px">Pon el día del mes (1 a 31). Si no lo sabes, déjalo vacío.</p>
+    <form id="diasForm" class="dias-lista">${L.map((f) => `<label><span>${esc(f.nombre)}</span><input type="number" min="1" max="31" inputmode="numeric" placeholder="—" data-pdia="${esc(f.id)}" aria-label="Día de ${esc(f.nombre)}"></label>`).join('')}
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">Guardar días</button></div></form>`);
+}
+function ventanaCobro(k, id) {
+  const pm = personalMes(mesFin); if (!pm) return;
+  if (k === 'nomina') return abrirModal(`<h2>Nómina de ${esc(mesLabel(mesFin).toLowerCase())}</h2><label class="jf"><span class="jf-l">Cuánto te ha llegado (€)</span><input id="nomIn" type="number" step="0.01" min="0" inputmode="decimal" value="${pm.nomina ?? pm.ref}"></label>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px">${pm.nomina !== null ? '<button type="button" class="btn2" data-act="nominaOff">Desmarcar</button>' : '<button type="button" class="btn2" data-act="cerrar">Cancelar</button>'}<button type="button" class="btn" data-act="nomina">${pm.nomina === null ? 'Marcar cobrada' : 'Cambiar'}</button></div>`);
+  const d = pm.deudas.find((x) => x.id === id); if (!d) return;
+  abrirModal(`<h2>${esc(d.nombre)} te debe ${eur(d.pend)}</h2><p class="sm mut" style="margin:0 0 12px">Cobrado ${eur(d.cob)} de ${eur(d.total)}.</p>
+    ${d.pend ? `<label class="jf"><span class="jf-l">Cuánto te ha pagado (€)</span><input type="number" step="0.01" min="0" inputmode="decimal" id="cob-${esc(d.id)}"></label>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn2" data-cobrotodo="${esc(d.id)}">Me pagó todo</button><button type="button" class="btn" data-cobro="${esc(d.id)}">Apuntar cobro</button></div>` : '<p class="sm">Ya te lo ha pagado todo.</p>'}`);
+}
+document.addEventListener('click', (e) => {
+  const lado = e.target.closest('[data-pclado]'); if (lado) { pcLado = lado.dataset.pclado; return render(); }
+  const fc = e.target.closest('[data-fcuenta]'); if (fc) return elegirCuenta(fc.dataset.fcuenta);
+  const en = e.target.closest('[data-entra]'); if (en) { const [k, id] = en.dataset.entra.split(':'); return ventanaCobro(k, id); }
+  const ct = e.target.closest('[data-fcta]');
+  if (ct) { const [id, banco] = ct.dataset.fcta.split('|'); cerrarModal(); return accion(async () => { const { error } = await tramo.from('fin_fijos').update({ banco }).eq('id', id); if (error) throw error; }, `Sale de ${banco}: guardado para los próximos meses`); }
+  if (e.target.closest('[data-act="ponerDias"]')) return ponerDias();
+  // las ventanas de cobro se cierran al apuntar (los datos los guarda el manejador general)
+  if (e.target.closest('#modal [data-act="nomina"], #modal [data-act="nominaOff"], #modal [data-cobro], #modal [data-cobrotodo]')) setTimeout(() => { if (!$('modal').hidden && !$('modalCard').querySelector('#diasForm')) cerrarModal(); }, 0);
+});
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'diasForm') return; e.preventDefault();
+  const cambios = [...e.target.querySelectorAll('[data-pdia]')].map((i) => [i.dataset.pdia, parseInt(i.value, 10)]).filter(([, v]) => v >= 1 && v <= 31);
+  if (!cambios.length) return cerrarModal();
+  cerrarModal();
+  return accion(async () => { const r = await Promise.all(cambios.map(([id, dia]) => tramo.from('fin_fijos').update({ dia }).eq('id', id))); const er = r.find((x) => x.error); if (er) throw er.error; }, `${cambios.length} ${cambios.length === 1 ? 'día guardado' : 'días guardados'}: te aviso el día antes`);
+});
+// ---------- Mis cuentas: tarjetas (bancos + efectivo) ----------
+function cuentasDatos() {
+  const B = D.banco || { importes: [], movs: [] };
+  const ultImp = (b) => (B.importes || []).find((x) => x.banco === b);
+  const mes = (B.movs || []).filter((m) => m.fecha.startsWith(MES_ACT) && !['transferencia', 'ignorar', 'casa'].includes(m.destino));
+  const diasExt = D.ajustes?.extracto_dias || 7;
+  const L = BANCOS_EXT.map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b);
+    const dias = u ? Math.floor((Date.now() - new Date(u.created_at)) / 864e5) : null;
+    return { k: b, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? n(u.saldo_final) : null, desde: u ? u.created_at.slice(0, 10) : null, viejo: dias !== null && dias >= diasExt, dias,
+      ent: r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0)), sal: r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)) }; });
+  // El efectivo necesita su tabla (fin_efectivo): hasta que Luis diga que sí, la tarjeta dice «Sin datos todavía»
+  const efe = { k: 'Efectivo', saldo: null, ent: 0, sal: 0, sinDatos: true };
+  const total = r2(L.reduce((a, c) => a + (c.saldo || 0), 0) + (efe.saldo || 0));
+  return { L, efe, total, hay: L.some((c) => c.saldo !== null) };
+}
+function tarjetaCuenta(c, { baja = false, filtro = false } = {}) {
+  const clase = c.k === 'Efectivo' ? 'efe2' : CTA[c.k][0], mesC = mesCorto(MES_ACT);
+  const cab = `<div class="fila"><span class="banco">${c.k}</span>${c.k === 'Efectivo' ? SVGI('i-billete', 'i billete') : '<span class="chip-tarjeta" aria-hidden="true"></span>'}</div>`;
+  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : 'Sin extractos aún'}</small></div>`;
+  const pie = baja || c.sinDatos ? '' : `<div class="fila"><div class="mes"><span class="mv">${SVGI('i-entra')}Entra +${eur(c.ent)}</span><span class="mv">${SVGI('i-sale')}Sale −${eur(c.sal)}</span></div>${c.viejo ? `<span class="extracto-viejo">Extracto de hace ${c.dias} días</span>` : ''}</div>`;
+  const tag = filtro ? 'button' : 'article', on = filtro && bancoFiltro === c.k;
+  return `<${tag} class="tarjeta ${clase}${baja ? ' baja' : ''}${on ? ' on' : ''}"${filtro ? ` data-bkf="${on ? 'todos' : c.k}" aria-pressed="${on}"` : ''} aria-label="${c.k}: ${c.saldo === null ? 'sin saldo' : eur(c.saldo)}${filtro ? '. Toca para ver solo sus movimientos' : ''}">${cab}${saldo}${pie}</${tag}>`;
+}
+function misCuentasHTML() {
+  const C = cuentasDatos(), todas = [...C.L, C.efe];
+  const seg = todas.filter((c) => c.saldo > 0);
+  return `<section class="card" aria-labelledby="tCuentas"><div class="card-h"><div><h2 id="tCuentas">Mis cuentas</h2></div><label class="btn2 sm">${SVGI('i-plus')}Subir extracto<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="Santander" hidden></label></div>
+    <div class="total-c"><div><div class="xs mut">Tienes en total</div><div class="cifra num">${C.hay ? eur(C.total) : '—'}</div></div>
+      <div class="barra-total" aria-hidden="true">${seg.map((c) => `<span style="flex:${c.saldo};background:var(--${c.k === 'Efectivo' ? 'efe-bar' : CTA[c.k][0]})"></span>`).join('')}</div>
+      <div class="leyenda">${todas.map((c) => `<span><i style="background:var(--${c.k === 'Efectivo' ? 'efe-bar' : CTA[c.k][0]})"></i>${c.k} ${c.saldo === null ? '—' : eur(c.saldo)}</span>`).join('')}</div></div>
+    <div class="tarjetas">${todas.map((c) => tarjetaCuenta(c)).join('')}</div></section>`;
 }
 // ---------- extractos (Excel/CSV de Santander e Imagin) ----------
 const BANCOS_EXT = ['Santander', 'Imagin'];
@@ -1380,7 +1510,7 @@ function formMovBanco(m) {
     <button class="btn">Apuntar</button></form>`;
 }
 function syncBForm(f) { const d = f.destino.value; f.querySelectorAll('.bsub').forEach((s) => (s.hidden = s.dataset.para !== d)); }
-const importeHTML = (v) => `<b class="num ${v < 0 ? 'neg' : 'pos'}">${v < 0 ? '−' : '+'}${eur(Math.abs(v))}</b>`;
+const importeHTML = (v) => (v < 0 ? impOut(v) : impIn(v));
 // Mis cuentas: de dónde entra y a dónde va el dinero (por banco y por mes)
 let cuentasMes = null;
 function flujoCuentasHTML(M) {
@@ -1462,11 +1592,8 @@ function vBanco() {
   const mov = (m) => `<div class="bmov ${m.importe < 0 ? 'sal' : 'ent'}" style="--bk:${BK[bkDe(m.banco)].col}"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mov-tag ${m.importe < 0 ? 'sal' : 'ent'}">${m.importe < 0 ? '↘ Salida' : '↗ Entrada'}</span>${bkChip(m.banco)}<b>${esc(m.contraparte || m.concepto || 'Movimiento')}</b></div><div class="xs mut" style="margin-top:3px">${esc(fecha(m.fecha))}${m.cuenta_nombre ? ' · ' + esc(m.cuenta_nombre) : ''}${m.contraparte && m.concepto ? ' · ' + esc(m.concepto) : ''}</div></div><span style="font-size:18px">${importeHTML(n(m.importe))}</span></div>${formMovBanco(m)}</div>`;
   return `${srcErr('banco')}${head('Cuentas', act.length ? `${act.length} ${act.length === 1 ? 'banco conectado' : 'bancos conectados'} · solo lectura · se sincroniza solo 2 veces al día` : 'Lo que tienes en cada banco y de dónde entra cada cosa · con los extractos de Santander e Imagin', act.length ? '<button class="btn2" data-act="bancoSync">↻ Sincronizar ahora</button>' : '')}
   ${tocaExt.length ? `<div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Falta el extracto de ${esc(tocaExt.join(' y de '))} para cuadrar tus cuentas.</div>${tocaExt.map((b) => `<label class="btn2 sm">${tocaExt.length > 1 ? 'Subir de ' + esc(b) : 'Subir extracto'}<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="${esc(b)}" hidden></label>`).join('')}</div>` : ''}
-  <div class="bk-cab">
-    ${BANCOS_EXT.map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b), sal = r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)), ent = r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0));
-      return `<button class="bk-card ${bancoFiltro === b ? 'on' : ''}" data-bkf="${bancoFiltro === b ? 'todos' : b}" style="--bk:${BK[b].col}"><span class="bk-nom">${b}</span><b class="num">${u && u.saldo_final !== null && u.saldo_final !== undefined ? eur(u.saldo_final) : '—'}</b><span class="xs">${u ? 'saldo del extracto del ' + esc(fecha(u.created_at.slice(0, 10))) : 'sin extractos aún'}</span><div class="bk-mes"><span class="pos">+ ${eur(ent)}</span><span class="neg">− ${eur(sal)}</span><span class="xs">en ${esc(mesCorto(MES_ACT))}</span></div></button>`; }).join('')}
-    <div class="bk-card total"><span class="bk-nom">Total</span><b class="num">${haySaldo ? eur(saldo) : '—'}</b><span class="xs">entre tus cuentas</span><div class="bk-mes"><span class="pos">+ ${eur(entraMes)}</span><span class="neg">− ${eur(gastoMes)}</span><span class="xs">en ${esc(mesCorto(MES_ACT))}</span></div>${pend.length ? `<span class="bk-pend">${pend.length} por confirmar</span>` : '<span class="xs pos">Todo apuntado ✓</span>'}</div>
-  </div>
+  <div class="tarjetas cuentas-filtro mt" aria-label="Filtrar por cuenta">${(() => { const C = cuentasDatos(); return [...C.L, C.efe].map((c) => tarjetaCuenta(c, { baja: true, filtro: true })).join(''); })()}</div>
+  <p class="xs mut" style="margin:8px 0 0">Toca una tarjeta para ver solo sus movimientos.</p>
   ${pend.length ? `<section class="card mt"><div class="card-h"><div><h2>❓ ¿Qué fue esto?</h2><div class="sub">Dime qué es cada uno y lo apunto donde toca. Si marcas “Recordar”, la próxima vez lo apunto solo.</div></div><span class="pill p-alta">${pend.length}</span></div><div class="grid" style="gap:10px">${pend.slice(0, 15).map(mov).join('')}</div>${pend.length > 15 ? `<p class="sm mut">Y ${pend.length - 15} más: ve confirmando y aparecerán.</p>` : ''}</section>` : ''}
   ${flujoCuentasHTML(M)}
   <div class="grid g2 mt">
@@ -1571,59 +1698,64 @@ function historialHTML() {
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-histf]'); if (b) { histFiltro = b.dataset.histf; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'histQ') { histBusca = e.target.value; const pos = e.target.selectionStart; render(); const q = $('histQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
 function vFinanzas() {
-  const tabs = '';
   const mesNav = `<div class="row"><button class="btn2" data-mes="-1" aria-label="Mes anterior">‹</button><b style="min-width:9.5em;text-align:center">${esc(mesLabel(mesFin))}</b><button class="btn2" data-mes="1" aria-label="Mes siguiente">›</button></div>`;
-  const h = head('Finanzas personales', 'Tu dinero personal: lo que te entra, lo que pagas, lo que te deben y tu hucha · solo lo ves tú. Lo de Tramo está en Finanzas de la empresa.', tabs + mesNav);
+  const h = head('Resumen', '', mesNav);
   const p = personalMes(mesFin);
   if (!p) return `${srcErr('finanzas')}${h}<section class="card"><div class="empty">Finanzas personales no disponibles.</div></section>`;
   const F = D.fin;
   const meses = ultimosMeses(6, mesFin), P = meses.map(personalMes);
-  const pf = p.fijT ? (p.fijP / p.fijT) * 100 : 0;
   const extMes = (F.movs || []).filter((x) => x.mes === mesFin && x.tipo === 'extra' && x.hecho);
   const SOBRES = { comida: ['comida', 'restaurantes', 'supermercado'], ocio: ['ocio'], gimnasio: ['gimnasio'], casa: ['casa'] };
-  const ICO_SOB = { comida: '🍽️', ocio: '🎉', gimnasio: '🏋️', casa: '🏠' };
-  const budget = F.fijos.filter((f) => SOBRES[f.id]).map((f) => ({ ic: ICO_SOB[f.id], label: f.nombre, tope: n(f.monto), usado: r2(extMes.filter((x) => SOBRES[f.id].includes(norm(x.sub))).reduce((a, x) => a + n(x.monto), 0) + (typeof p.pag[f.id] === 'number' ? p.pag[f.id] : 0)) }));
+  const budget = F.fijos.filter((f) => SOBRES[f.id]).map((f) => ({ label: f.nombre, tope: n(f.monto), usado: r2(extMes.filter((x) => SOBRES[f.id].includes(norm(x.sub))).reduce((a, x) => a + n(x.monto), 0) + (typeof p.pag[f.id] === 'number' ? p.pag[f.id] : 0)) }));
   const reparto = [...fijosMes(mesFin, p.pag).filter((f) => typeof p.pag[f.id] === 'number').map((f) => ({ label: f.nombre, val: n(p.pag[f.id]) })), ...Object.entries(extMes.reduce((a, x) => { a[x.sub || 'Otros'] = (a[x.sub || 'Otros'] || 0) + n(x.monto); return a; }, {})).map(([label, val]) => ({ label, val }))].sort((a, b) => b.val - a.val);
-  const repSeg = [...reparto.slice(0, 7), ...(reparto.length > 7 ? [{ label: 'Otros', val: reparto.slice(7).reduce((a, x) => a + x.val, 0) }] : [])].map((x, i) => ({ ...x, val: r2(x.val), col: ['--hl', '--s1', '--s3', '--s4', '--s7', '--s5', '--s6', '--s8'][i] }));
-  const iMes = meses.indexOf(mesFin);
+  const iMes = meses.indexOf(mesFin), ant = personalMes(shiftMes(mesFin, -1));
+  const vs = (a, b, malSiSube = false) => { if (!b) return ''; const d = Math.round(((a - b) / Math.abs(b)) * 100); if (!d) return ''; const sube = d > 0, bien = malSiSube ? !sube : sube; return `<span class="${bien ? 'sube' : 'baja'}">${sube ? '▲' : '▼'} ${Math.abs(d)} %</span> vs. ${esc(mesLabel(shiftMes(mesFin, -1)).split(' ')[0])}`; };
+  const casa = casaMes(mesFin);
+  const kpi = (et, v, d, cls = '') => `<div class="md-kpi${cls}"><span class="et">${et}</span><span class="v num">${v}</span><span class="d">${d}</span></div>`;
+  const sobre = (b) => { const pc = b.tope ? (b.usado / b.tope) * 100 : 0, col = pc > 100 ? 'var(--mal-t)' : pc >= 80 ? 'var(--at-t)' : 'var(--ok-t)';
+    return `<div class="sobre"><div class="l"><b>${esc(b.label)}</b><span><b class="num">${eur(b.usado)}</b> <span class="mut">de ${eur(b.tope)}</span></span></div><div class="barra"><span style="width:${Math.min(100, pc)}%;background:${col}"></span></div>${pc > 100 ? `<span class="xs" style="color:var(--mal-t)">Te pasas ${eur(r2(b.usado - b.tope))}</span>` : `<span class="xs mut">Te quedan ${eur(r2(b.tope - b.usado))}</span>`}</div>`; };
+  const propone = p.trasPend > 0 && p.ahoMes < p.obj ? Math.max(0, Math.round(Math.min(p.obj - p.ahoMes, p.trasPend - 50))) : 0;
   return `${srcErr('finanzas')}${h}
-  <section class="em-cab ${p.dis >= 0 ? 'ok' : 'mal'}">
-    <div class="em-res"><span class="xs">Te queda en ${esc(mesLabel(mesFin).toLowerCase())}</span><b class="num">${eur(p.dis)}</b><span class="sm">${p.trasPend !== p.dis ? `y cuando pagues lo pendiente: <span class="num ${p.trasPend < 0 ? 'neg' : ''}" style="font-weight:700">${eur(p.trasPend)}</span>` : 'todo lo previsto ya está pagado'}</span></div>
-    <div class="em-nums">
-      <div><span class="xs">Te ha entrado</span><b class="num">${eur(p.rec)}</b><span class="xs">${p.nomina === null ? 'nómina sin marcar' : 'nómina ' + eur(p.nomina)}</span></div>
-      <div><span class="xs">Has pagado</span><b class="num">${eur(p.gas)}</b><span class="xs">faltan ${eur(p.fijPend + p.extPend)} por pagar</span></div>
-      <div><span class="xs">Hucha</span><b class="num">${eur(p.ahoTotal)}</b><span class="xs">este mes ${eur(p.ahoMes)} de ${eur(p.obj)}</span></div>
-    </div>
-  </section>
+  <div class="md-kpis">
+    ${kpi('Te queda este mes', eur(p.dis), p.trasPend !== p.dis ? `Cuando pagues lo pendiente: ${eur(p.trasPend)}` : 'Todo lo previsto ya está pagado', ' destacada')}
+    ${kpi(`${SG_IN}Te ha entrado`, impIn(p.rec), [p.nomina !== null ? `Nómina ${eur(p.nomina)}` : 'Nómina sin marcar', casa && casa.herm ? `casa ${eur(casa.herm)}` : ''].filter(Boolean).join(' + ') + (ant ? ' ' + vs(p.rec, ant.rec) : ''))}
+    ${kpi(`${SG_OUT}Has pagado`, impOut(p.gas), `Faltan ${eur(r2(p.fijPend + p.extPend))} por pagar${ant ? ' ' + vs(p.gas, ant.gas, true) : ''}`)}
+    ${kpi('Hucha', eur(p.ahoTotal), `Este mes ${eur(p.ahoMes)} de ${eur(p.obj)}`)}
+  </div>
+  <div class="mt">${misCuentasHTML()}</div>
   <div class="mt">${pagosMesCard(mesFin)}</div>
-  ${casaMes(mesFin) ? `<div class="mt">${casaCard(mesFin)}</div>` : ''}
   <div class="grid g2 mt">
-    ${card('Lo que entra y lo que pagas', 'Últimos 6 meses · verde entra, rojo sale', barras(meses.map(mesCorto), [{ name: 'Te entra', col: '--s3', vals: P.map((x) => x.rec) }, { name: 'Pagas', col: '--bad', vals: P.map((x) => x.gas) }], { money: true }))}
-    ${card('Lo que te queda cada mes', 'Verde: te sobra · rojo: te falta', flujo(meses.map(mesCorto), P.map((x) => x.dis), iMes, { tipLabels: meses.map(mesLabel) }))}
+    <section class="card"><div class="card-h"><div><h2>Presupuestos del mes</h2><div class="sub">Se llenan solos con lo que apunte el banco (Comida, Restaurantes, Ocio…).</div></div></div>${budget.length ? budget.map(sobre).join('') : '<div class="empty">Sin presupuestos todavía.</div>'}</section>
+    <section class="card"><div class="card-h"><div><h2>Hucha</h2></div></div><div class="cifra num" style="font-size:28px;font-weight:700">${eur(p.ahoTotal)}</div><div class="sm mut">Este mes llevas ${eur(p.ahoMes)} de ${eur(p.obj)}.</div>
+      <div class="barra" style="margin:12px 0"><span style="width:${p.obj ? Math.min(100, (p.ahoMes / p.obj) * 100) : 0}%;background:var(--ok-t)"></span></div>
+      ${propone ? `<p class="sm" style="margin:0 0 12px">Con lo que te queda tras los pagos (${eur(p.trasPend)}) podrías apartar <b>${eur(propone)}</b>.</p>` : ''}
+      <div class="row" style="gap:8px">${propone ? `<button class="btn" data-hucha="${propone}">Apartar ${eur(propone)}</button>` : ''}<input id="ahoIn" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Otra cantidad" style="max-width:140px" aria-label="Importe para la hucha"><button class="btn2" data-act="apartar">Apartar</button><button class="btn2" data-act="sacar">Sacar</button></div></section>
   </div>
-  <div class="grid g3 mt">
-    ${card('Gastos fijos', `${eur(p.fijP)} de ${eur(p.fijT)} pagados`, `<div class="row" style="justify-content:center;margin-bottom:6px">${anillo(pf, `${Math.round(pf)} %`, 'pagado', '--s3', 130)}</div><div class="list">${fijosMes(mesFin, p.pag).map((f) => { const on = typeof p.pag[f.id] === 'number'; return `<div class="item"><button class="chk ${on ? 'on' : ''}" data-fijo="${esc(f.id)}" aria-label="${on ? 'Desmarcar' : 'Marcar pagado'} ${esc(f.nombre)}">${on ? '✓' : ''}</button><div class="grow">${esc(f.nombre)}${f.periodicidad === 'anual' ? ' <span class="tag">anual</span>' : ''}<div class="xs mut">${esc(f.banco || 'sin banco')}${f.periodicidad !== 'anual' && f.proxima_fecha ? ` · se cobra el día ${Number(f.proxima_fecha.slice(8))}` : ''}</div></div><b class="num">${eur(f.monto)}</b></div>`; }).join('')}</div>
-      ${fijosAnuales().length ? `<h3 style="margin-top:16px">Pagos anuales</h3><div class="list">${fijosAnuales().map((f) => { const d = f.proxima_fecha ? Math.round((dParse(f.proxima_fecha) - dParse(HOYS)) / 864e5) : null; return `<div class="item" style="align-items:flex-start"><span class="ico">🗓️</span><div class="grow"><b class="sm">${esc(f.nombre)}</b><div class="xs mut">${f.proxima_fecha ? `Próximo cobro: ${esc(fechaC(f.proxima_fecha))}${d !== null ? ` · ${d < 0 ? 'vencido hace ' + -d + ' días' : 'en ' + d + ' días'}` : ''}` : 'Sin fecha'} · equivale a ${eur(r2(n(f.monto) / 12))}/mes</div>${f.notas ? `<div class="xs" style="margin-top:3px">${esc(f.notas)}</div>` : ''}</div><b class="num">${eur(f.monto)}/año</b></div>`; }).join('')}</div>` : ''}`)}
-    ${card('Reparto de gastos', `${mesLabel(mesFin)} · lo ya pagado`, repSeg.length ? donut(repSeg, eurF.format(repSeg.reduce((a, x) => a + x.val, 0)), 'gastado', { dos: true }) : '<div class="empty">Aún no has pagado nada este mes.</div>')}
-    ${card('Presupuestos', 'Lo gastado frente a lo previsto este mes', presupuesto(budget) + '<p class="xs mut" style="margin:12px 0 0">Se llenan solos con lo que apunte el banco (categorías Comida, Restaurantes, Ocio…).</p>')}
-  </div>
-  <div class="grid g2 mt">
-    ${card('Nómina', `Referencia ${eur(p.ref)} al mes`, `<div class="row"><input id="nomIn" type="number" step="0.01" min="0" inputmode="decimal" value="${p.nomina ?? p.ref}" style="max-width:150px" aria-label="Importe de la nómina"><button class="btn" data-act="nomina">${p.nomina === null ? 'Marcar cobrada' : 'Cambiar'}</button>${p.nomina !== null ? '<button class="btn2" data-act="nominaOff">Desmarcar</button>' : ''}</div>
-      <h3 style="margin-top:20px">Hucha</h3><div class="mut sm">${p.trasPend > 0 && p.ahoMes < p.obj ? `Con lo que te queda este mes (${eur(p.trasPend)}) podrías apartar ${eur(Math.max(0, Math.min(p.obj - p.ahoMes, p.trasPend - 50)))}.` : `Objetivo ${eur(p.obj)} al mes.`}</div>
-      <div class="row" style="margin-top:8px"><input id="ahoIn" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Importe" style="max-width:130px" aria-label="Importe para la hucha"><button class="btn2" data-act="apartar">Apartar</button><button class="btn2" data-act="sacar">Sacar</button></div>`)}
-    ${card('Te deben', `${eur(p.debenT)} pendientes`, `<div class="list">${p.deudas.map((d, i) => `<div class="item" style="display:block"><div class="row between"><span><b>${esc(d.nombre)}</b> <span class="mut xs">${d.tipo === 'prestamo' ? 'préstamo' : 'trabajo'}</span></span><b class="num">${d.pend ? 'debe ' + eur(d.pend) : '<span class="pos">Cobrado ✓</span>'}</b></div><div class="bar" style="margin:7px 0"><i style="width:${n(d.total) ? Math.min(100, (d.cob / n(d.total)) * 100) : 0}%;background:var(${PALETA[i % 8]})"></i></div><div class="mut xs">Cobrado ${eur(d.cob)} de ${eur(d.total)}</div>${d.pend ? `<div class="row" style="margin-top:6px"><input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Importe" id="cob-${esc(d.id)}" style="max-width:120px;height:34px" aria-label="Importe cobrado de ${esc(d.nombre)}"><button class="btn2 sm" data-cobro="${esc(d.id)}">Apuntar cobro</button><button class="btn2 sm" data-cobrotodo="${esc(d.id)}">Me pagó todo</button></div>` : ''}</div>`).join('')}</div>`)}
-  </div>
-  <div class="mt">${historialHTML()}</div>
   <div class="mt">
-    ${card(`Apuntar a mano en ${mesLabel(mesFin)}`, 'Lo apuntado a mano y lo que llega del banco este mes', movTabla(F.movs.filter((x) => x.mes === mesFin).slice().sort((a, b) => b.fecha.localeCompare(a.fecha)).map((x) => { const sale = x.tipo === 'extra' || x.sub === 'Retiro'; return { ic: x.tipo === 'extra' ? '🧾' : x.tipo === 'ahorro' ? '🐷' : x.tipo === 'cobro' ? '🤝' : '💶', nombre: x.concepto || x.sub || x.tipo, det: x.sub && x.concepto ? x.sub : '', fecha: fecha(x.fecha), tipo: { extra: 'Gasto', variable: 'Ingreso', ahorro: 'Hucha', cobro: 'Cobro', furgo: 'Furgoneta' }[x.tipo] || x.tipo, importe: sale ? -n(x.monto) : n(x.monto), estado: x.hecho ? (sale ? 'Pagado' : 'Cobrado') : 'Pendiente', cls: x.hecho ? 'est-on' : 'est-test' }; }), 'Sin movimientos este mes.') + `
-    <form id="movForm" class="form" style="margin-top:12px"><label>Tipo<select id="mvTipo"><option value="variable">Ingreso extra / incentivo</option><option value="extra">Gasto extraordinario</option></select></label>
+    ${card(`Movimientos de ${mesLabel(mesFin)}`, 'Lo apuntado a mano y lo que llega del banco este mes', movTabla(F.movs.filter((x) => x.mes === mesFin).slice().sort((a, b) => b.fecha.localeCompare(a.fecha)).map((x) => { const sale = x.tipo === 'extra' || x.sub === 'Retiro'; return { ic: x.tipo === 'extra' ? '🧾' : x.tipo === 'ahorro' ? '🐷' : x.tipo === 'cobro' ? '🤝' : '💶', nombre: x.concepto || x.sub || x.tipo, det: x.sub && x.concepto ? x.sub : '', fecha: fecha(x.fecha), tipo: { extra: 'Gasto', variable: 'Ingreso', ahorro: 'Hucha', cobro: 'Cobro', furgo: 'Furgoneta' }[x.tipo] || x.tipo, importe: sale ? -n(x.monto) : n(x.monto), estado: x.hecho ? (sale ? 'Pagado' : 'Cobrado') : 'Pendiente', cls: x.hecho ? 'est-on' : 'est-test' }; }), 'Sin movimientos este mes.'), '<button class="btn sm" data-act="apuntarMov">' + SVGI('i-plus') + 'Apuntar</button>')}
+  </div>
+  <details class="plegado mt"><summary>Ver cómo van los meses</summary>
+    <div class="grid g2" style="margin-top:12px">
+      ${card('Lo que entra y lo que pagas', 'Últimos 6 meses · verde entra, rojo sale', barras(meses.map(mesCorto), [{ name: 'Te entra', col: '--ok-t', vals: P.map((x) => x.rec) }, { name: 'Pagas', col: '--sale-bar', vals: P.map((x) => x.gas) }], { money: true }))}
+      ${card('Lo que te queda cada mes', 'Verde: te sobra · rojo: te falta', flujo(meses.map(mesCorto), P.map((x) => x.dis), iMes, { tipLabels: meses.map(mesLabel) }))}
+    </div>
+    ${casa ? `<div class="mt">${casaCard(mesFin)}</div>` : ''}
+    <div class="grid g2 mt">${fijosAnuales().length ? `${card('Pagos anuales', 'Solo entran en la lista del mes en que tocan', `<div class="list">${fijosAnuales().map((f) => { const d = f.proxima_fecha ? Math.round((dParse(f.proxima_fecha) - dParse(HOYS)) / 864e5) : null; return `<div class="item" style="align-items:flex-start"><span class="ico">🗓️</span><div class="grow"><b class="sm">${esc(f.nombre)}</b><div class="xs mut">${f.proxima_fecha ? `Próximo cobro: ${esc(fechaC(f.proxima_fecha))}${d !== null ? ` · ${d < 0 ? 'vencido hace ' + -d + ' días' : 'en ' + d + ' días'}` : ''}` : 'Sin fecha'} · equivale a ${eur(r2(n(f.monto) / 12))}/mes</div>${f.notas ? `<div class="xs" style="margin-top:3px">${esc(f.notas)}</div>` : ''}</div><b class="num">${eur(f.monto)}/año</b></div>`; }).join('')}</div>`)}` : ''}${card('Reparto de gastos', `${mesLabel(mesFin)} · lo ya pagado`, reparto.length ? hbars(reparto.slice(0, 8).map((x) => ({ ...x, val: r2(x.val), col: '--sale-bar' }))) : '<div class="empty">Aún no has pagado nada este mes.</div>')}</div>
+    <div class="mt">${historialHTML()}</div>
+  </details>`;
+}
+function ventanaApuntar() {
+  abrirModal(`<h2>Apuntar en ${esc(mesLabel(mesFin).toLowerCase())}</h2><form id="movForm" class="form" ><label>Tipo<select id="mvTipo"><option value="variable">Ingreso extra / incentivo</option><option value="extra">Gasto extraordinario</option></select></label>
     <label>Concepto<input id="mvCon" maxlength="80" required placeholder="Ej. Festivo del día 8"></label>
     <label>Importe (€)<input id="mvMon" type="number" step="0.01" min="0.01" required inputmode="decimal"></label>
     <label>Fecha<input id="mvFec" type="date" required value="${mesFin === MES_ACT ? HOYS : mesFin + '-01'}"></label>
     <label class="full" style="display:flex;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="mvHecho" checked style="width:20px;height:20px"> Ya cobrado / pagado</label>
-    <div class="full"><button class="btn">Apuntar</button></div></form>`)}
-  </div>`;
+    <div class="full"><button class="btn">Apuntar</button></div></form>`);
 }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-act="apuntarMov"]')) return ventanaApuntar();
+  const hb = e.target.closest('[data-hucha]'); if (hb) { const i = $('ahoIn'); if (i) { i.value = hb.dataset.hucha; $('ahoIn').closest('.card').querySelector('[data-act="apartar"]').click(); } }
+});
 
 // ================= TORRE · el equipo de agentes con su estado real, su chat y «Ponte a trabajar» =================
 let agenteSel = null, torreFiltro = 'todos';

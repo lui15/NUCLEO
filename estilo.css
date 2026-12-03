@@ -1717,3 +1717,127 @@ html.dark .modal{background:rgba(0,0,0,.55)}
 html.dark .sol-chk.on{color:#131418}
 /* tipo elegido en «Nuevo trabajo»: borde naranja y texto normal (el fondo naranja no dejaba leer) */
 .jtipo.on{background:var(--soft);border:2px solid var(--acc);color:var(--ink)}
+
+/* ==========================================================================
+   MI DINERO v2 (diseño 2026-12-03-mi-dinero.md · 3-12-2026): cuentas, pagos y cobros, entra/sale.
+   ========================================================================== */
+:root{--san:#be123c;--san-bg:#ffe4e6;--san-1:#be123c;--san-2:#881337;--ima:#0f766e;--ima-bg:#ccfbf1;--ima-1:#0f766e;--ima-2:#134e4a;--efe:#3f6212;--efe-bg:#ecfccb;--efe-card:#f7f3e3;--efe-bar:#84a33b;--sale-bar:#f87171}
+html.dark{--san:#fb7185;--san-bg:#3b0d18;--ima:#5eead4;--ima-bg:#0b2e2b;--efe:#bef264;--efe-bg:#1f2a0c;--efe-bar:#84a33b}
+/* insignia de cuenta: esquinas de 6 px e icono */
+.cuenta{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:2px 8px 2px 6px;border-radius:6px;white-space:nowrap;border:1px solid transparent;background:none;line-height:1.5}
+.cuenta svg.i{width:14px;height:14px}
+.cuenta.san{color:var(--san);background:var(--san-bg)}.cuenta.ima{color:var(--ima);background:var(--ima-bg)}.cuenta.efe{color:var(--efe);background:var(--efe-bg)}
+.cuenta.sin{color:var(--mut);border:1px dashed var(--line2);min-height:26px}
+button.cuenta.sin{cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}button.cuenta.sin:hover{border-color:var(--ink);color:var(--ink)}
+.cuenta-b{border:0;background:none;padding:0;cursor:pointer;border-radius:6px}
+/* entra / sale */
+.sg{width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+.sg svg.i{width:16px;height:16px;stroke-width:2.2}
+.sg.in{background:var(--ok-b);color:var(--ok-t)}.sg.out{background:var(--mal-b);color:var(--mal-t)}
+.imp-in{color:var(--ok-t);font-weight:700}.imp-out{color:var(--mal-t);font-weight:700}
+.tipo-mov{font-size:11.5px;font-weight:700;letter-spacing:.2px}.tipo-mov.in{color:var(--ok-t)}.tipo-mov.out{color:var(--mal-t)}
+/* cifras de Mi dinero */
+.md-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.md-kpi{background:var(--card);border-radius:var(--r);padding:16px 18px;display:grid;gap:4px;align-content:start;box-shadow:var(--shadow)}
+.md-kpi .et{font-size:12.5px;color:var(--mut);font-weight:600;display:flex;align-items:center;gap:6px}
+.md-kpi .et .sg{width:24px;height:24px}.md-kpi .et .sg svg.i{width:13px;height:13px}
+.md-kpi .v{font-size:28px;font-weight:700;line-height:1.15}
+.md-kpi .d{font-size:12.5px;color:var(--mut)}
+.md-kpi .sube{color:var(--ok-t);font-weight:600}.md-kpi .baja{color:var(--mal-t);font-weight:600}
+.md-kpi.destacada{background:var(--ink);color:var(--card)}.md-kpi.destacada .et,.md-kpi.destacada .d{color:color-mix(in srgb,var(--card) 75%,var(--ink))}
+/* Mis cuentas: tarjetas */
+.total-c{display:grid;grid-template-columns:auto 1fr;gap:8px 24px;align-items:end;margin-bottom:20px}
+.total-c .cifra{font-size:28px;font-weight:700;line-height:1.1}
+.barra-total{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--soft);gap:2px}
+.barra-total span{display:block}
+.leyenda{grid-column:1/-1;display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tarjetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tarjeta{position:relative;aspect-ratio:1.586;border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden;min-height:190px;border:0;text-align:left;font:inherit}
+.tarjeta.san{background:linear-gradient(135deg,var(--san-1),var(--san-2))}
+.tarjeta.ima{background:linear-gradient(135deg,var(--ima-1),var(--ima-2))}
+.tarjeta.efe2{background:linear-gradient(135deg,#4d7c0f,#1a2e05)}
+.tarjeta::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.tarjeta .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative;z-index:1;flex-wrap:wrap}
+.tarjeta .banco{font-weight:700;font-size:16px;letter-spacing:.2px}
+.tarjeta svg.billete{width:30px;height:30px;opacity:.9}
+.chip-tarjeta{width:34px;height:26px;border-radius:6px;background:linear-gradient(135deg,#f5e7b5,#d4b76a);opacity:.9}
+.tarjeta .saldo{font-size:28px;font-weight:700;line-height:1.1;position:relative;z-index:1;font-variant-numeric:tabular-nums}
+.tarjeta .saldo small{display:block;font-size:12.5px;font-weight:400;opacity:.85;margin-top:4px}
+.tarjeta .mes{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:12.5px}
+.tarjeta .mes .mv{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 9px 3px 6px;font-weight:600;white-space:nowrap}
+.tarjeta .mes .mv svg.i{width:13px;height:13px;stroke-width:2.4}
+.extracto-viejo{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:2px 8px;border-radius:999px;font-size:12px}
+.tarjeta.baja{aspect-ratio:auto;min-height:150px}
+button.tarjeta{cursor:pointer}button.tarjeta.on{outline:3px solid var(--ink);outline-offset:3px}
+/* Pagos y cobros en cuadros */
+.bloque{display:grid;gap:16px}
+.bloque-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bloque-cab h2{margin:0;font-size:20px}
+.cuadros4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.cuadro{background:var(--card);border-radius:var(--r);padding:16px 18px;display:grid;gap:6px;align-content:start;box-shadow:var(--shadow)}
+.cuadro .et{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--mut)}
+.cuadro .sg{width:26px;height:26px}.cuadro .sg svg.i{width:14px;height:14px}
+.cuadro .v{font-size:20px}
+.progreso{height:8px;background:var(--soft2);border-radius:999px;overflow:hidden;margin:2px 0}
+.progreso span{display:block;height:100%;background:var(--ok-t);border-radius:999px}
+.porcuenta{display:grid;gap:8px;margin-top:4px}
+.porcuenta>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.lado{background:var(--card);border-radius:var(--r);padding:18px;display:grid;gap:14px;box-shadow:var(--shadow)}
+.lado-cab{display:flex;align-items:center;gap:10px}
+.lado-cab h3{margin:0;font-size:16px}
+.lado-cab .tot{margin-left:auto;text-align:right;font-size:16px}
+.grupo{background:var(--soft);border-radius:var(--r-s);padding:4px 14px}
+.grupo-cab{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--mut);padding:10px 0 4px}
+.fila-pago{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:4px 10px;min-height:60px;border-bottom:1px solid var(--line);padding:6px 0}
+.fila-pago:last-child{border-bottom:0}
+.fila-pago .check{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0;cursor:pointer}
+.fila-pago .check span{width:24px;height:24px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;background:var(--card)}
+.fila-pago .check[aria-pressed="true"] span{background:var(--ok-t);border-color:var(--ok-t)}
+.fila-pago .check[aria-pressed="true"] span::after{content:"";width:6px;height:11px;border:solid var(--card);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.fila-pago .nombre{font-weight:600}
+.fila-pago .enlace-fila{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;min-height:24px}
+.fila-pago .sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;font-size:12.5px;color:var(--mut)}
+.fila-pago .sub .dia{display:inline-flex;align-items:center;gap:4px}.fila-pago .sub .dia svg.i{width:13px;height:13px}
+.fila-pago .der{text-align:right;display:grid;justify-items:end;gap:4px}
+.fila-pago.pagado .nombre{color:var(--mut)}
+.fila-pago .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;margin-left:4px}
+.mini{display:inline-block;height:4px;width:90px;background:var(--soft2);border-radius:999px;overflow:hidden}
+.mini span{display:block;height:100%;background:var(--ok-t)}
+.pie-dias{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:var(--r-s);padding:6px 12px;font-size:12.5px}
+.pie-dias svg.i{width:15px;height:15px;vertical-align:-3px}
+.pestanas{display:none}
+.opciones{display:grid;gap:8px}
+.opciones button{min-height:52px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--card);display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer}
+.opciones button:hover,.opciones button[aria-current="true"]{border-color:var(--ink)}
+.dias-lista{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.dias-lista label{display:grid;grid-template-columns:1fr 88px;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.dias-lista input{font-size:16px;min-height:44px;text-align:center}
+/* presupuestos y hucha */
+.sobre{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sobre:last-child{border-bottom:0}
+.sobre .l{display:flex;justify-content:space-between;gap:8px}
+.barra{height:8px;background:var(--soft);border-radius:999px;overflow:hidden}
+.barra span{display:block;height:100%;border-radius:999px}
+details.plegado{background:var(--card);border-radius:var(--r);padding:0 20px 4px;box-shadow:var(--shadow)}
+details.plegado>summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}
+details.plegado>summary::-webkit-details-marker{display:none}
+details.plegado>summary::after{content:"＋";color:var(--mut)}details.plegado[open]>summary::after{content:"－"}
+details.plegado[open]{padding-bottom:20px}
+@media(max-width:980px){.md-kpis,.cuadros4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:699px){
+  .md-kpis{gap:10px}.md-kpi{padding:14px}.md-kpi .v{font-size:20px}
+  .cuadros4{gap:10px}.cuadro{padding:14px}.cuadro .v{font-size:18px}.cuadro.por-cuenta{grid-column:1/-1}
+  .dos{grid-template-columns:1fr}
+  .pestanas{display:flex;background:var(--soft);border-radius:999px;padding:4px}
+  .pestanas button{flex:1;min-height:44px;border:0;background:none;border-radius:999px;font-weight:600;color:var(--mut);font:inherit;font-weight:600}
+  .pestanas button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+  .total-c{grid-template-columns:1fr}
+  .tarjetas{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:0 -16px;padding:4px 16px 6px;scrollbar-width:none}
+  .tarjeta{flex:0 0 86%;scroll-snap-align:center;min-height:180px}
+}
+@media(min-width:700px){.dos .lado[hidden]{display:grid!important}}
+.tarjetas{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.tarjeta{min-height:0}
+.tarjeta.baja{min-height:140px}
