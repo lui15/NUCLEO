@@ -1550,3 +1550,57 @@ main.anim>.grid,main.anim>section,main.anim>.banner,main.anim>.topbar,main.anim>
 
 /* aviso inferior con botón (Ver, Deshacer) */
 .toast-acc{margin-left:12px;background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+
+/* =====================================================================
+   PASO 4 DEL DISEÑO FINAL (3-12-2026): pantalla Hoy. Apartado 5 · R21, R5, R12.
+   ===================================================================== */
+.hoy-2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
+.hoy-2>.card{margin:0}
+.hoy-hacer .card-h,.hm-cab{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hm-cab{margin:0 0 12px}
+.hm-cab h2,.hoy-hacer h2{margin:0}
+.mt{margin-top:16px}
+/* filas de pendientes (2.9) */
+.hp-lista{display:flex;flex-direction:column}
+.hp-fila{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);min-height:56px}
+.hp-fila:first-child{border-top:0}
+.hp-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-s);background:var(--soft);color:var(--mut);flex:none}
+.hp-ic svg.i{width:18px;height:18px}
+.hp-punto{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.hp-barra{width:3px;align-self:stretch;border-radius:3px;flex:none;margin:0 16px 0 0}
+.hp-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hp-t b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-t .pill{margin-left:6px;vertical-align:middle}
+.hp-acc{display:flex;align-items:center;gap:4px;flex:none}
+.btn-suave.sm{height:36px;padding:0 12px;text-decoration:none}
+.btn-ic svg.i{width:18px;height:18px}
+/* próximos 7 días (5.5) */
+.px-lista{display:flex;flex-direction:column;gap:12px}
+.px-dia{display:flex;gap:12px;align-items:flex-start}
+.px-fecha{width:44px;height:48px;border-radius:var(--r-s);background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+.px-fecha span{font-size:12px;font-weight:700;color:var(--mut);line-height:1}
+.px-fecha b{font-size:20px;font-weight:700;line-height:1.1}
+.px-cosas{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.px-fila{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px 6px 10px;border:0;border-left:3px solid var(--c);border-radius:0 var(--r-s) var(--r-s) 0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.px-fila:hover{background:var(--soft)}
+.px-h{font-size:14px;font-weight:600;min-width:46px}
+.px-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.px-t b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.px-ini{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--card);font-size:12px;font-weight:700;flex:none}
+.card-pie{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+/* cómo va el mes (5.6) */
+.hm-meta{display:flex;align-items:center;gap:10px;margin-top:8px}
+.hm-barra{flex:1;height:8px;border-radius:999px;background:var(--soft);overflow:hidden}
+.hm-barra span{display:block;height:100%;border-radius:999px;background:var(--acc)}
+.hm-meta .sm{color:var(--mut);white-space:nowrap}
+/* webs (5.7) */
+.hw-fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.hw{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;margin:0}
+.hw-n{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600}
+.hw-c{font-size:14px;color:var(--mut)}.hw-c b{color:var(--ink);font-weight:700}
+@media(max-width:980px){
+  .hoy-2{grid-template-columns:minmax(0,1fr)}
+  .hw-fila{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .hw{flex:0 0 80%;scroll-snap-align:start}
+  .hp-fila{flex-wrap:wrap}.hp-t{min-width:60%}
+}
