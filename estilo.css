@@ -1403,3 +1403,91 @@ main.anim>.grid,main.anim>section,main.anim>.banner,main.anim>.topbar,main.anim>
 .toast.bad{background:var(--mal-t);color:#fff}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* =====================================================================
+   PASO 2 DEL DISEÑO FINAL (3-12-2026): menú, cabecera y barra del móvil.
+   Apartados 4.1, 4.2 y 4.3 · R20, R16.
+   ===================================================================== */
+
+/* ---- 4.1 Menú lateral: 232 px, 12 entradas en 5 grupos ---- */
+.app{grid-template-columns:232px minmax(0,1fr)}
+.side{gap:0;padding:8px}
+#nav{gap:0;flex:1;display:flex;flex-direction:column}
+.side .rail-g{gap:2px}
+.side .rail-pie{margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+.ng{padding:16px 12px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+#nav a{position:relative;height:40px;padding:0 12px;gap:10px;border-radius:var(--r-s);font-size:14px;font-weight:400;color:var(--mut)}
+#nav a:hover{background:var(--soft);color:var(--ink)}
+#nav a.on{background:var(--soft);color:var(--ink);font-weight:600}
+#nav a.on::before{content:"";display:block;position:absolute;left:0;top:10px;width:3px;height:20px;border-radius:0 3px 3px 0;background:var(--acc)}
+#nav a.on::after{display:none}
+#nav a .badge,.mas .badge{position:static;margin-left:auto;height:20px;min-width:20px;padding:0 6px;border-radius:999px;background:var(--acc-txt);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;box-shadow:none}
+#nav a.on .badge{background:var(--acc-txt);color:#fff}
+.side-foot{display:none}
+
+/* ---- 4.2 Cabecera: buscador, «Actualizado», + Apuntar, campana y avatar ---- */
+.hdr{gap:16px}
+.hdr .brand{min-width:216px}
+.hdr-r{flex:1;margin-left:0;gap:10px}
+.search{width:320px;height:40px;border-radius:var(--r-s);box-shadow:none;border:1px solid var(--line)}
+.search:focus-within{width:320px;box-shadow:0 0 0 2px var(--focus);border-color:transparent}
+.act-h{margin-left:auto;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.apuntar svg.i{width:18px;height:18px}
+.hbtn{width:40px;height:40px;border-radius:var(--r-s);box-shadow:none;background:transparent}
+.hbtn:hover{background:var(--card)}
+.me-w{position:relative}
+.me-b{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;background:none;border-radius:50%;cursor:pointer}
+.me-b .avatar{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--card);font-size:13px;font-weight:700;display:grid;place-items:center}
+.me-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:50;min-width:240px;padding:6px;background:var(--card);border-radius:var(--r-s);box-shadow:var(--shadow2);display:flex;flex-direction:column;gap:2px}
+.me-menu[hidden]{display:none}
+.me-n{padding:8px 10px 10px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:4px}
+.me-menu button{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 10px;border:0;background:none;border-radius:var(--r-s);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.me-menu button:hover{background:var(--soft)}
+.me-menu .grow{flex:1}
+.me-menu .sw{position:relative;width:34px;height:20px;border-radius:999px;background:var(--line2);flex:none;transition:background .15s}
+.me-menu .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.me-menu [aria-checked="true"] .sw{background:var(--ink)}
+.me-menu [aria-checked="true"] .sw::after{transform:translateX(14px)}
+.avisos{top:64px}
+.qres{left:248px;right:auto;top:64px}
+@media(max-width:1180px){.search{width:220px}.search:focus-within{width:260px}.hdr .brand{min-width:0}}
+
+/* ---- 4.3 Móvil: barra inferior de 5 botones y hoja «Más» ---- */
+@media(max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .act-h,.apuntar{display:none}
+  .hdr-r{flex:none;margin-left:auto}
+  .search{width:40px;padding:0 10px;border:0;background:transparent}
+  .side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;height:calc(64px + env(safe-area-inset-bottom));max-height:none;padding:0 4px env(safe-area-inset-bottom);flex-direction:row;align-items:stretch;justify-content:space-around;background:var(--card);border-radius:var(--r) var(--r) 0 0;box-shadow:var(--shadow2);overflow:visible}
+  #nav{flex-direction:row;flex:4;justify-content:space-around;gap:0}
+  #nav .rail-g,.side .rail-pie{display:contents}
+  #nav .ng{display:none}
+  #nav a,.mas{display:none;flex:1;max-width:none;min-width:48px;height:auto;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;background:none;border-radius:0;font-size:12px;font-weight:600;color:var(--mut)}
+  #nav a.mb,.mas{display:flex}
+  #nav a .lb,.mas .lb{display:block;font-size:12px;font-weight:600}
+  #nav a svg.i,.mas svg.i{width:22px;height:22px;padding:5px 17px;box-sizing:content-box;border-radius:999px}
+  #nav a.on,#nav a:hover{background:none;color:var(--ink)}
+  #nav a.on::before{display:none}
+  #nav a.on svg.i{background:var(--soft)}
+  #nav a .badge,.mas .badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;height:18px;min-width:18px;padding:0 5px;line-height:18px}
+  .mas{position:relative;border:0;cursor:pointer;font:inherit;font-size:12px}
+  .mas[aria-expanded="true"]{color:var(--ink)}
+  .mas[aria-expanded="true"] svg.i{background:var(--soft)}
+  /* hoja «Más»: el resto del menú, agrupado igual que en el ordenador */
+  .side.abierta{height:auto;max-height:80vh;flex-direction:column;align-items:stretch;padding:8px 12px env(safe-area-inset-bottom);overflow-y:auto;border-radius:var(--r) var(--r) 0 0}
+  .side.abierta #nav{flex-direction:column;flex:none}
+  .side.abierta #nav .rail-g{display:flex;flex-direction:column}
+  .side.abierta #nav .ng{display:block}
+  .side.abierta #nav a{display:flex;flex-direction:row;justify-content:flex-start;height:48px;padding:0 12px;gap:12px;font-size:16px;font-weight:400;border-radius:var(--r-s)}
+  .side.abierta #nav a.mb{display:none}
+  .side.abierta #nav a .lb{font-size:16px;font-weight:400}
+  .side.abierta #nav a svg.i{padding:0;background:none}
+  .side.abierta #nav a.on{background:var(--soft)}
+  .side.abierta #nav a .badge{position:static;margin-left:auto}
+  .side.abierta .mas{flex-direction:row;justify-content:center;min-height:48px;margin-top:4px}
+  .side.abierta .mas .lb::after{content:" · cerrar"}
+  .side.abierta .mas .badge{display:none}
+  .fab{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .avisos,.me-menu{position:fixed;top:60px;left:12px;right:12px;width:auto;min-width:0}
+  .qres{left:12px;right:12px}
+}

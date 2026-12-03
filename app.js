@@ -173,6 +173,7 @@ async function cargarTodo() {
   const res = await Promise.allSettled(Object.values(fuentes).map((f) => f()));
   D.errors = {};
   Object.keys(fuentes).forEach((k, i) => { if (res[i].status === 'rejected') D.errors[k] = errMsg(res[i].reason); });
+  const ya = new Date(); if ($('actH')) { $('actH').textContent = 'Actualizado ' + ya.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); $('actH').title = 'Datos cargados a las ' + ya.toLocaleTimeString('es-ES'); }
   vistaPintada = null; render();
 }
 
@@ -1411,7 +1412,7 @@ function vBanco() {
     ${bancosLista ? `<div class="row"><select id="bkSel" style="max-width:320px">${bancosLista.slice().sort((a, b) => (/santander|caixa|imagin/i.test(b.name) - /santander|caixa|imagin/i.test(a.name)) || a.name.localeCompare(b.name)).map((b) => `<option value="${esc(b.name)}">${esc(b.name)}${b.beta ? ' (beta)' : ''}${b.dias ? ` · permiso ${b.dias} días` : ''}</option>`).join('')}</select><button class="btn" data-act="bancoConectar">Conectar ›</button></div>` : `<div class="mut sm">${E.app?.activa ? 'Cargando la lista de bancos…' : 'Primero completa los pasos de arriba.'}</div>`}</section>`;
   const ultImp = (b) => (B.importes || []).find((x) => x.banco === b);
   const tocaExt = BANCOS_EXT.filter((b) => { const u = ultImp(b); return !u || Math.floor((Date.now() - new Date(u.created_at)) / 864e5) >= (D.ajustes?.extracto_dias || 7); });
-  if (!act.length && !B.movs.length) return `${srcErr('banco')}${head('Banco', 'Tus movimientos, apuntados solos en finanzas e inversiones')}<div class="grid g2">${extractoCard()}<div class="grid" style="gap:18px;align-content:start">${conectar}${pasos}</div></div>`;
+  if (!act.length && !B.movs.length) return `${srcErr('banco')}${head('Cuentas', 'Tus movimientos, apuntados solos en finanzas e inversiones')}<div class="grid g2">${extractoCard()}<div class="grid" style="gap:18px;align-content:start">${conectar}${pasos}</div></div>`;
 
   const M = B.movs, pend = M.filter((m) => m.clasif === 'pendiente');
   const mes = M.filter((m) => m.fecha.startsWith(MES_ACT) && !['transferencia', 'ignorar', 'casa'].includes(m.destino));
@@ -1435,7 +1436,7 @@ function vBanco() {
   if (sinCl) porDest.push({ label: 'Sin confirmar', val: sinCl, col: '--off' });
   const top = Object.entries(M.filter((m) => m.importe < 0 && !['transferencia', 'ignorar', 'casa'].includes(m.destino)).reduce((a, m) => { const k = (m.contraparte || m.concepto || '—').slice(0, 40); a[k] = (a[k] || 0) + Math.abs(n(m.importe)); return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, val]) => ({ label, val: r2(val), col: '--s2' }));
   const mov = (m) => `<div class="bmov ${m.importe < 0 ? 'sal' : 'ent'}" style="--bk:${BK[bkDe(m.banco)].col}"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mov-tag ${m.importe < 0 ? 'sal' : 'ent'}">${m.importe < 0 ? '↘ Salida' : '↗ Entrada'}</span>${bkChip(m.banco)}<b>${esc(m.contraparte || m.concepto || 'Movimiento')}</b></div><div class="xs mut" style="margin-top:3px">${esc(fecha(m.fecha))}${m.cuenta_nombre ? ' · ' + esc(m.cuenta_nombre) : ''}${m.contraparte && m.concepto ? ' · ' + esc(m.concepto) : ''}</div></div><span style="font-size:18px">${importeHTML(n(m.importe))}</span></div>${formMovBanco(m)}</div>`;
-  return `${srcErr('banco')}${head('Mis cuentas', act.length ? `${act.length} ${act.length === 1 ? 'banco conectado' : 'bancos conectados'} · solo lectura · se sincroniza solo 2 veces al día` : 'Lo que tienes en cada banco y de dónde entra cada cosa · con los extractos de Santander e Imagin', act.length ? '<button class="btn2" data-act="bancoSync">↻ Sincronizar ahora</button>' : '')}
+  return `${srcErr('banco')}${head('Cuentas', act.length ? `${act.length} ${act.length === 1 ? 'banco conectado' : 'bancos conectados'} · solo lectura · se sincroniza solo 2 veces al día` : 'Lo que tienes en cada banco y de dónde entra cada cosa · con los extractos de Santander e Imagin', act.length ? '<button class="btn2" data-act="bancoSync">↻ Sincronizar ahora</button>' : '')}
   ${tocaExt.length ? `<div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Falta el extracto de ${esc(tocaExt.join(' y de '))} para cuadrar tus cuentas.</div>${tocaExt.map((b) => `<label class="btn2 sm">${tocaExt.length > 1 ? 'Subir de ' + esc(b) : 'Subir extracto'}<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="${esc(b)}" hidden></label>`).join('')}</div>` : ''}
   <div class="bk-cab">
     ${BANCOS_EXT.map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b), sal = r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)), ent = r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0));
@@ -2279,7 +2280,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && directora.enVoz) colgarVoz();
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'gemFile') { subirAlCerebro(e.target.files); e.target.value = ''; } });
-document.addEventListener('click', (e) => { if (e.target.closest('#fabDir')) empezarVoz(); });
+document.addEventListener('click', (e) => { if (e.target.closest('#fabDir')) location.hash = '#directora'; });
 
 const AREA_ICON = { Webs: '🌐', SEO: '🔎', Dominios: '🔗', Empresa: '🏗️', Furgoneta: '🚐', Finanzas: '💶', Inversiones: '📈', Seguridad: '🔒', Sistema: '⚙️', Tramo: '📱', Diseño: '🎨', Solicitudes: '📥', Trabajos: '🚚', Agentes: '🤖' };
 const EST_MEJ = { pendiente: 'Pendiente', en_curso: 'En curso', hecha: 'Hecha', descartada: 'Descartada' };
@@ -3332,8 +3333,10 @@ let hubTab = 'resumen', ageTab = 'obs';
 const subtabs = (act, items) => `<nav class="subtabs" aria-label="Apartados">${items.map(([k, l, c, h]) => `<a href="#${h}" class="${act === k ? 'on' : ''}"${act === k ? ' aria-current="page"' : ''}>${l}${c ? ` <span class="num">${c}</span>` : ''}</a>`).join('')}</nav>`;
 function vFinanzasHub() {
   const bpend = (D.banco?.movs || []).filter((x) => x.clasif === 'pendiente').length;
-  const t = subtabs(hubTab, [['resumen', '💶 Resumen', 0, 'finanzas'], ['banco', '🏦 Banco', bpend, 'banco'], ['inversiones', '📈 Inversiones', 0, 'inversiones']]).replace('class="subtabs"', 'class="subtabs dup"');
-  return t + (hubTab === 'banco' ? vBanco() : hubTab === 'inversiones' ? vInversiones() : vFinanzas());
+  const t = subtabs(hubTab, [['resumen', 'Resumen', 0, 'finanzas'], ['banco', 'Cuentas', bpend, 'banco'], ['inversiones', 'Inversiones', 0, 'inversiones']]);
+  // (paso 2 del diseño) La página se llama «Mi dinero»; el título de cada pestaña baja a h2 para no repetir cabecera.
+  const cuerpo = (hubTab === 'banco' ? vBanco() : hubTab === 'inversiones' ? vInversiones() : vFinanzas()).replace('<div class="topbar"><div><h1>', '<div class="topbar sub-top"><div><h2>').replace('</h1>', '</h2>');
+  return head('Mi dinero', 'Tu dinero personal: cuentas, gastos e inversiones. Lo de Tramo está en Empresa.') + t + cuerpo;
 }
 const BAND_VISTO = () => localStorage.getItem('cos-bandeja-visto') || '1970';
 function itemsBandeja() {
@@ -3348,7 +3351,7 @@ const porDecidir = () => (D.opps || []).filter((o) => ['nueva', 'para_subir'].in
 function vAgentes() {
   const vistas = new Set(JSON.parse(localStorage.getItem('cos-recos-vistas') || '[]'));
   const nr = (D.mejoras || []).filter((m) => m.estado === 'pendiente' && !vistas.has(m.id)).length;
-  const t = subtabs(ageTab, [['obs', '👁️ Observaciones', nuevasObs(), 'observaciones'], ['mejorar', '🔧 Por mejorar', porDecidir(), 'propuestas'], ['recos', '💡 Recomendaciones', nr, 'mejoras']]).replace('class="subtabs"', 'class="subtabs dup"');
+  const t = subtabs(ageTab, [['mejorar', 'Decides tú', porDecidir(), 'propuestas'], ['obs', 'Te informan', nuevasObs(), 'observaciones'], ['recos', 'Recomendaciones', nr, 'mejoras']]);
   return t + (ageTab === 'recos' ? vRecos() : vBandeja());
 }
 let bandFiltro = 'todo';
@@ -3620,16 +3623,17 @@ function vAvisosAg() {
 // ================= render y rutas =================
 const VISTAS = { 'empresa-dinero': vEmpresaDinero, anuncios: vAnuncios, inicio: vInicio, calendario: vCalendario, cerebro: vCerebro, trabajos: vTrabajos, solicitudes: vSolicitudes, clientes: vSolicitudes, equipo: vEquipo, webs: vWebs, proyectos: vProyectos, finanzas: vFinanzasHub, banco: vBanco, inversiones: vInversiones, agentes: vAgentes, torre: vTorre, directora: vDirectora, propuestas: vPropuestas, mejoras: vMejoras };
 let vistaPintada = null;
+function globo(id, n, titulo) { const el = $(id); if (!el) return; el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = titulo || ''; }
 function insignia(id, clave, aqui, ids, titulo) {
-  const el = $(id); if (!el) return;
   const k = 'visto-' + clave, visto = new Set(JSON.parse(localStorage.getItem(k) || '[]')), todos = ids.map(String);
-  if (aqui) { localStorage.setItem(k, JSON.stringify(todos.slice(-500))); el.hidden = true; return; }
+  if (aqui) { localStorage.setItem(k, JSON.stringify(todos.slice(-500))); if (id) globo(id, 0); return 0; }
   const n = todos.filter((x) => !visto.has(x)).length;
-  el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = titulo;
+  if (id) globo(id, n, titulo);
+  return n;
 }
 function render() {
   const vNav = ALIAS[view]?.[0] || (view === 'directora' ? 'inicio' : view);
-  const navKey = view === 'finanzas' ? (hubTab === 'resumen' ? 'finanzas' : hubTab) : view === 'agentes' ? ({ obs: 'observaciones', mejorar: 'propuestas', recos: 'mejoras' })[ageTab] || 'observaciones' : view;
+  const navKey = ({ banco: 'finanzas', inversiones: 'finanzas', torre: 'agentes', propuestas: 'agentes', mejoras: 'agentes', clientes: 'solicitudes' })[view] || view;
   document.querySelectorAll('#nav a').forEach((a) => { a.classList.toggle('on', a.dataset.v === navKey); if (a.dataset.v === navKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const side = $('side'); if (side?.classList.contains('abierta')) { side.classList.remove('abierta'); $('masBtn')?.setAttribute('aria-expanded', 'false'); }
   const sec = document.querySelector(`#nav a[data-v="${vNav}"]`)?.dataset.sec;
@@ -3637,12 +3641,14 @@ function render() {
 
   // (3-12-2026) Los números del menú cuentan solo lo NUEVO que aún no has visto: al entrar en el apartado se quitan.
   insignia('bSol', 'solicitudes', view === 'solicitudes' || view === 'clientes', D.requests.filter((r) => !r.reviewed_at).map((r) => r.id), 'Solicitudes nuevas');
-  insignia('bAge', 'por-mejorar', view === 'agentes' && ageTab === 'mejorar', (D.opps || []).filter((o) => ['nueva', 'para_subir'].includes(o.estado)).map((o) => `${o.id}:${o.estado}`), 'Propuestas nuevas por decidir');
-  const nBa = nuevasObs();
-  if ($('bBand')) { $('bBand').hidden = !nBa; $('bBand').textContent = nBa; $('bBand').title = 'Informes y avisos nuevos'; }
+  // Agentes junta en un globo lo que antes iba en «Por mejorar» y «Observaciones»
+  const nProp = insignia(null, 'por-mejorar', view === 'agentes' && ageTab === 'mejorar', (D.opps || []).filter((o) => ['nueva', 'para_subir'].includes(o.estado)).map((o) => `${o.id}:${o.estado}`));
+  globo('bAge', nProp + nuevasObs(), 'Propuestas por decidir y avisos nuevos');
   insignia('bCal', 'calendario', view === 'calendario', agenda(HOYS, HOYS, 'todo')[HOYS].filter((i) => !i.hecho && i.k !== 'turno').map((i) => `${HOYS}:${i.k}:${i.id}`), 'Cosas nuevas para hoy');
   insignia('bCer', 'cerebro', view === 'cerebro', D.notas.filter((x) => x.para === 'bandeja' && !x.hecha).map((x) => x.id), 'Nuevo en la bandeja');
   insignia('bBan', 'banco', view === 'finanzas' && hubTab === 'banco', (D.banco?.movs || []).filter((x) => x.clasif === 'pendiente').map((x) => x.id), 'Movimientos nuevos por confirmar');
+  // «Más» (móvil) suma los globos de lo que tiene dentro
+  globo('bMas', [...document.querySelectorAll('#nav a:not(.mb) .badge')].reduce((a, b) => a + (b.hidden ? 0 : parseInt(b.textContent, 10) || 0), 0), 'Novedades en el resto del menú');
   gid = 0;
   $('main').classList.toggle('anim', view !== vistaPintada); vistaPintada = view;
   try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); } catch (e) { console.error(e); $('main').innerHTML = `<div class="srcerr">Error al dibujar esta sección: ${esc(e.message)}</div>`; }
@@ -3653,12 +3659,10 @@ addEventListener('hashchange', ruta);
 function ponerTema(oscuro) {
   document.documentElement.classList.toggle('dark', oscuro);
   try { localStorage.setItem('cos-tema', oscuro ? 'oscuro' : 'claro'); } catch { /* sin almacenamiento */ }
-  $('temaClaro').classList.toggle('on', !oscuro); $('temaOscuro').classList.toggle('on', oscuro);
-  $('temaClaro').setAttribute('aria-pressed', String(!oscuro)); $('temaOscuro').setAttribute('aria-pressed', String(oscuro));
+  $('temaSw').setAttribute('aria-checked', String(oscuro));
 }
 ponerTema(document.documentElement.classList.contains('dark'));
-$('temaClaro').onclick = () => { ponerTema(false); render(); };
-$('temaOscuro').onclick = () => { ponerTema(true); render(); };
+$('temaSw').onclick = () => { ponerTema(!document.documentElement.classList.contains('dark')); render(); };
 $('reload').onclick = async () => { $('reload').disabled = true; await cargarTodo(); $('reload').disabled = false; toast('Datos actualizados'); };
 $('logout').onclick = async () => { await tramo.auth.signOut(); await sol.auth.signOut(); location.reload(); };
 
@@ -3732,5 +3736,14 @@ document.addEventListener('keydown', (e) => { if (e.target.id === 'pdTxt' && e.k
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-chmas]'); if (b) { const r = b.previousElementSibling; r.classList.toggle('plegada'); b.textContent = r.classList.contains('plegada') ? 'Ver todo ▾' : 'Ver menos ▴'; } });
 document.addEventListener('input', (e) => { if (e.target.id === 'pdTxt') { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px'; } });
 
-// modo claro / oscuro desde la cabecera
-document.addEventListener('click', (e) => { if (e.target.closest('#temaBtn')) { const osc = !document.documentElement.classList.contains('dark'); (osc ? $('temaOscuro') : $('temaClaro'))?.click(); } });
+// menú del avatar: tema, actualizar datos y salir (paso 2 del diseño)
+addEventListener('hashchange', () => menuCuenta(false));
+function menuCuenta(abrir) { const m = $('meMenu'); if (!m) return; m.hidden = !abrir; $('meBtn').setAttribute('aria-expanded', String(abrir)); if (abrir) m.querySelector('button')?.focus(); }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#meBtn')) { menuCuenta($('meMenu').hidden); return; }
+  if (!e.target.closest('#meMenu') || e.target.closest('#reload,#logout')) menuCuenta(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('meMenu').hidden) { menuCuenta(false); $('meBtn').focus(); }
+  if (e.key === 'Escape' && $('side').classList.contains('abierta')) { $('side').classList.remove('abierta'); $('masBtn').setAttribute('aria-expanded', 'false'); }
+});
