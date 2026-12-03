@@ -1,8 +1,8 @@
 // Núcleo — datos reales en directo desde Supabase (Tramo + datos de Google de las webs + Solicitudes + Finanzas + Agentes).
 // Las claves de abajo son las "publishable" de cada proyecto: son públicas por diseño;
 // lo que protege los datos es tu sesión y las reglas RLS de cada tabla.
-// La directora y los agentes están DESACTIVADOS: se muestran en gris, sin fingir actividad.
-// (La versión con el chat de la directora está guardada en respaldo/app-v1-con-chat-directora.js)
+// Los agentes trabajan solo en Claude Code cuando Luis los abre (3-12-2026); aquí se ven sus avisos, informes, propuestas y encargos.
+// (Las copias viejas de este archivo están en «APP DE TRABAJO\ARCHIVO NÚCLEO\respaldo» y en el historial de git.)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from './comun/ia-live.js?v=3';
 import { DECL_VOZ } from './comun/declaraciones.js?v=9';

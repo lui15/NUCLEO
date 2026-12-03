@@ -1,11 +1,13 @@
-# CENTRAL OS
+# Núcleo
 
-Panel de control con tus datos reales, leídos en directo de Supabase. No guarda copias.
+Panel de control de Luis con sus datos reales, leídos en directo de Supabase. No guarda copias.
+(Antes se llamaba «CENTRAL OS»; algunos nombres internos siguen así.)
 
 ## Cómo abrirlo
 
 Doble clic en `iniciar.bat`: se abre el navegador en http://127.0.0.1:8770.
 Deja abierta la ventana negra mientras lo uses.
+Si Núcleo ya está abierto, `iniciar.bat` solo abre el navegador. El servidor pide el puerto 8770 en exclusiva y nunca arranca un segundo.
 
 Entra con tu **usuario y contraseña de Tramo** (solo funciona con la cuenta de administrador).
 Las solicitudes de las webs se conectan una vez desde la sección **Solicitudes**, con el correo y la contraseña del panel de solicitudes.
@@ -18,7 +20,7 @@ Las solicitudes de las webs se conectan una vez desde la sección **Solicitudes*
 | Webs | tramo, esquema `webby` | `sites`, `metrics_daily`, `search_queries`, `proposals` |
 | Finanzas → Personal | tramo | `fin_config`, `fin_fijos`, `fin_deudas`, `fin_meses`, `fin_movs` (solo el usuario de `fin_duenos`) |
 | Solicitudes | lui15's Project (GESTION-TRABAJO) | `requests` |
-| Torre de agentes | tramo | `cos_plantas`, `cos_agentes` (todos en estado `inactivo` hasta que se conecte una IA) |
+| Agentes (avisos, informes, propuestas y encargos) | tramo | `cos_avisos`, `cos_informes`, `cos_oportunidades`, `cos_encargos`, `cos_agentes` |
 | Proyectos e Inversiones | tramo | `cos_proyectos`, `cos_inversiones` |
 | Calendario | tramo | `jobs` (trabajos, sin cancelados) + `cos_eventos` (tu agenda: gimnasio, citas, recordatorios; pueden repetirse cada día, semana o mes) |
 | Segundo cerebro | tramo | `cos_notas` (notas, tareas, ideas, recordatorios y enlaces, ordenados con el método PARA: bandeja, proyectos, áreas, recursos, archivo) y `cos_ajustes` (qué avisos quieres) |
@@ -28,13 +30,12 @@ Las solicitudes de las webs se conectan una vez desde la sección **Solicitudes*
 
 Las tablas `fin_*` y `cos_*` solo las puede leer el usuario de `fin_duenos`.
 
-**Estado actual:** la directora y los 61 agentes están **desactivados** y se ven en gris. No hay ninguna IA conectada. La versión con el chat está en `respaldo/app-v1-con-chat-directora.js` y la función `directora` sigue publicada en Supabase, pero la app no la usa.
+**Agentes (desde el 3-12-2026):** hay 14 agentes y solo trabajan cuando Luis los abre en Claude Code. Núcleo no los pone en marcha. Ellos dejan en Núcleo sus avisos, informes y propuestas, y Luis les deja encargos (`cos_encargos`) que hacen al abrir su chat. La Torre, los turnos y el chat con agentes ya no se usan.
 
 ## Segundo cerebro y avisos
 
 - **Apuntar:** botón ⚡ Apuntar, tecla `N` desde cualquier sitio, o la caja de la sección. Una cosa por línea.
 - **Reparto automático por reglas (no es IA):** detecta fechas y horas en español ("mañana a las 10", "el lunes", "el 5/12", "en 2 horas", "por la tarde"), el tipo (tarea si empieza por verbo, idea, enlace, recordatorio) y a qué proyecto o área va según las palabras ("SEO" → Marketing, "pagar" → Finanzas, "ArmaMuebles" → ese proyecto…). Siempre lo revisas antes de guardar. Lo que no sabe dónde va se queda en la **Bandeja**.
-- **Áreas = plantas de la torre:** cada nota va al director de su área. Como ningún agente funciona todavía, se ven como "en espera" en la torre y las gestionas tú.
 - **Avisos al móvil:** se crean en la tabla `notifications` de Tramo, así que llegan como push a tu Android (app de Tramo) y a la campana 🔔. Supabase revisa cada minuto (tarea `central-os-avisos` de pg_cron, función `cos_tick`):
   - al apuntar algo (se puede apagar),
   - a la hora de cada recordatorio,
@@ -77,19 +78,20 @@ Las tablas `fin_*` y `cos_*` solo las puede leer el usuario de `fin_duenos`.
 
 Cerrar, aprobar o cancelar trabajos se hace en la app de Tramo.
 
-## Directora (chat con IA)
+## Nova (asistente de voz)
 
-Sección **🤖 Directora**: le preguntas en español y consulta tus datos para responder.
-
-- La Directora usa **Claude Haiku 5.5** (rápido y barato, de pago por uso con la clave `ANTHROPIC_API_KEY` de Supabase). Se llama desde la función `directora` de Supabase (proyecto tramo), que solo acepta al administrador. Desarrollo y análisis: **Claude Code**. Gemini ya no se usa (1-12-2026).
-- Las claves se guardan **solo** como secretos en Supabase (Edge Functions → Secrets): `GEMINI_API_KEY` y `ANTHROPIC_API_KEY`. Nunca van en estos archivos.
-- Las consultas se hacen en tu navegador, con tu sesión. Claude solo ve lo que devuelven.
+- Botón flotante de Nova en el panel y en la app del móvil. Habla en directo con Gemini Live: el navegador pide un token de un solo uso a la función `nucleo-gemini` y la clave nunca llega al navegador.
+- Las claves se guardan **solo** como secretos en Supabase (Edge Functions → Secrets). Nunca van en estos archivos.
 - **No crea nada sola.** Si le pides un trabajo, abre el formulario relleno y tú lo confirmas.
-- La conversación se borra al recargar la página.
-- Código de la función: `supabase/functions/directora/index.ts`.
+- Las funciones `directora`, `nucleo-voz`, `nucleo-eleven` y `nucleo-push` siguen en `supabase/functions/`, pero ninguna app las llama (pendiente de revisar con Seguridad, R29).
 
 ## Archivos
 
-- `index.html`: la página
-- `estilo.css`: el diseño
-- `app.js`: la lógica (lectura de datos, gráficos, formularios)
+- `index.html`, `estilo.css` y `app.js`: el panel del ordenador.
+- `comun/`: piezas compartidas con el móvil (Nova en directo y sus herramientas).
+- `movil/`: la app del móvil; `movil-apk/`: la compila como APK de Android (`build.mjs` + Capacitor).
+- `herramientas/servidor.py` (servidor local) y `herramientas/cerebro.py` (Segundo cerebro).
+- `supabase/functions/`: funciones de Supabase (banco, datos, Nova…).
+- `docs/`: notas de arquitectura de la primera versión («CENTRAL OS»).
+
+Las copias de seguridad viejas (`respaldo/`), los prototipos (`app/`, `oficina/`) y el inventario de skills se movieron el 3-12-2026 a `APP DE TRABAJO\ARCHIVO NÚCLEO\`, fuera del proyecto. Las versiones anteriores del código están en el historial de git.
