@@ -426,7 +426,7 @@ function flujo(labels, vals, foco, { money = true, h = 230, tipLabels = labels }
 // Presupuestos: icono, nombre, barra y porcentaje usado
 const presupuesto = (items) => items.length ? `<div class="budget">${items.map((b) => { const p = b.tope ? (b.usado / b.tope) * 100 : 0; return `<div class="bud"><span class="bud-ic">${b.ic}</span><div class="grow"><div class="row between"><b class="sm">${esc(b.label)}</b><span class="xs mut num">${eur(b.usado)} de ${eur(b.tope)}</span></div><div class="bud-bar"><i style="width:${Math.min(100, p)}%;background:var(${p > 100 ? '--bad' : p > 85 ? '--hl' : '--s3'})"></i></div></div><b class="num sm" style="width:46px;text-align:right">${Math.round(p)} %</b></div>`; }).join('')}</div>` : '<div class="empty">Sin presupuestos todavía.</div>';
 // Tabla de movimientos con estado
-const movTabla = (rows, vacio = 'Sin movimientos.') => `<div class="tw"><table class="mtab"><thead><tr><th>Concepto</th><th>Fecha</th><th>Tipo</th><th class="r">Importe</th><th>Estado</th></tr></thead><tbody>${rows.map((r) => `<tr><td><span class="row" style="gap:10px;flex-wrap:nowrap"><span class="mt-ic">${r.ic}</span><span style="min-width:0"><b class="sm">${esc(r.nombre)}</b>${r.det ? `<div class="xs mut">${esc(r.det)}</div>` : ''}</span></span></td><td class="num sm mut">${esc(r.fecha)}</td><td class="sm">${esc(r.tipo)}</td><td class="r">${importeHTML(r.importe)}</td><td><span class="pill ${r.cls || ''}">${esc(r.estado)}</span></td></tr>`).join('') || `<tr><td colspan="5" class="empty">${vacio}</td></tr>`}</tbody></table></div>`;
+const movTabla = (rows, vacio = 'Sin movimientos.') => `<div class="tw"><table class="mtab"><thead><tr><th>Concepto</th><th>Fecha</th><th>Tipo</th><th class="r">Importe</th><th>Estado</th></tr></thead><tbody>${rows.map((r) => `<tr><td><span class="row" style="gap:10px;flex-wrap:nowrap">${typeof r.importe === 'number' && r.importe ? (r.importe < 0 ? SG_OUT : SG_IN) : `<span class="mt-ic">${r.ic}</span>`}<span style="min-width:0"><b class="sm">${esc(r.nombre)}</b>${r.det ? `<div class="xs mut">${esc(r.det)}</div>` : ''}</span></span></td><td class="num sm mut">${esc(r.fecha)}</td><td class="sm">${esc(r.tipo)}</td><td class="r">${importeHTML(r.importe)}</td><td><span class="pill ${r.cls || ''}">${esc(r.estado)}</span></td></tr>`).join('') || `<tr><td colspan="5" class="empty">${vacio}</td></tr>`}</tbody></table></div>`;
 // Donut con leyenda: segs = [{label,val,col}]
 function donut(segs, centro, sub, { money = true, dos = false } = {}) {
   const tot = segs.reduce((a, s) => a + s.val, 0);
@@ -606,8 +606,8 @@ function vInicio() {
   const kp = (lab, val, pie, extra = '', cls = '') => `<div class="kpi${cls}"><div class="k-top"><span class="k-lab">${lab}</span></div><div class="k-val num">${val}</div>${extra}<div class="k-foot">${pie}</div></div>`;
   const barraMeta = obj ? `<div class="hm-meta"><div class="hm-barra"><span style="width:${pctA}%"></span></div><span class="sm">${Math.round(pctA)} % de la meta</span></div>` : '<button class="btn-enlace sm" data-act="fijarMeta">Fijar meta del mes</button>';
   const mes = `<section class="mt"><div class="card-h hm-cab"><h2>Cómo va ${esc(mesLabel(MES_ACT).toLowerCase())}</h2><a class="btn-enlace" href="#empresa-dinero">Empresa →</a></div><div class="grid g4">
-    ${kp('Facturado', eur(em.ing), pieT(tend(em.ing, ingAnt)), barraMeta)}
-    ${kp('Gastos', eur(em.gas), pieT(tend(em.gas, gasAnt, true)))}
+    ${kp(`${SG_IN}Facturado`, impIn(em.ing), pieT(tend(em.ing, ingAnt)), barraMeta)}
+    ${kp(`${SG_OUT}Gastos`, impOut(em.gas), pieT(tend(em.gas, gasAnt, true)))}
     ${kp('Resultado', `<span class="${em.margen < 0 ? 'neg' : ''}">${eur(em.margen)}</span>`, pieT(tend(em.margen, r2(ingAnt - gasAnt))))}
     ${kp('Por cobrar', eur(em.previsto), `${em.pendientes.length} ${em.pendientes.length === 1 ? 'trabajo abierto' : 'trabajos abiertos'}`)}
   </div></section>`;
@@ -626,54 +626,47 @@ function metaRecomendada(m) {
   const media = hist.length ? hist.reduce((a, x) => a + x.ing, 0) / hist.length : 0;
   return { media: r2(media), reco: Math.max(1000, Math.round((media * 1.15) / 100) * 100) };
 }
+// (Mi dinero v2) Empresa: 4 cifras sin bloque de color y la meta nueva con su barra de 30 px.
 function empresaCabHTML(e) {
-  const ant = empresaMes(shiftMes(mesFin, -1));
-  const meta = (D.metas || {})[mesFin], { media, reco } = metaRecomendada(mesFin);
-  const [y, mo] = mesFin.split('-').map(Number), diasMes = new Date(y, mo, 0).getDate();
-  const diaHoy = mesFin === MES_ACT ? HOY.getDate() : mesFin < MES_ACT ? diasMes : 0;
-  const ritmo = diaHoy ? (diaHoy / diasMes) * 100 : 0;
-  const obj = meta ? n(meta.objetivo) : 0, pct = obj ? (e.ing / obj) * 100 : 0, conAb = obj ? ((e.ing + e.previsto) / obj) * 100 : 0;
-  const bien = e.margen >= 0, vaBien = pct >= ritmo;
-  const comp = (a, b, menos) => { if (mesFin === MES_ACT || !b) return `<span class="xs">${esc(mesCorto(shiftMes(mesFin, -1)))}: ${eur(b)}</span>`; const d = Math.round(((a - b) / b) * 100), ok = menos ? d <= 0 : d >= 0; return `<span class="xs ${ok ? 'pos' : 'neg'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} % vs ${esc(mesCorto(shiftMes(mesFin, -1)))}</span>`; };
-  const pt = meta?.por_tipo || {};
-  const tipos = Object.keys(TIPO).map((k) => { const ing = n(e.porTrabajo[k]), o = n(pt[k]), p = o ? Math.min(100, (ing / o) * 100) : 0;
-    return `<div class="em-tipo"><div class="row between"><b class="sm"><span class="dot" style="display:inline-block;background:var(${COL_TIPO[k]});margin-right:6px"></span>${TIPO[k]}</b><span class="num sm">${eur(ing)}${o ? ` <span class="mut xs">de ${eur(o)}</span>` : ''}</span></div>${o ? `<div class="em-bar"><span style="width:${p}%;background:var(${COL_TIPO[k]})"></span></div>` : ''}</div>`; }).join('');
-  const metaHTML = meta
-    ? `<div class="em-meta-t"><b>Meta: ${eur(obj)}</b><span class="sm ${vaBien ? 'pos' : 'neg'}">${Math.round(pct)} % · ${mesFin > MES_ACT ? 'mes por empezar' : vaBien ? 'vas a buen ritmo' : 'vas por detrás del ritmo'}</span><button class="btn2 sm" data-act="fijarMeta">Cambiar</button></div>
-       <div class="em-meta"><span class="em-fill ${vaBien ? 'ok' : 'tarde'}" style="width:${Math.min(100, pct)}%"></span>${conAb > pct ? `<span class="em-prev" style="left:${Math.min(100, pct)}%;width:${Math.max(0, Math.min(100, conAb) - Math.min(100, pct))}%" title="Con los trabajos ya agendados"></span>` : ''}${ritmo ? `<i style="left:${ritmo}%" title="Donde deberías ir hoy"></i>` : ''}</div>
-       <div class="xs mut" style="margin-top:6px">Faltan <b>${eur(Math.max(0, obj - e.ing))}</b>${e.previsto ? ` · con lo ya agendado (${eur(e.previsto)}) llegarías al ${Math.round(conAb)} %` : ''}${ritmo ? ' · la rayita marca dónde deberías ir hoy' : ''}</div>`
-    : `<div class="em-meta-t"><b>Sin meta este mes</b><button class="btn sm" data-act="fijarMeta">Fijar meta</button></div><div class="xs mut">Te recomiendo ${eur(reco)}${media ? ` (tu media es ${eur(media)} + 15 %)` : ''}.</div>`;
-  return `<section class="em-cab ${bien ? 'ok' : 'mal'}">
-    <div class="em-res"><span class="xs">Resultado de ${esc(mesLabel(mesFin).toLowerCase())}</span><b class="num">${eur(e.margen)}</b><span class="sm">${bien ? (e.ing ? `te queda el ${Math.round((e.margen / e.ing) * 100)} % de lo facturado` : 'sin pérdidas') : 'en pérdidas: gastas más de lo que facturas'}</span></div>
-    <div class="em-nums">
-      <div><span class="xs">Facturado</span><b class="num">${eur(e.ing)}</b>${comp(e.ing, ant.ing)}<span class="xs">${e.nFin} trabajos</span></div>
-      <div><span class="xs">Gastos</span><b class="num">${eur(e.gas)}</b>${comp(e.gas, ant.gas, true)}</div>
-      <div><span class="xs">Por cobrar</span><b class="num">${eur(e.previsto)}</b><span class="xs">${e.pendientes.length} trabajos abiertos</span></div>
-    </div>
-  </section>
-  <section class="card mt"><div class="em-grid"><div>${metaHTML}</div><div class="em-tipos">${tipos}</div></div></section>`;
+  const ant = empresaMes(shiftMes(mesFin, -1)), antN = esc(mesLabel(shiftMes(mesFin, -1)).split(' ')[0].toLowerCase());
+  const vs = (a, b, malSiSube = false) => { if (!b) return ''; const d = Math.round(((a - b) / Math.abs(b)) * 100); if (!d) return `igual que ${antN}`; const sube = d > 0, bien = malSiSube ? !sube : sube; return `<span class="${bien ? 'sube' : 'baja'}">${sube ? '▲' : '▼'} ${Math.abs(d)} %</span> vs. ${antN}`; };
+  const kpi = (et, v, d, cls = '') => `<div class="md-kpi${cls}"><span class="et">${et}</span><span class="v num">${v}</span><span class="d">${d}</span></div>`;
+  const pl = (x, s, p) => `${x} ${x === 1 ? s : p}`;
+  return `<div class="md-kpis">
+    ${kpi('Te queda', e.margen < 0 ? `<span class="neg-claro">−${eur(Math.abs(e.margen))}</span>` : eur(e.margen), e.margen < 0 ? 'En pérdidas: gastas más de lo que facturas' : e.ing ? `El ${Math.round((e.margen / e.ing) * 100)} % de lo facturado` : 'Aún no hay trabajos cobrados', ' destacada')}
+    ${kpi(`${SG_IN}Facturado`, impIn(e.ing), [vs(e.ing, ant.ing), pl(e.nFin, 'trabajo', 'trabajos')].filter(Boolean).join(' · '))}
+    ${kpi(`${SG_OUT}Gastos`, impOut(e.gas), vs(e.gas, ant.gas, true) || 'Lo que ha salido de Tramo')}
+    ${kpi('Por cobrar', eur(e.previsto), pl(e.pendientes.length, 'trabajo agendado', 'trabajos agendados'))}
+  </div>
+  ${metaV2HTML(e)}`;
 }
-function metaHTML(e) {
-  const meta = (D.metas || {})[mesFin];
-  const { media, reco } = metaRecomendada(mesFin);
-  const [y, mo] = mesFin.split('-').map(Number), diasMes = new Date(y, mo, 0).getDate();
-  const diaHoy = mesFin === MES_ACT ? HOY.getDate() : mesFin < MES_ACT ? diasMes : 0;
-  if (!meta) return `<section class="card meta-card"><div class="card-h"><div><h2>🎯 Meta de ${esc(mesLabel(mesFin))}</h2><div class="sub">Fija cuánto quieres facturar este mes y te iré diciendo cómo vas.</div></div><button class="btn" data-act="fijarMeta">Fijar meta</button></div>
-    <p class="sm" style="margin:0">Te recomiendo <b>${eur(reco)}</b>: ${media ? `tu media de los últimos meses es ${eur(media)} y le sumo un 15 % para crecer` : 'aún hay pocos meses con datos, así que empiezo por una cifra prudente'}.</p></section>`;
-  const obj = n(meta.objetivo), pctAct = obj ? Math.min(100, (e.ing / obj) * 100) : 0;
-  const conAbiertos = obj ? Math.min(100, ((e.ing + e.previsto) / obj) * 100) : 0;
-  const ritmo = diaHoy ? (diaHoy / diasMes) * 100 : 0;
-  const va = mesFin > MES_ACT ? 'Mes por empezar.' : pctAct >= ritmo ? `Vas por delante del ritmo (${Math.round(ritmo)} % del mes pasado).` : `Vas por detrás del ritmo: ya ha pasado el ${Math.round(ritmo)} % del mes.`;
-  const falta = Math.max(0, obj - e.ing);
-  const pt = meta.por_tipo || {};
-  return `<section class="card meta-card"><div class="card-h"><div><h2>🎯 Meta de ${esc(mesLabel(mesFin))}: ${eur(obj)}</h2><div class="sub">${esc(meta.nota || 'Ingresos de trabajos finalizados')}</div></div><button class="btn2 sm" data-act="fijarMeta">Cambiar</button></div>
-    <div class="row" style="gap:22px;flex-wrap:wrap;align-items:center">${anillo(pctAct, `${Math.round(pctAct)} %`, 'conseguido', pctAct >= ritmo ? '--s3' : '--acc', 150)}
-      <div class="grow" style="min-width:240px">
-        <div class="meta-barra"><span style="width:${pctAct}%"></span><i style="left:${Math.min(100, conAbiertos)}%" title="Con lo agendado"></i><b style="left:${ritmo}%" title="Ritmo del mes"></b></div>
-        <p class="sm" style="margin:10px 0 4px"><b>${eur(e.ing)}</b> de ${eur(obj)} · faltan <b>${eur(falta)}</b>. ${esc(va)}</p>
-        <p class="xs mut" style="margin:0">Con los trabajos ya agendados (${eur(e.previsto)}) llegarías al ${Math.round(conAbiertos)} %.</p>
-        <div class="meta-tipos">${Object.keys(TIPO).map((k) => { const ing = n(e.porTrabajo[k]), o = n(pt[k]); return `<div><span class="dot" style="background:var(${COL_TIPO[k]})"></span><b>${TIPO[k]}</b> ${eur(ing)}${o ? ` de ${eur(o)} <span class="mut">(${Math.round(Math.min(100, (ing / o) * 100))} %)</span>` : ''}</div>`; }).join('')}</div>
-      </div></div></section>`;
+function tipos3HTML(e, pt) {
+  const tot = Object.values(e.porTrabajo).reduce((a, v) => a + n(v), 0);
+  return `<div class="tipos3">${Object.keys(TIPO).map((k) => {
+    const ing = n(e.porTrabajo[k]), o = n(pt[k]), nJ = D.jobs.filter((j) => j.job_type === k && j.status === 'finalizado' && j.job_date?.startsWith(mesFin)).length;
+    const pc = o ? Math.min(100, (ing / o) * 100) : tot ? (ing / tot) * 100 : 0;
+    return `<div class="tipo3" style="--t:var(${COL_TIPO[k]})"><div class="l"><span class="tchip">${esc(TIPO[k])}s</span><b class="num">${eur(ing)}</b></div><div class="barra"><span style="width:${pc}%;background:var(--t)"></span></div><div class="xs mut">${nJ} trabajo${nJ === 1 ? '' : 's'}${o ? ` · de ${eur(o)}` : ''}</div></div>`; }).join('')}</div>`;
+}
+function metaV2HTML(e) {
+  const meta = (D.metas || {})[mesFin], { media, reco } = metaRecomendada(mesFin), mesN = esc(mesLabel(mesFin).split(' ')[0].toLowerCase());
+  if (!meta) return `<section class="card mt"><div class="card-h"><div><h2>Meta de ${mesN}</h2><div class="sub">Fija cuánto quieres facturar este mes y te iré diciendo cómo vas.</div></div><button class="btn" data-act="fijarMeta">Fijar meta</button></div>
+    <p class="sm" style="margin:0">Te recomiendo <b>${eur(reco)}</b>${media ? `: tu media de los últimos meses es ${eur(media)} y le sumo un 15 % para crecer` : ', una cifra prudente mientras haya pocos meses con datos'}.</p>${tipos3HTML(e, {})}</section>`;
+  const obj = n(meta.objetivo), [y, mo] = mesFin.split('-').map(Number), diasMes = new Date(y, mo, 0).getDate();
+  const esteMes = mesFin === MES_ACT, pasado = mesFin < MES_ACT, dia = esteMes ? HOY.getDate() : 0;
+  const pH = obj ? Math.min(100, (e.ing / obj) * 100) : 0, pA = obj ? Math.max(0, Math.min(100 - pH, (e.previsto / obj) * 100)) : 0, pct = obj ? Math.round((e.ing / obj) * 100) : 0;
+  const deberia = Math.round((obj * dia) / diasMes), ritmo = (dia / diasMes) * 100, falta = Math.max(0, r2(obj - e.ing - e.previsto));
+  const pill = pasado ? (e.ing >= obj ? '<span class="pill est-on">✓ Meta conseguida</span>' : `<span class="pill est-atencion">Faltaron ${eur(r2(obj - e.ing))}</span>`)
+    : !esteMes ? '<span class="pill">Mes por empezar</span>' : e.ing >= deberia ? '<span class="pill est-on">✓ Vas por delante del ritmo</span>' : '<span class="pill est-atencion">Vas por detrás del ritmo</span>';
+  const hoyTxt = esteMes ? `Hoy, día ${dia}: deberías llevar ${eur(deberia)}` : '';
+  return `<section class="card mt"><div class="card-h"><div><h2>Meta de ${mesN}: ${eur(obj)}</h2>${meta.nota ? `<div class="sub">${esc(meta.nota)}</div>` : ''}</div><button class="btn2 sm" data-act="fijarMeta">Cambiar meta</button></div>
+    <div class="meta2-cab"><div><span class="grande imp-in num">${eur(e.ing)}</span> <span class="mut">de ${eur(obj)} · ${pct} %</span></div>${pill}</div>
+    <div class="meta2${hoyTxt ? '' : ' sin-hoy'}" role="img" aria-label="Cobrado ${eur(e.ing)} (${pct} %), agendado ${eur(e.previsto)}, te falta conseguir ${eur(falta)}.${hoyTxt ? ' ' + hoyTxt + '.' : ''}">
+      <div class="meta2-barra"><span class="seg hecho" style="width:${pH}%">${pH >= 9 ? pct + ' %' : ''}</span>${pA > 0 ? `<span class="seg agend" style="width:${pA}%">${pA >= 9 ? '+' + Math.round(pA) + ' %' : ''}</span>` : ''}</div>
+      ${hoyTxt ? `<span class="hoy${ritmo > 55 ? ' der' : ''}" style="left:${ritmo}%"><em>${esc(hoyTxt)}</em></span>` : ''}
+    </div>
+    <div class="escala"><span>0 €</span><span>${eur(obj / 2)}</span><span>${eur(obj)}</span></div>
+    <div class="leyenda3"><span><i class="lh"></i>Cobrado <b class="num">${eur(e.ing)}</b></span><span><i class="la"></i>Agendado <b class="num">${eur(e.previsto)}</b></span><span><i class="lf"></i>Te falta conseguir <b class="num">${eur(falta)}</b></span></div>
+    ${tipos3HTML(e, meta.por_tipo || {})}</section>`;
 }
 function formMeta() {
   const meta = (D.metas || {})[mesFin] || {}, pt = meta.por_tipo || {}, { reco } = metaRecomendada(mesFin);
@@ -693,50 +686,61 @@ function formMeta() {
   };
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-act="fijarMeta"]')) formMeta(); });
-function tiposMesHTML(e) {
-  const js = D.jobs.filter((j) => j.job_date?.startsWith(mesFin) && j.status !== 'cancelado');
-  const filas = Object.keys(TIPO).map((k) => {
-    const t = js.filter((j) => j.job_type === k), fin = t.filter((j) => j.status === 'finalizado'), ing = n(e.porTrabajo[k]);
-    return { k, total: t.length, fin: fin.length, ing, ticket: fin.length ? ing / fin.length : 0 };
+// Una sola gráfica de 6 meses: barras verdes (facturado), rojo claro (gastos) y línea negra (lo que queda)
+function grafEmpresa(meses, E) {
+  const W = 600, H = 230, L = 46, R = 10, T = 14, B = 26;
+  const max = niceTop(Math.max(1, ...E.flatMap((x) => [x.ing, x.gas, x.margen]))), min = Math.min(0, ...E.map((x) => x.margen));
+  const bajo = min < 0 ? -niceTop(-min) : 0, y = (v) => T + (H - T - B) * ((max - v) / (max - bajo));
+  const gw = (W - L - R) / meses.length, bw = Math.min(20, gw * 0.28);
+  let g = '';
+  [bajo, 0, max / 2, max].filter((v, i, a) => a.indexOf(v) === i).forEach((v) => { g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)"${v ? ' stroke-dasharray="3 4"' : ''}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" style="fill:var(--mut)">${esc(v < 0 ? '−' + fmtEje(-v, true) : fmtEje(v, true))}</text>`; });
+  const pts = [];
+  meses.forEach((m, i) => {
+    const cx = L + gw * i + gw / 2, x = E[i];
+    const barra = (v, x0, col, nom) => { const h = Math.max(0, y(0) - y(v)); return h ? `<rect class="br" x="${x0}" y="${y(v)}" width="${bw}" height="${h}" rx="4" style="fill:var(${col})" data-tip="${esc(`${mesLabel(m)} · ${nom}: ${eur(v)}`)}"/>` : ''; };
+    g += barra(x.ing, cx - bw - 2, '--entra-bar', 'Facturado') + barra(x.gas, cx + 2, '--sale-bar', 'Gastos');
+    g += `<text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="11" style="fill:var(--mut)">${esc(mesCorto(m))}</text>`;
+    pts.push([cx, y(x.margen), m, x.margen]);
   });
-  const tot = filas.reduce((a, f) => a + f.ing, 0);
-  return `<section class="card"><div class="card-h"><div><h2>Por tipo de trabajo</h2><div class="sub">${esc(mesLabel(mesFin))} · sin contar cancelados</div></div></div>
-    <div class="tipos-mes">${filas.map((f) => `<div class="tipo-mes"><div class="row between"><b><span class="dot" style="display:inline-block;background:var(${COL_TIPO[f.k]});margin-right:6px"></span>${TIPO[f.k]}</b><span class="mut xs">${tot ? Math.round((f.ing / tot) * 100) : 0} %</span></div>
-      <div class="num tm-ing">${eur(f.ing)}</div><div class="xs mut">${f.total} trabajo${f.total === 1 ? '' : 's'} · ${f.fin} finalizado${f.fin === 1 ? '' : 's'}${f.ticket ? ` · ticket ${eur(f.ticket)}` : ''}</div></div>`).join('')}</div></section>`;
+  g += `<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p) => p[0] + ',' + p[1]).join(' ')}"/>`;
+  g += pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2] === mesFin ? 5 : 3.5}" style="fill:var(--ink)" data-tip="${esc(`${mesLabel(p[2])} · Te queda: ${eur(p[3])}`)}"/>`).join('');
+  return `<div class="leyenda" style="margin-bottom:8px"><span><i style="background:var(--entra-bar)"></i>Facturado</span><span><i style="background:var(--sale-bar)"></i>Gastos</span><span><i style="background:var(--ink);height:3px;vertical-align:3px"></i>Te queda</span></div>
+    <div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Facturado, gastos y lo que queda en los últimos 6 meses">${g}</svg></div>`;
 }
+let empVerTodo = false;
+document.addEventListener('click', (e) => { if (e.target.closest('[data-act="empVerTodo"]')) { empVerTodo = !empVerTodo; render(); } });
 function empresaDineroHTML() {
-    const meses = ultimosMeses(6, mesFin > MES_ACT ? MES_ACT : mesFin), E = meses.map(empresaMes), e = empresaMes(mesFin), ant = empresaMes(shiftMes(mesFin, -1));
-  const gastoTipo = Object.entries(e.porTipo).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: GASTO[k] || k, val: v, col: COL_GASTO[k] || '--s8' }));
+  const meses = ultimosMeses(6, mesFin > MES_ACT ? MES_ACT : mesFin), E = meses.map(empresaMes), e = empresaMes(mesFin);
   const todos = mesesEmpresa().map(empresaMes);
-  const iMes = meses.indexOf(mesFin);
+  const gT = Object.entries(e.porTipo).sort((a, b) => b[1] - a[1]), maxG = gT[0]?.[1] || 1;
   const movsE = [
-    ...D.jobs.filter((j) => j.job_date?.startsWith(mesFin) && j.status === 'finalizado').map((j) => ({ ic: ICO_JOB[j.job_type], nombre: `${TIPO[j.job_type]} · ${j.client_name}`, det: lugar(j), f: j.job_date, fecha: fecha(j.job_date), tipo: 'Cobro', importe: ingresoJob(j), estado: 'Cobrado', cls: 'est-on' })),
-    ...D.expenses.filter((x) => x.expense_date?.startsWith(mesFin)).map((x) => ({ ic: '🧾', nombre: GASTO[x.expense_type] || x.expense_type, det: x.description || '', f: x.expense_date, fecha: fecha(x.expense_date), tipo: 'Gasto', importe: -n(x.amount), estado: 'Pagado', cls: 'est-gasto' })),
+    ...D.jobs.filter((j) => j.job_date?.startsWith(mesFin) && j.status === 'finalizado').map((j) => ({ ent: true, nombre: `${TIPO[j.job_type] || j.job_type}${lugar(j) ? ' · ' + lugar(j) : ''}`, det: [fecha(j.job_date), j.client_name].filter(Boolean).join(' · '), f: j.job_date, importe: ingresoJob(j) })),
+    ...D.expenses.filter((x) => x.expense_date?.startsWith(mesFin)).map((x) => ({ ent: false, nombre: GASTO[tipoGasto(x)] || GASTO[x.expense_type] || x.expense_type, det: [fecha(x.expense_date), x.description].filter(Boolean).join(' · '), f: x.expense_date, importe: n(x.amount) })),
   ].sort((a, b) => b.f.localeCompare(a.f));
+  const verN = empVerTodo ? movsE.length : 6;
+  const fila = (r) => `<div class="em-mov">${r.ent ? SG_IN : SG_OUT}<div class="grow" style="min-width:0"><b class="sm">${esc(r.nombre)}</b><div class="xs mut"><span class="tipo-mov ${r.ent ? 'in' : 'out'}">${r.ent ? 'INGRESO' : 'GASTO'}</span>${esc(r.det)}</div></div><div class="der">${r.ent ? impIn(r.importe) : impOut(r.importe)}${r.ent ? '<span class="pill est-on">✓ Cobrado</span>' : '<span class="pill">Pagado</span>'}</div></div>`;
+  const sgn = (v) => (v < 0 ? `<b class="num neg">−${eur(Math.abs(v))}</b>` : `<b class="num pos">+${eur(v)}</b>`);
   return `
-  <div class="grid g2">
-    ${card('Facturado y gastos', 'Últimos 6 meses · verde lo que entra, rojo lo que sale', barras(meses.map(mesCorto), [{ name: 'Facturado', col: '--s3', vals: E.map((x) => x.ing) }, { name: 'Gastos', col: '--bad', vals: E.map((x) => x.gas) }], { money: true }))}
-    ${card('Lo que te queda cada mes', 'Verde: ganancia · rojo: pérdida', flujo(meses.map(mesCorto), E.map((x) => x.margen), iMes, { tipLabels: meses.map(mesLabel) }))}
-  </div>
-  <div class="grid g21 mt">
-    ${card('Últimos movimientos', `${mesLabel(mesFin)} · trabajos cobrados y gastos de Tramo`, movTabla(movsE, 'Sin movimientos este mes.'))}
-    ${card('Reparto de gastos', mesLabel(mesFin), donut(gastoTipo, eurF.format(e.gas), 'gastado', { dos: true }))}
+  <div class="grid g21">
+    ${card('Facturado, gastos y lo que queda', 'Últimos 6 meses', grafEmpresa(meses, E))}
+    <section class="card"><div class="card-h"><div class="row" style="gap:10px">${SG_OUT}<h2>En qué se va</h2></div><span class="xs mut">${esc(mesLabel(mesFin).split(' ')[0].toLowerCase())}</span></div>
+      ${gT.length ? gT.map(([k, v]) => `<div class="hb-f"><span class="sm">${esc(GASTO[k] || k)}</span>${impOut(v)}<div class="barra"><span style="width:${(v / maxG) * 100}%;background:var(--sale-bar)"></span></div></div>`).join('') : '<div class="empty">Sin gastos este mes.</div>'}</section>
   </div>
   <div class="grid g2 mt">
-    ${card('De dónde vino el dinero', mesLabel(mesFin), hbars(Object.entries(e.porTrabajo).map(([k, v]) => ({ label: TIPO[k] || k, val: v, col: COL_TIPO[k] }))))}
-    <section class="card"><h2>Mes a mes</h2><div class="tw" style="margin-top:8px"><table><thead><tr><th>Mes</th><th class="r">Trabajos</th><th class="r">Ingresos</th><th class="r">Gastos</th><th class="r">Te queda</th></tr></thead><tbody>${todos.slice().reverse().map((x) => `<tr><td>${esc(mesLabel(x.m))}</td><td class="r num">${x.nFin}</td><td class="r num">${eur(x.ing)}</td><td class="r num">${eur(x.gas)}</td><td class="r num ${x.margen < 0 ? 'neg' : 'pos'}"><b>${eur(x.margen)}</b></td></tr>`).join('')}</tbody></table></div>
-    <div class="tcards">${todos.slice().reverse().map((x) => `<div class="tc-mes"><b>${esc(cap(mesLabel(x.m)))}</b><div class="tc-3"><div><span class="xs mut">Ingresos</span><b class="num">${eur(x.ing)}</b></div><div><span class="xs mut">Gastos</span><b class="num">${eur(x.gas)}</b></div><div><span class="xs mut">Resultado</span><b class="num ${x.margen < 0 ? 'neg' : 'pos'}">${x.margen < 0 ? '−' : '+'}${eur(Math.abs(x.margen))}</b></div></div></div>`).join('')}</div>
-    <p class="mut sm">La cuota de la furgoneta (326 €) está en tus finanzas personales, no en Tramo, así que aquí no se resta.</p></section>
+    <section class="card"><div class="card-h"><div><h2>Últimos movimientos</h2><div class="sub">${esc(mesLabel(mesFin))} · trabajos cobrados y gastos de Tramo</div></div>${movsE.length > 6 ? `<button class="btn-enlace" data-act="empVerTodo">${empVerTodo ? 'Ver menos' : `Ver todo (${movsE.length}) →`}</button>` : ''}</div>
+      ${movsE.slice(0, verN).map(fila).join('') || '<div class="empty">Sin movimientos este mes.</div>'}</section>
+    <section class="card"><h2>Mes a mes</h2><div class="tw" style="margin-top:8px"><table><thead><tr><th>Mes</th><th class="r">Trabajos</th><th class="r">Facturado</th><th class="r">Gastos</th><th class="r">Te queda</th></tr></thead><tbody>${todos.slice().reverse().map((x) => `<tr><td>${esc(cap(mesLabel(x.m)))}</td><td class="r num">${x.nFin}</td><td class="r">${impIn(x.ing)}</td><td class="r">${impOut(x.gas)}</td><td class="r">${sgn(x.margen)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tcards">${todos.slice().reverse().map((x) => `<div class="tc-mes"><b>${esc(cap(mesLabel(x.m)))}</b><div class="tc-3"><div><span class="xs mut">Facturado</span>${impIn(x.ing)}</div><div><span class="xs mut">Gastos</span>${impOut(x.gas)}</div><div><span class="xs mut">Te queda</span>${sgn(x.margen)}</div></div><span class="xs mut">${x.nFin} trabajo${x.nFin === 1 ? '' : 's'}</span></div>`).join('')}</div>
+    <p class="mut sm">La cuota de la furgoneta (326 €) está en tus finanzas personales, así que aquí no se resta.</p></section>
   </div>`;
 }
 function vEmpresaDinero() {
   const e = empresaMes(mesFin);
-  return `${srcErr('tramo')}${head('Finanzas de la empresa', 'El dinero de Tramo, separado del tuyo: lo facturado, los gastos, los sueldos y lo que queda.', mesNavHTML())}
+  return `${srcErr('tramo')}${head('Empresa', 'El dinero de Tramo, separado del tuyo.', mesNavHTML())}
   ${empresaCabHTML(e)}
   <div class="mt">${empresaDineroHTML()}</div>`;
 }
 function vTrabajos() {
-  const e = empresaMes(mesFin);
   let js = D.jobs.slice();
   if (jobFilter === 'proximos') js = js.filter((j) => j.job_date >= HOYS && j.status !== 'cancelado').sort((a, b) => (a.job_date + a.start_time).localeCompare(b.job_date + b.start_time));
   else if (jobFilter === 'mes') js = js.filter((j) => j.job_date?.startsWith(mesFin)).sort((a, b) => (a.job_date + a.start_time).localeCompare(b.job_date + b.start_time));
@@ -744,9 +748,8 @@ function vTrabajos() {
   else if (jobFilter === 'finalizados') js = js.filter((j) => j.status === 'finalizado');
   else if (jobFilter === 'cancelados') js = js.filter((j) => j.status === 'cancelado');
   const tabs = [['proximos', 'Próximos'], ['mes', `De ${mesCorto(mesFin)}`], ['revision', 'En revisión'], ['finalizados', 'Finalizados'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
-  return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · el dinero de la empresa está en <a href="#empresa-dinero">Finanzas de la empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
-  ${tiposMesHTML(e)}
-  <section class="card mt"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · lo facturado por tipo y la meta están en <a href="#empresa-dinero">Empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
+  <section class="card"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
   ${js.map((j) => `<tr><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
   </tbody></table></div>
@@ -1666,7 +1669,7 @@ function historialHTML() {
   const L = historialItems().filter((x) => (histFiltro === 'todo' || x.tipo === histFiltro) && (!q || norm(`${x.concepto} ${x.det} ${x.origen}`).includes(q)));
   const porMes = {};
   for (const x of L.slice(0, 300)) (porMes[x.f.slice(0, 7)] ||= []).push(x);
-  const etiqueta = (t) => (t === 'entra' ? '<span class="mov-tag ent">↗ Entrada</span>' : t === 'sale' ? '<span class="mov-tag sal">↘ Salida</span>' : '<span class="mov-tag huc">🐷 Hucha</span>');
+  const etiqueta = (t) => (t === 'entra' ? SG_IN : t === 'sale' ? SG_OUT : '<span class="mov-tag huc">🐷 Hucha</span>');
   return `<section class="card"><div class="card-h"><div><h2>Historial de todo</h2><div class="sub">Todo lo que ha pasado con tu dinero, con su fecha: movimientos del banco, pagos fijos, nóminas, cobros y hucha.</div></div>
     <div class="tabs">${[['todo', 'Todo'], ['entra', 'Entradas'], ['sale', 'Salidas'], ['hucha', 'Hucha']].map(([k, l]) => `<button data-histf="${k}" class="${histFiltro === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     <input type="search" id="histQ" placeholder="Buscar en el historial (Mercadona, casa, nómina…)" value="${esc(histBusca)}" style="margin-bottom:10px">
@@ -1688,7 +1691,7 @@ function vFinanzas() {
   const budget = F.fijos.filter((f) => SOBRES[f.id]).map((f) => ({ label: f.nombre, tope: n(f.monto), usado: r2(extMes.filter((x) => SOBRES[f.id].includes(norm(x.sub))).reduce((a, x) => a + n(x.monto), 0) + (typeof p.pag[f.id] === 'number' ? p.pag[f.id] : 0)) }));
   const reparto = [...fijosMes(mesFin, p.pag).filter((f) => typeof p.pag[f.id] === 'number').map((f) => ({ label: f.nombre, val: n(p.pag[f.id]) })), ...Object.entries(extMes.reduce((a, x) => { a[x.sub || 'Otros'] = (a[x.sub || 'Otros'] || 0) + n(x.monto); return a; }, {})).map(([label, val]) => ({ label, val }))].sort((a, b) => b.val - a.val);
   const iMes = meses.indexOf(mesFin), ant = personalMes(shiftMes(mesFin, -1));
-  const vs = (a, b, malSiSube = false) => { if (!b) return ''; const d = Math.round(((a - b) / Math.abs(b)) * 100); if (!d) return ''; const sube = d > 0, bien = malSiSube ? !sube : sube; return `<span class="${bien ? 'sube' : 'baja'}">${sube ? '▲' : '▼'} ${Math.abs(d)} %</span> vs. ${esc(mesLabel(shiftMes(mesFin, -1)).split(' ')[0])}`; };
+  const vs = (a, b, malSiSube = false) => { if (!b) return ''; const d = Math.round(((a - b) / Math.abs(b)) * 100); if (!d) return ''; const sube = d > 0, bien = malSiSube ? !sube : sube; return `<span class="${bien ? 'sube' : 'baja'}">${sube ? '▲' : '▼'} ${Math.abs(d)} %</span> vs. ${esc(mesLabel(shiftMes(mesFin, -1)).split(' ')[0].toLowerCase())}`; };
   const casa = casaMes(mesFin);
   const kpi = (et, v, d, cls = '') => `<div class="md-kpi${cls}"><span class="et">${et}</span><span class="v num">${v}</span><span class="d">${d}</span></div>`;
   const sobre = (b) => { const pc = b.tope ? (b.usado / b.tope) * 100 : 0, col = pc > 100 ? 'var(--mal-t)' : pc >= 80 ? 'var(--at-t)' : 'var(--ok-t)';

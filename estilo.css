@@ -1854,3 +1854,34 @@ details.plegado[open]{padding-bottom:20px}
 .bkm.caj .bkm-imp{color:var(--mut)}
 details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 :root{--sale-bar:#f87171;--entra-bar:#15803d}html.dark{--entra-bar:#22c55e}
+
+/* ===== MI DINERO v2 · parte B: Empresa ===== */
+.md-kpi.destacada .neg-claro{color:#f87171}
+.meta2-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.meta2-cab .grande{font-size:28px;font-weight:700}
+.meta2{position:relative;margin:44px 0 6px}.meta2.sin-hoy{margin-top:16px}
+.meta2-barra{display:flex;height:30px;background:var(--soft);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.meta2-barra .seg{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.meta2-barra .hecho{background:var(--entra-bar);color:#fff}
+.meta2-barra .agend{background:repeating-linear-gradient(45deg,#bbf7d0 0 7px,#dcfce7 7px 14px);color:#15803d}
+.meta2 .hoy{position:absolute;top:-36px;bottom:-4px;width:0;border-left:2px dashed var(--ink)}
+.meta2 .hoy em{position:absolute;top:0;left:-2px;font-style:normal;font-size:12px;font-weight:600;background:var(--ink);color:var(--card);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.meta2 .hoy.der em{left:auto;right:-2px}
+.escala{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.leyenda3{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:12px;font-size:12.5px}
+.leyenda3 i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.leyenda3 .lh{background:var(--entra-bar)}.leyenda3 .la{background:repeating-linear-gradient(45deg,#bbf7d0 0 4px,#dcfce7 4px 8px);border:1px solid #86efac}.leyenda3 .lf{background:var(--soft);border:1px solid var(--line)}
+.tipos3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.tipo3{background:var(--soft);border-radius:var(--r-s);padding:14px;display:grid;gap:8px}
+.tipo3 .l{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tchip{font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--t) 16%,transparent);color:color-mix(in srgb,var(--t) 80%,var(--ink))}
+.tipo3 .barra{background:var(--card)}
+.hb-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:8px 0}.hb-f .barra{grid-column:1/-1}
+.em-mov{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.em-mov:last-child{border-bottom:0}
+.em-mov .der{display:grid;justify-items:end;gap:4px;flex:none}
+.tipo-mov{font-size:10.5px;font-weight:700;letter-spacing:.04em;margin-right:6px}.tipo-mov.in{color:var(--ok-t)}.tipo-mov.out{color:var(--mal-t)}
+@media(max-width:699px){.tipos3{grid-template-columns:1fr}.meta2-cab .grande{font-size:24px}.meta2 .hoy em{font-size:11px}}
+
+/* Hoy e historial: entra/sale igual que en Mi dinero */
+.k-lab{display:inline-flex;align-items:center;gap:6px}.k-lab .sg{width:24px;height:24px}.k-lab .sg svg.i{width:13px;height:13px}
+.hist-i .sg,.mtab .sg{width:28px;height:28px}.hist-i .sg svg.i,.mtab .sg svg.i{width:14px;height:14px}
