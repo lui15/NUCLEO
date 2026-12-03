@@ -1604,3 +1604,93 @@ main.anim>.grid,main.anim>section,main.anim>.banner,main.anim>.topbar,main.anim>
   .hw{flex:0 0 80%;scroll-snap-align:start}
   .hp-fila{flex-wrap:wrap}.hp-t{min-width:60%}
 }
+
+/* ==========================================================================
+   PASO 5 DEL DISEÑO FINAL (3-12-2026): ventanas, carga, errores, Solicitudes y móvil.
+   Apartados 2.2, 2.5, 2.6, 3 y 7 · R22, R11, R24, R23, R17.
+   ========================================================================== */
+/* Ventanas (2.2) */
+.modal{background:rgba(19,20,24,.35);backdrop-filter:none}
+.modal-card{position:relative;width:min(560px,100% - 32px);padding:24px 24px 20px}
+.modal-card>h2:first-child{padding-right:44px}
+.modal-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:transparent;border-radius:12px;color:var(--mut);display:grid;place-items:center;cursor:pointer}
+.modal-x:hover{background:var(--line);color:var(--ink)}
+.modal-x .i{width:20px;height:20px}
+.modal-preg{position:sticky;bottom:-20px;margin:16px -24px -20px;padding:16px 24px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:12px}
+@media(max-width:699px){
+  .modal{place-items:end stretch;padding:0}
+  .modal-card{width:100%;max-height:90%;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+  .modal-preg{margin:16px -16px -20px;padding:16px}
+}
+/* Carga (2.5) */
+.esq{padding:4px 0}
+.esq-b{background:linear-gradient(90deg,var(--line) 0%,var(--line2,#f3f4f6) 50%,var(--line) 100%);background-size:200% 100%;border-radius:8px;animation:esqBrillo 1.4s ease-in-out infinite}
+@keyframes esqBrillo{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.girando svg,.girando .i{animation:girar .8s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.esq-b,.girando svg,.girando .i{animation:none}}
+/* Errores (2.6) */
+.err-caja{display:flex;gap:14px;align-items:flex-start;border:1px solid #fecaca;margin-bottom:16px}
+.err-ic{flex:none;width:40px;height:40px;border-radius:50%;background:#fee2e2;display:grid;place-items:center}
+.err-ic .i{width:20px;height:20px;stroke:#b91c1c;color:#b91c1c}
+.err-caja p{margin:4px 0 10px}
+.err-det{margin:8px 0 0}
+.err-det summary{cursor:pointer;color:var(--mut);font-size:13px}
+.err-det code{display:block;margin-top:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:var(--mut)}
+/* Avisos de abajo con acción (Deshacer) */
+.toast-acc{background:none;border:0;color:#ffb59c;font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;margin-left:6px}
+/* Solicitudes (R23) */
+.sol-lista{display:flex;flex-direction:column;gap:10px}
+.sol-t{display:flex;gap:14px;align-items:flex-start;padding:16px}
+.sol-t.hecha{opacity:.6}
+.sol-chk{flex:none;width:24px;height:24px;margin:-10px;padding:0;box-sizing:content-box;border:10px solid transparent;background-clip:padding-box;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line2,#d1d5db);background-color:var(--card);cursor:pointer;display:grid;place-items:center;color:#fff}
+.sol-chk:hover{box-shadow:inset 0 0 0 2px var(--good)}
+.sol-chk.on{background-color:var(--good);box-shadow:none;cursor:default}
+.sol-chk .i{width:14px;height:14px}
+.sol-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.sol-l1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sol-l1 b{font-size:15px}
+.sol-l2{font-size:14px}
+.sol-desc summary{cursor:pointer;color:var(--mut)}
+.sol-bot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
+.sol-btns{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:699px){
+  .sol-t{padding:14px}
+  .sol-bot{flex-direction:column;align-items:stretch}
+  .sol-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sol-btns>a{height:44px;justify-content:center}
+  .sol-bot .btn-enlace{align-self:flex-start;min-height:44px}
+}
+/* Tablas que pasan a tarjetas en el móvil (R17) */
+.tcards{display:none}
+@media(max-width:699px){
+  .tcards{display:flex;flex-direction:column;gap:8px}
+  .tcards~.tw,.tw:has(+.tcards){display:none}
+  .tc-job,.tc-per,.tc-mes{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+  .tc-job{border-left:3px solid var(--acc)}
+  .tc-l1,.tc-l3{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+  .tc-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .tc-3>div{display:flex;flex-direction:column}
+}
+/* Formulario «Nuevo trabajo» (R24, apartado 7) */
+.jform{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+.jform .full{grid-column:1/-1}
+.jf{display:flex;flex-direction:column;gap:6px;margin:0}
+.jf[hidden]{display:none}
+.jf-l{font-size:14px;font-weight:600;color:var(--ink)}
+.jform input,.jform select,.jform textarea{font-size:16px;min-height:44px;box-sizing:border-box;width:100%}
+.jtipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.jtipo{min-height:44px;border:1px solid var(--line2,#d1d5db);background:var(--card);border-radius:10px;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+.jtipo.on{border:2px solid var(--acc);background:var(--acc2,rgba(0,0,0,.03));color:var(--acc-txt,var(--ink))}
+.jf.mal input,.jf.mal select,.jf.mal textarea{border:2px solid #b91c1c}
+.jf-err{color:#b91c1c;font-size:13px;font-weight:600}
+#jFaltan a,#jFaltan button{color:#b91c1c;font-weight:600}
+@media(max-width:480px){.jform{grid-template-columns:1fr}}
+/* Móvil: dedos y letra (R17, apartado 3) */
+@media(max-width:980px){
+  .toast{bottom:calc(64px + env(safe-area-inset-bottom) + 12px)}
+  .tabs button,.chips button,.subtabs a,.subtabs button,.chk,.fila button,tr button{min-height:44px}
+  input,select,textarea{font-size:16px}
+}
+@media(max-width:699px){.modal-card .row:last-child>.btn,.modal-card .row:last-child>.btn2,.modal-card .row:last-child>.btn-peligro{flex:1}}
+@media(max-width:699px){.err-caja{flex-wrap:wrap;gap:6px 14px;padding:14px}.err-caja>.grow{flex:1 1 calc(100% - 54px)}.err-caja>.btn{margin-left:54px}.err-caja p{margin:2px 0 4px}}

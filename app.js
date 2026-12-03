@@ -61,7 +61,7 @@ function toast(msg, bad, accion) {
 }
 function errMsg(e) {
   const m = e?.message || String(e || 'Error');
-  if (/Failed to fetch|NetworkError/i.test(m)) return 'Sin conexión con Supabase.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'No hay conexión con tus datos. Revisa internet y pulsa Reintentar.';
   if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
   if (/Email not confirmed/i.test(m)) return 'Ese correo no está confirmado.';
   if (/JWT|session/i.test(m)) return 'La sesión ha caducado. Vuelve a entrar.';
@@ -173,7 +173,7 @@ async function cargarSolicitudes() {
 async function cargarTodo() {
   const fuentes = { tramo: cargarTramo, webby: cargarWebby, finanzas: cargarFinanzas, central: cargarCentral, cerebro: cargarCerebro, banco: cargarBanco, solicitudes: cargarSolicitudes, avisos: cargarAvisos };
   const res = await Promise.allSettled(Object.values(fuentes).map((f) => f()));
-  D.errors = {};
+  D.errors = {}; D.cargando = false;
   Object.keys(fuentes).forEach((k, i) => { if (res[i].status === 'rejected') D.errors[k] = errMsg(res[i].reason); });
   const ya = new Date(); D.cargadoA = ya.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); if ($('actH')) { $('actH').textContent = 'Actualizado ' + ya.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); $('actH').title = 'Datos cargados a las ' + ya.toLocaleTimeString('es-ES'); }
   vistaPintada = null; render();
@@ -480,7 +480,13 @@ function hbars(items, { money = true } = {}) {
 const kpi = (cls, ic, lab, val, foot, serie) => `<div class="kpi ${cls}"><div class="k-top"><span class="k-ic">${ic}</span><span class="k-lab">${esc(lab)}</span></div><div class="k-val num">${rojoNeg(val)}</div><div class="k-foot">${rojoNeg(foot)}</div>${spark(serie)}</div>`;
 const stat = (ic, lab, val, foot = '') => `<div class="stat"><div class="s-lab"><span class="s-ic">${ic}</span>${esc(lab)}</div><div class="s-val num">${val}</div>${foot ? `<div class="sm mut">${foot}</div>` : ''}</div>`;
 const card = (titulo, sub, body, extra = '') => `<section class="card"><div class="card-h"><div><h2>${esc(titulo)}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${extra}</div>${body}</section>`;
-const srcErr = (...k) => k.filter((x) => D.errors[x]).map((x) => `<div class="srcerr">No pude cargar <b>${esc(x)}</b>: ${esc(D.errors[x])}</div>`).join('');
+const NOM_FUENTE = { tramo: 'los trabajos y el equipo', central: 'tus finanzas y tu agenda', webby: 'los datos de las webs', solicitudes: 'las solicitudes de clientes', finanzas: 'tus finanzas personales', banco: 'tus cuentas del banco', cerebro: 'el Segundo cerebro', avisos: 'los avisos' };
+const errorCaja = (titulo, detalle, que = 'reintentar') => `<section class="card err-caja" role="alert"><span class="err-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow"><b>${esc(titulo)}</b><p class="sm mut">Revisa la conexión y pulsa Reintentar.</p>${detalle ? `<details class="err-det"><summary>Ver detalle</summary><code>${esc(detalle)}</code></details>` : ''}</div><button class="btn" data-act="${que}">Reintentar</button></section>`;
+const srcErr = (...k) => k.filter((x) => D.errors[x] && !(x === 'solicitudes' && !D.solOk)).map((x) => errorCaja(`No he podido cargar ${NOM_FUENTE[x] || x}`, D.errors[x])).join('');
+// Esqueleto de «Hoy» mientras llegan los datos (2.5)
+const esqueleto = () => `<div class="esq" aria-busy="true"><div class="esq-b" style="width:220px;height:28px"></div><div class="grid g4" style="margin-top:20px">${'<div class="esq-b" style="height:110px;border-radius:var(--r)"></div>'.repeat(4)}</div><div class="grid g2" style="margin-top:16px">${'<div class="esq-b" style="height:320px;border-radius:var(--r)"></div>'.repeat(2)}</div><p class="mut" style="text-align:center;margin-top:16px">Cargando tus datos…</p></div>`;
+async function reintentar(b) { b?.classList.add('ocupado'); if (b) b.disabled = true; await cargarTodo(); toast(Object.keys(D.errors).length ? 'Sigue sin cargar todo. Prueba en un momento.' : 'Actualizado', !!Object.keys(D.errors).length); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-act="reintentar"],[data-act="redibujar"]'); if (!b) return; if (b.dataset.act === 'redibujar') return render(); reintentar(b); });
 const pill = (s) => `<span class="pill st-${esc(s)}">${esc(ESTADO[s] || s)}</span>`;
 const cambio = (a, b, o = {}) => {
   if (!b) return '';
@@ -719,6 +725,7 @@ function empresaDineroHTML() {
   <div class="grid g2 mt">
     ${card('De dónde vino el dinero', mesLabel(mesFin), hbars(Object.entries(e.porTrabajo).map(([k, v]) => ({ label: TIPO[k] || k, val: v, col: COL_TIPO[k] }))))}
     <section class="card"><h2>Mes a mes</h2><div class="tw" style="margin-top:8px"><table><thead><tr><th>Mes</th><th class="r">Trabajos</th><th class="r">Ingresos</th><th class="r">Gastos</th><th class="r">Te queda</th></tr></thead><tbody>${todos.slice().reverse().map((x) => `<tr><td>${esc(mesLabel(x.m))}</td><td class="r num">${x.nFin}</td><td class="r num">${eur(x.ing)}</td><td class="r num">${eur(x.gas)}</td><td class="r num ${x.margen < 0 ? 'neg' : 'pos'}"><b>${eur(x.margen)}</b></td></tr>`).join('')}</tbody></table></div>
+    <div class="tcards">${todos.slice().reverse().map((x) => `<div class="tc-mes"><b>${esc(cap(mesLabel(x.m)))}</b><div class="tc-3"><div><span class="xs mut">Ingresos</span><b class="num">${eur(x.ing)}</b></div><div><span class="xs mut">Gastos</span><b class="num">${eur(x.gas)}</b></div><div><span class="xs mut">Resultado</span><b class="num ${x.margen < 0 ? 'neg' : 'pos'}">${x.margen < 0 ? '−' : '+'}${eur(Math.abs(x.margen))}</b></div></div></div>`).join('')}</div>
     <p class="mut sm">La cuota de la furgoneta (326 €) está en tus finanzas personales, no en Tramo, así que aquí no se resta.</p></section>
   </div>`;
 }
@@ -742,7 +749,12 @@ function vTrabajos() {
   <section class="card mt"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
   ${js.map((j) => `<tr><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
-  </tbody></table></div></section>
+  </tbody></table></div>
+  <div class="tcards">${js.map((j) => { const x = j.job_date ? dParse(j.job_date) : null; const tel = String(j.client_phone || '').replace(/[^\d+]/g, '');
+    return `<div class="tc-job" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><div class="tc-l1"><span>${x ? esc(cap(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))) + ' ' + x.getDate() : '—'}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''}</span>${pill(j.status)}</div>
+      <b class="tc-t">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b>${lugar(j) ? `<span class="sm mut">${esc(lugar(j))}</span>` : ''}
+      <div class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></div>
+      ${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}</div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
   <p class="mut sm">Para cerrar, aprobar o cancelar un trabajo usa la app de Tramo: ahí están los botones con sus reglas.</p>`;
 }
 
@@ -764,11 +776,33 @@ function contactoHTML(r) {
     ${sinWa ? '<span class="xs mut">Pidió que le contestes por correo (no tiene WhatsApp).</span>' : ''}
   </div>`;
 }
+function solTarjeta(r) {
+  const d = r.details || {}, ruta = [d.origen || d.recogida, d.destino || d.entrega].filter(Boolean).join(' → ') || d.zona || d.direccion || '';
+  const que = [r.service, ruta].filter(Boolean).join(' · ') || limpio(r.description || '').slice(0, 140);
+  const tel = String(r.phone || '').replace(/[^\d+]/g, ''), wa = tel ? (tel.startsWith('+') ? tel.slice(1) : tel.length === 9 ? '34' + tel : tel) : '';
+  const sinWa = /no tengo whatsapp/i.test(r.description || ''), web = WEB[r.source] || 'nuestra web', serv = r.service ? ` de ${r.service.toLowerCase()}` : '';
+  const msg = `Hola ${(r.name || '').split(' ')[0]}, soy Luis de ${web}. He visto tu solicitud${serv} y me gustaría darte presupuesto. ¿Cuándo te viene bien que hablemos?`;
+  const rev = !!r.reviewed_at;
+  return `<article class="card sol-t${rev ? ' hecha' : ''}">
+    <button class="sol-chk${rev ? ' on' : ''}" ${rev ? 'disabled aria-checked="true"' : `data-rev="${esc(r.id)}" aria-checked="false"`} role="checkbox" aria-label="Marcar como revisada">${rev ? '<svg class="i"><use href="#i-check"/></svg>' : ''}</button>
+    <div class="sol-c">
+      <div class="sol-l1"><span class="hp-punto" style="background:var(${COL_WEB[r.source] || '--mut'})"></span><b>${esc(r.name || 'Sin nombre')}</b><span class="sm mut">${esc(haceCuanto(r.created_at))}</span></div>
+      ${que ? `<div class="sol-l2">${esc(que)}</div>` : ''}
+      <div class="sol-l3 sm mut">${esc(web)} · ${esc(new Date(r.created_at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }))}${sinWa ? ' · pidió que le contestes por correo' : ''}</div>
+      ${r.description && r.description.trim() !== que ? `<details class="sol-desc"><summary class="sm">Lo que escribió</summary><p class="sm" style="white-space:pre-wrap;margin:6px 0 0">${esc(r.description)}</p></details>` : ''}
+      <div class="sol-bot"><div class="sol-btns">
+        ${wa && !sinWa ? `<a class="btn-wa sm" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${SVG_WA} WhatsApp</a>` : ''}
+        ${tel ? `<a class="btn2 sm" href="tel:${esc(tel)}">${SVG_TEL} Llamar</a>` : ''}
+        ${r.email ? `<a class="btn2 sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Tu presupuesto${serv} · ${web}`)}&body=${encodeURIComponent(msg)}">${SVG_MAIL} Correo</a>` : ''}
+      </div><button class="btn-enlace" data-conv="${esc(r.id)}">Crear trabajo →</button></div>
+    </div></article>`;
+}
 function vSolicitudes() {
   if (!D.solOk) {
-    return `${srcErr('solicitudes')}${head('Solicitudes de las webs', 'Mudanzas360 · ObraLocal Madrid · ArmaMuebles')}
-    <section class="card" style="max-width:460px"><h2>Conectar el panel de solicitudes</h2>
-    <p class="mut sm">Es otro proyecto de Supabase, con su propio usuario. Entra con el correo y la contraseña de la app de solicitudes (GESTION-TRABAJO).</p>
+    return `${head('Solicitudes de clientes', 'Mudanzas360 · ObraLocal Madrid · ArmaMuebles')}
+    <div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Para ver las solicitudes tienes que volver a entrar.</div><button class="btn2 sm" data-solentrar>Entrar</button></div>
+    <section class="card" style="max-width:460px"><h2>Entrar en las solicitudes</h2>
+    <p class="mut sm">Es otro usuario: el correo y la contraseña de la app de solicitudes (GESTION-TRABAJO).</p>
     <form id="solForm" class="grid" style="gap:12px"><label>Correo<input id="solEmail" type="email" autocomplete="email" required></label>
     <label>Contraseña<input id="solPass" type="password" autocomplete="current-password" required></label><button class="btn">Conectar</button><div class="err" id="solErr"></div></form></section>`;
   }
@@ -794,10 +828,7 @@ function vSolicitudes() {
   return `${srcErr('solicitudes')}${head('Solicitudes de clientes', `Las peticiones de presupuesto que llegan por las webs · ${D.requests.length} en total · ${pend} sin contestar`)}
   ${cabecera}
   <section class="card mt"><div class="card-h"><div><h2>${solWeb ? esc(WEB[solWeb] || solWeb) : 'Todas las webs'}</h2>${solWeb ? '<button class="btn2 sm" data-solweb="">Ver las 3 webs</button>' : ''}</div><div class="tabs">${[['pendientes', 'Nuevas', rsWeb.filter((r) => !r.reviewed_at).length], ['revisadas', 'Revisadas', rsWeb.filter((r) => r.reviewed_at).length], ['todas', 'Todas', rsWeb.length]].map(([k, l, c]) => `<button data-sf="${k}" class="${solFilter === k ? 'on' : ''}">${l} <span class="mut num">${c}</span></button>`).join('')}</div></div>
-  <div class="list">${rs.map((r) => `<div class="item" style="align-items:flex-start"><span class="ico" style="${tinte(COL_WEB[r.source] || '--s8')}">📨</span><div class="grow"><div class="row between"><b>${esc(r.name)} <span class="mut sm">· ${esc(WEB[r.source] || r.source)} · ${esc(r.service || '')}</span></b><div class="row">${r.reviewed_at ? '<span class="pill st-finalizado">Revisada</span>' : `<button class="btn2 sm" data-rev="${esc(r.id)}">Marcar revisada</button>`}<button class="btn" style="height:32px" data-conv="${esc(r.id)}">Convertir en trabajo</button></div></div>
-  <div class="xs mut">${esc(new Date(r.created_at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }))} · ${esc(r.phone)}${r.email ? ' · ' + esc(r.email) : ''}</div>
-  ${contactoHTML(r)}
-  ${r.description ? `<pre class="mut sm" style="white-space:pre-wrap;font:inherit;margin:8px 0 0">${esc(r.description)}</pre>` : ''}</div></div>`).join('') || '<div class="empty">No hay solicitudes en esta lista.</div>'}</div></section>
+  <div class="sol-lista">${rs.map(solTarjeta).join('') || vacio('i-solicitudes', 'Sin solicitudes nuevas', 'Cuando alguien escriba desde una web, saldrá aquí.')}</div></section>
   <p class="xs mut" style="text-align:right;margin-top:10px">Conectado al panel de solicitudes · <button class="btn2 sm" style="height:26px" data-act="solSalir">Desconectar</button></p>`;
 }
 
@@ -871,7 +902,8 @@ function vEquipo() {
   </div>
   <section class="card mt"><div class="tw"><table><thead><tr><th>Nombre</th><th>Rol</th><th>Cuenta</th><th>Sueldo</th><th class="r">Trabajos ${esc(mesCorto(mA))}</th><th class="r">Trabajos ${esc(mesCorto(m))}</th></tr></thead><tbody>
   ${act.map((p) => `<tr><td><div class="row" style="flex-wrap:nowrap"><span class="avatar" style="width:32px;height:32px;border-radius:10px;font-size:13px">${esc(p.full_name.split(' ').map((x) => x[0]).join('').slice(0, 2))}</span><div><b>${esc(p.full_name)}</b>${p.hire_date ? `<div class="mut xs">desde ${esc(fechaC(p.hire_date))}</div>` : ''}</div></div></td><td>${esc(ROL[p.role] || p.role)}</td><td>${p.account_status === 'activo' ? '<span class="pill st-finalizado">Activa</span>' : `<span class="pill st-cancelado">${esc(p.account_status)}</span>`}</td><td class="num">${p.salary_rate ? `${eur(p.salary_rate)}/${esc(p.salary_type)}` : '<span class="mut">—</span>'}</td><td class="r num">${cuenta(p.id, mA)}</td><td class="r num">${cuenta(p.id, m)}</td></tr>`).join('')}
-  </tbody></table></div></section>
+  </tbody></table></div>
+  <div class="tcards">${act.map((p) => `<div class="tc-per"><div class="tc-l1"><b>${esc(p.full_name)}</b><span class="sm mut">${esc(ROL[p.role] || p.role)}</span></div><div class="tc-l3"><span class="sm mut">Trabajos ${esc(mesCorto(m))}: <b>${cuenta(p.id, m)}</b> · ${esc(mesCorto(mA))}: ${cuenta(p.id, mA)}</span><b class="num">${p.salary_rate ? `${eur(p.salary_rate)}/${esc(p.salary_type)}` : '—'}</b></div></div>`).join('')}</div></section>
   <p class="mut sm">Los pagos a trabajadores están apuntados en Tramo como gastos “otros” con el nombre en el texto (por ejemplo “pago a Jostin”). Por eso las cifras por persona son aproximadas.</p>`;
 }
 
@@ -911,9 +943,9 @@ function avisosWeb(k) {
 function abrirAvisosWeb(k, nombre) {
   const a = avisosWeb(k);
   abrirModal(`<h2>${esc(nombre)}: lo que tienen tus agentes</h2>
-    ${a.ops.map((o) => `<div class="wv"><span class="pill ${o.estado === 'para_subir' ? 'p-media' : 'est-test'}">${o.estado === 'para_subir' ? '¿La subo?' : 'Propuesta'}</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(o.beneficio || '')}</div></div><a class="btn2 sm" href="#propuestas" data-act="cerrarModal">Resolver</a></div>`).join('')}
+    ${a.ops.map((o) => `<div class="wv"><span class="pill ${o.estado === 'para_subir' ? 'p-media' : 'est-test'}">${o.estado === 'para_subir' ? '¿La subo?' : 'Propuesta'}</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(o.beneficio || '')}</div></div><a class="btn2 sm" href="#propuestas" data-act="cerrar">Resolver</a></div>`).join('')}
     ${a.inf.map((x) => `<div class="wv"><span class="pill">Informe</span><div class="grow"><b class="sm">${esc(nomAg(x.agente))} · ${esc(fechaCorta(x.created_at))}</b><div class="xs mut">${esc(x.resumen)}</div></div>${x.informe ? `<button class="btn2 sm" data-webinf="${esc(x.id)}">Leer</button>` : ''}</div>`).join('')}
-    ${a.avs.map((x) => `<div class="wv"><span class="pill">Aviso</span><div class="grow"><b class="sm">${esc(x.titulo)}</b><div class="xs mut">${esc(x.agente)} · ${esc(x.texto || '')}</div></div><a class="btn2 sm" href="#propuestas" data-act="cerrarModal">Ver</a></div>`).join('')}
+    ${a.avs.map((x) => `<div class="wv"><span class="pill">Aviso</span><div class="grow"><b class="sm">${esc(x.titulo)}</b><div class="xs mut">${esc(x.agente)} · ${esc(x.texto || '')}</div></div><a class="btn2 sm" href="#observaciones" data-act="cerrar">Ver</a></div>`).join('')}
     ${a.total ? '' : '<div class="empty">Nada pendiente de los agentes para esta web.</div>'}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn2" data-webpide="${esc(k)}:seo">📊 Informe nuevo de esta web</button><button class="btn2" data-webpide="${esc(k)}:auditoria">🔍 Auditar esta web</button></div>`);
 }
@@ -3047,42 +3079,94 @@ function formEvento(ev = null, dia = calDia, pre = null) {
   };
 }
 
-function abrirModal(html) { $('modalCard').innerHTML = html; $('modal').hidden = false; $('modalCard').querySelector('input,select,button')?.focus(); }
-function cerrarModal() { $('modal').hidden = true; $('modalCard').innerHTML = ''; }
-$('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') cerrarModal(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) cerrarModal(); });
+// (paso 5, R22) Una sola ventana: ✕ de 44 px, Esc, foco dentro y vuelta al botón que la abrió.
+// Al tocar fuera solo se cierra si no hay nada escrito; si lo hay, pregunta antes.
+let modalDesde = null;
+function abrirModal(html) {
+  if ($('modal').hidden) modalDesde = document.activeElement;
+  const c = $('modalCard');
+  c.innerHTML = `<button type="button" class="modal-x" data-act="cerrar" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button>${html}`;
+  const h = c.querySelector('h2'); if (h) { h.id = 'modalTit'; c.setAttribute('aria-labelledby', 'modalTit'); } else c.removeAttribute('aria-labelledby');
+  $('modal').hidden = false;
+  (c.querySelector('input:not([type=hidden]),select,textarea') || c.querySelector('button:not(.modal-x),a[href]') || c.querySelector('.modal-x'))?.focus();
+}
+function cerrarModal() {
+  $('modal').hidden = true; $('modalCard').innerHTML = '';
+  const d = modalDesde; modalDesde = null; if (d && document.contains(d)) d.focus?.({ preventScroll: true });
+}
+const hayEscrito = () => [...$('modalCard').querySelectorAll('textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio])')].some((x) => x.value.trim() && x.value !== x.defaultValue);
+function preguntarDescartar() {
+  if ($('modalPreg')) return;
+  $('modalCard').insertAdjacentHTML('beforeend', `<div class="modal-preg" id="modalPreg" role="alertdialog" aria-labelledby="mpTit"><b id="mpTit">¿Descartar lo que has escrito?</b><div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn-peligro" data-mp="descartar">Descartar</button><button type="button" class="btn" data-mp="seguir">Seguir editando</button></div></div>`);
+  $('modalPreg').querySelector('[data-mp="seguir"]').focus();
+}
+$('modal').addEventListener('click', (e) => {
+  const mp = e.target.closest('[data-mp]'); if (mp) { if (mp.dataset.mp === 'descartar') cerrarModal(); else $('modalPreg')?.remove(); return; }
+  if (e.target.id === 'modal') { if (hayEscrito()) preguntarDescartar(); else cerrarModal(); }
+});
+document.addEventListener('keydown', (e) => {
+  if ($('modal').hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); return cerrarModal(); }
+  if (e.key === 'Tab') { // el foco no sale de la ventana
+    const f = [...$('modalCard').querySelectorAll('button:not([disabled]),a[href],input:not([type=hidden]):not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+    if (!f.length) return; const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  }
+});
 let borrador = null;
 function formTrabajo(pre = {}) {
   const encs = encargados();
-  const b = { job_type: 'mudanza', client_name: '', client_phone: '', pickup_point: '', dropoff_point: '', work_point: '', job_date: '', start_time: '', encargado_id: encs.length === 1 ? encs[0].id : '', price_type: 'fijo', price_amount: '', details: '', ...pre };
-  abrirModal(`<h2>Nuevo trabajo</h2>${pre._origen ? `<div class="alert"><span class="ic">📥</span><span class="sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</span></div>` : ''}
-  <form id="jobForm" class="form" style="margin-top:14px">
-    <label>Tipo<select id="jType">${Object.entries(TIPO).map(([k, l]) => `<option value="${k}"${b.job_type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label>Encargado<select id="jEnc" required><option value="">Elige…</option>${encs.map((p) => `<option value="${esc(p.id)}"${b.encargado_id === p.id ? ' selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>
-    <label>Cliente<input id="jCli" required maxlength="120" value="${esc(b.client_name)}"></label>
-    <label>Teléfono<input id="jTel" required maxlength="30" inputmode="tel" value="${esc(b.client_phone)}"></label>
-    <label class="full mud">Recogida<input id="jPick" maxlength="200" value="${esc(b.pickup_point)}"></label>
-    <label class="full mud">Entrega<input id="jDrop" maxlength="200" value="${esc(b.dropoff_point)}"></label>
-    <label class="full obra">Dirección del trabajo<input id="jWork" maxlength="200" value="${esc(b.work_point)}"></label>
-    <label>Fecha<input id="jDate" type="date" required value="${esc(b.job_date)}"></label>
-    <label>Hora<input id="jTime" type="time" required value="${esc(b.start_time)}"></label>
-    <label>Cómo se cobra<select id="jPT"><option value="fijo"${b.price_type === 'fijo' ? ' selected' : ''}>Precio fijo</option><option value="hora"${b.price_type === 'hora' ? ' selected' : ''}>Por hora</option><option value="dia"${b.price_type === 'dia' ? ' selected' : ''}>Por día</option></select></label>
-    <label>Precio (€)<input id="jPA" type="number" min="0" step="0.01" required inputmode="decimal" value="${esc(b.price_amount)}"></label>
-    <label class="full">Detalles<textarea id="jDet" maxlength="2000">${esc(b.details)}</textarea></label>
-    <div class="err full" id="jErr"></div>
-    <div class="full row"><button class="btn">Revisar antes de crear</button><button type="button" class="btn2" data-act="cerrar">Cancelar</button></div>
+  const nuevo = !pre.client_name && !pre._origen && !pre.job_date;
+  const b = { job_type: 'mudanza', client_name: '', client_phone: '', pickup_point: '', dropoff_point: '', work_point: '', job_date: nuevo ? dAdd(HOYS, 1) : '', start_time: nuevo ? '09:00' : '', encargado_id: encs.length === 1 ? encs[0].id : '', price_type: 'fijo', price_amount: '', details: '', ...pre };
+  const campo = (id, lab, input, cls = '') => `<label class="jf${cls ? ' ' + cls : ''}" id="w_${id}"><span class="jf-l">${lab}</span>${input}<span class="jf-err" id="e_${id}" hidden></span></label>`;
+  abrirModal(`<h2>Nuevo trabajo</h2>${pre._origen ? `<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-solicitudes"/></svg></span><div class="grow sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</div></div>` : ''}
+  <div class="aviso" id="jFaltan" hidden></div>
+  <form id="jobForm" class="form jform" novalidate>
+    ${campo('jCli', 'Cliente', `<input id="jCli" maxlength="120" autocomplete="off" value="${esc(b.client_name)}">`, 'full')}
+    ${campo('jTel', 'Teléfono', `<input id="jTel" maxlength="30" inputmode="tel" value="${esc(b.client_phone)}">`, 'full')}
+    <div class="jf full"><span class="jf-l">Tipo</span><input type="hidden" id="jType" value="${esc(b.job_type)}"><div class="jtipos" role="radiogroup" aria-label="Tipo">${Object.entries(TIPO).map(([k, l]) => `<button type="button" role="radio" aria-checked="${b.job_type === k}" class="jtipo${b.job_type === k ? ' on' : ''}" data-jtipo="${k}"><span class="hp-punto" style="background:var(${COL_TIPO[k]})"></span>${esc(l)}</button>`).join('')}</div></div>
+    ${campo('jPick', 'Origen', `<input id="jPick" maxlength="200" value="${esc(b.pickup_point)}">`, 'full mud')}
+    ${campo('jDrop', 'Destino', `<input id="jDrop" maxlength="200" value="${esc(b.dropoff_point)}">`, 'full mud')}
+    ${campo('jWork', 'Dirección del trabajo', `<input id="jWork" maxlength="200" value="${esc(b.work_point)}">`, 'full obra')}
+    ${campo('jDate', 'Fecha', `<input id="jDate" type="date" value="${esc(b.job_date)}">`)}
+    ${campo('jTime', 'Hora', `<input id="jTime" type="time" value="${esc(b.start_time)}">`)}
+    ${campo('jEnc', 'Encargado', `<select id="jEnc"><option value="">Elige…</option>${encs.map((p) => `<option value="${esc(p.id)}"${b.encargado_id === p.id ? ' selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>`, 'full')}
+    ${campo('jPA', 'Precio (€)', `<input id="jPA" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(b.price_amount)}">`)}
+    ${campo('jPT', 'Cómo se cobra', `<select id="jPT"><option value="fijo"${b.price_type === 'fijo' ? ' selected' : ''}>Precio fijo</option><option value="hora"${b.price_type === 'hora' ? ' selected' : ''}>Por hora</option><option value="dia"${b.price_type === 'dia' ? ' selected' : ''}>Por día</option></select>`)}
+    ${campo('jDet', 'Detalles', `<textarea id="jDet" rows="4" maxlength="2000">${esc(b.details)}</textarea>`, 'full')}
+    <div class="full row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">Revisar</button></div>
   </form>`);
-  const sync = () => { const mud = $('jType').value === 'mudanza'; document.querySelectorAll('#jobForm .mud').forEach((x) => (x.hidden = !mud)); document.querySelectorAll('#jobForm .obra').forEach((x) => (x.hidden = mud)); };
-  $('jType').onchange = sync; sync();
+  const sync = () => { const mud = $('jType').value === 'mudanza'; document.querySelectorAll('#jobForm .mud').forEach((x) => (x.hidden = !mud)); document.querySelectorAll('#jobForm .obra').forEach((x) => (x.hidden = mud)); document.querySelectorAll('#jobForm [data-jtipo]').forEach((x) => { const on = x.dataset.jtipo === $('jType').value; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); };
+  $('jobForm').addEventListener('click', (e) => { const t = e.target.closest('[data-jtipo]'); if (t) { $('jType').value = t.dataset.jtipo; sync(); } });
+  sync();
   $('jobForm').onsubmit = (e) => {
     e.preventDefault();
     const t = $('jType').value;
     const j = { job_type: t, client_name: $('jCli').value.trim(), client_phone: $('jTel').value.trim(), pickup_point: t === 'mudanza' ? $('jPick').value.trim() || null : null, dropoff_point: t === 'mudanza' ? $('jDrop').value.trim() || null : null, work_point: t !== 'mudanza' ? $('jWork').value.trim() || null : null, job_date: $('jDate').value, start_time: $('jTime').value, encargado_id: $('jEnc').value, price_type: $('jPT').value, price_amount: r2(parseFloat($('jPA').value)), details: $('jDet').value.trim() || null };
-    const err = !j.client_name ? 'Falta el nombre del cliente.' : !j.client_phone ? 'Falta el teléfono.' : t === 'mudanza' && (!j.pickup_point || !j.dropoff_point) ? 'Pon recogida y entrega.' : t !== 'mudanza' && !j.work_point ? 'Pon la dirección del trabajo.' : !j.job_date || !j.start_time ? 'Pon fecha y hora.' : j.job_date < HOYS ? 'La fecha ya ha pasado.' : !j.encargado_id ? 'Elige un encargado.' : !(j.price_amount > 0) ? 'Pon el precio.' : '';
-    if (err) { $('jErr').textContent = err; return; }
+    // Todos los errores a la vez (R24)
+    const E = [];
+    if (!j.client_name) E.push(['jCli', 'Falta el nombre del cliente']);
+    if (!j.client_phone) E.push(['jTel', 'Falta el teléfono']);
+    if (t === 'mudanza' && !j.pickup_point) E.push(['jPick', 'Falta el origen']);
+    if (t === 'mudanza' && !j.dropoff_point) E.push(['jDrop', 'Falta el destino']);
+    if (t !== 'mudanza' && !j.work_point) E.push(['jWork', 'Falta la dirección del trabajo']);
+    if (!j.job_date) E.push(['jDate', 'Pon la fecha']); else if (j.job_date < HOYS) E.push(['jDate', 'La fecha ya ha pasado']);
+    if (!j.start_time) E.push(['jTime', 'Pon la hora']);
+    if (!j.encargado_id) E.push(['jEnc', 'Elige un encargado']);
+    if (!(j.price_amount > 0)) E.push(['jPA', 'Pon el precio']);
+    document.querySelectorAll('#jobForm .jf.mal').forEach((x) => x.classList.remove('mal'));
+    document.querySelectorAll('#jobForm .jf-err').forEach((x) => { x.hidden = true; x.textContent = ''; });
+    if (E.length) {
+      for (const [id, m] of E) { $('w_' + id).classList.add('mal'); $(id).setAttribute('aria-invalid', 'true'); const er = $('e_' + id); er.hidden = false; er.innerHTML = `<svg class="i"><use href="#i-alerta"/></svg>${esc(m)}`; $(id).setAttribute('aria-describedby', 'e_' + id); }
+      const f = $('jFaltan'); f.hidden = false;
+      f.innerHTML = `<span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">${E.length === 1 ? 'Falta 1 dato' : `Faltan ${E.length} datos`}: ${E.map(([id, m]) => `<a href="#" data-foco="${id}">${esc(m.replace(/^(Falta|Pon|Elige) (el |la |un )?/, ''))}</a>`).join(' · ')}</div>`;
+      $(E[0][0]).focus();
+      return;
+    }
     borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId };
     confirmarTrabajo();
   };
+  $('jFaltan').addEventListener('click', (e) => { const a = e.target.closest('[data-foco]'); if (a) { e.preventDefault(); $(a.dataset.foco)?.focus(); } });
 }
 function confirmarTrabajo() {
   const j = borrador;
@@ -3630,7 +3714,7 @@ function chatPasar(id) {
   abrirModal(`<h2>Pasar lo hablado a otro agente</h2><p class="sm mut">Le llega el resumen de tu conversación con ${esc(nomAg(t.agente))} (su última respuesta) y lo que le pidas. Empieza al momento.</p>
     <form id="fPasar" class="form" data-desde="${esc(id)}"><label class="full">A quién<select id="psAg">${agentes().filter((a) => a.clave !== t.agente).map((a) => `<option value="${esc(a.clave)}">${ICO_AG[a.clave] || '🤖'} ${esc(a.nombre)}</option>`).join('')}</select></label>
     <label class="full">Qué le pides<textarea id="psTxt" rows="4" maxlength="2500" required placeholder="Ej.: prepara la página con lo que ha dicho Marketing"></textarea></label>
-    <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="cerrarModal">Cancelar</button><button class="btn">Pasar y que empiece</button></div></form>`);
+    <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">Pasar y que empiece</button></div></form>`);
 }
 document.addEventListener('click', async (e) => {
   const c = e.target.closest('[data-chatag]'); if (c) { chatAg = c.dataset.chatag; return render(); }
@@ -3678,7 +3762,7 @@ function nuevoTrabajoAg() {
   abrirModal(`<h2>Pedir algo a un agente</h2><form id="fNT" class="form"><label class="full">Agente<select id="ntAg" required>${agentes().map((a) => `<option value="${esc(a.clave)}">${ICO_AG[a.clave] || '🤖'} ${esc(a.nombre)} · ${esc(a.especialidad || '')}</option>`).join('')}</select></label>
     <label class="full">Título corto<input id="ntTit" maxlength="90" placeholder="Ej.: Informe nuevo de los anuncios"></label>
     <label class="full">Qué quieres<textarea id="ntTxt" rows="5" maxlength="4000" required placeholder="Cuéntaselo como se lo dirías a una persona. Para mandarle fotos, súbelas con el + de Nova y pídeselo a ella."></textarea></label>
-    <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="cerrarModal">Cancelar</button><button class="btn">Pedir y que empiece</button></div></form>`);
+    <div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">Pedir y que empiece</button></div></form>`);
 }
 document.addEventListener('click', (e) => {
   const pd = e.target.closest('[data-ped]'); if (pd) { pedSel = pd.dataset.ped; return render(); }
@@ -3767,7 +3851,8 @@ function render() {
   globo('bMas', [...document.querySelectorAll('#nav a:not(.mb) .badge')].reduce((a, b) => a + (b.hidden ? 0 : parseInt(b.textContent, 10) || 0), 0), 'Novedades en el resto del menú');
   gid = 0;
   $('main').classList.toggle('anim', view !== vistaPintada); vistaPintada = view;
-  try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); } catch (e) { console.error(e); $('main').innerHTML = `<div class="srcerr">Error al dibujar esta sección: ${esc(e.message)}</div>`; }
+  if (D.cargando) { $('main').innerHTML = esqueleto(); return; }
+  try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); } catch (e) { console.error(e); $('main').innerHTML = errorCaja('Esta sección no se ha podido mostrar.', e.message, 'redibujar'); }
 }
 function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else ageTab = tab; v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') ageTab = 'mejorar'; view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); }
 addEventListener('hashchange', ruta);
@@ -3779,7 +3864,7 @@ function ponerTema(oscuro) {
 }
 ponerTema(document.documentElement.classList.contains('dark'));
 $('temaSw').onclick = () => { ponerTema(!document.documentElement.classList.contains('dark')); render(); };
-$('reload').onclick = async () => { $('reload').disabled = true; await cargarTodo(); $('reload').disabled = false; toast('Datos actualizados'); };
+$('reload').onclick = async () => { const b = $('reload'); b.disabled = true; b.classList.add('girando'); await cargarTodo(); b.disabled = false; b.classList.remove('girando'); const nErr = Object.keys(D.errors || {}).length; toast(nErr ? 'Algunos datos no se han podido cargar' : 'Actualizado', !!nErr); };
 $('logout').onclick = async () => { await tramo.auth.signOut(); await sol.auth.signOut(); location.reload(); };
 
 // ================= entrar =================
@@ -3793,7 +3878,7 @@ async function entrar() {
   $('who').textContent = me.full_name;
   $('meIni').textContent = me.full_name.split(' ').map((x) => x[0]).join('').slice(0, 2);
   $('login').hidden = true; $('app').hidden = false;
-  $('main').innerHTML = '<div class="mut">Cargando tus datos…</div>';
+  D.cargando = true;
   const qp = new URLSearchParams(location.search);
   if (qp.get('banco')) { const okb = qp.get('banco') === 'ok'; setTimeout(() => toast(qp.get('msg') || (okb ? 'Banco conectado' : 'No se pudo conectar el banco'), qp.get('banco') === 'error'), 600); history.replaceState(null, '', location.pathname + '#banco'); }
   ruta();
@@ -3826,6 +3911,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-hoytodo]')) { hoyTodo = !hoyTodo; return render(); }
 });
 
+document.addEventListener('click', (e) => { if (e.target.closest('[data-solentrar]')) { $('solEmail')?.focus(); return; } });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-solweb]'); if (b) { solWeb = solWeb === b.dataset.solweb ? '' : b.dataset.solweb; render(); } });
 
 // Ir al chat de un agente con el tema ya escrito en la caja (desde Informes y propuestas, Recomendaciones o la torre)
@@ -3853,7 +3939,7 @@ addEventListener('hashchange', () => menuCuenta(false));
 function menuCuenta(abrir) { const m = $('meMenu'); if (!m) return; m.hidden = !abrir; $('meBtn').setAttribute('aria-expanded', String(abrir)); if (abrir) m.querySelector('button')?.focus(); }
 document.addEventListener('click', (e) => {
   if (e.target.closest('#meBtn')) { menuCuenta($('meMenu').hidden); return; }
-  if (!e.target.closest('#meMenu') || e.target.closest('#reload,#logout')) menuCuenta(false);
+  if (!e.target.closest('#meMenu') || e.target.closest('#logout')) menuCuenta(false);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('meMenu').hidden) { menuCuenta(false); $('meBtn').focus(); }
