@@ -27,4 +27,16 @@ export async function aprobarPropuesta(sb, o) {
   return { encargo, quien, estado };
 }
 
+// «Subir a la web» de una propuesta lista (para_subir): queda en «publicando» y apuntado para Desarrollo (mismo texto que el panel).
+export async function pedirSubida(sb, o, desde = 'botón del panel') {
+  const ahora = new Date().toISOString();
+  const web = WEB_NOMBRE[o.web] || 'la web';
+  const { error } = await sb.from('cos_oportunidades').update({ estado: 'publicando', decidida_at: ahora, updated_at: ahora }).eq('id', o.id);
+  if (error) throw error;
+  const texto = `Luis ha dicho SÚBELO (${new Date().toLocaleString('es-ES')}, ${desde}) a la propuesta «${o.titulo}» (id ${o.id}). Publica la rama ${o.rama || '(mira la propuesta)'} en ${web} siguiendo «Cambios en las webs» de tus instrucciones, compruébalo en directo y deja la propuesta en publicada con commit y url_publicada.`;
+  const r = await sb.from('cos_encargos').insert({ agente: 'desarrollo', texto: texto.slice(0, 3990), origen: 'sistema', titulo: `Subir: ${o.titulo}`.slice(0, 200) }).select().single();
+  if (r.error) throw r.error;
+  return r.data;
+}
+
 export const nombreAgente = (clave) => ({ seo: 'SEO', auditoria: 'Auditoría', investigacion: 'Investigación', diseno: 'Diseño' })[clave] || (clave.charAt(0).toUpperCase() + clave.slice(1));

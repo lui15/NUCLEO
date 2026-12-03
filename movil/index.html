@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#0b0d16">
+<meta name="theme-color" content="#ebebee">
+<script>if (localStorage.getItem('nv-tema') === 'oscuro') document.documentElement.classList.add('dark');</script>
 <meta name="robots" content="noindex, nofollow">
 <title>Núcleo</title>
 <link rel="icon" href="icono.svg" type="image/svg+xml">
-<link rel="stylesheet" href="estilo.css?v=2">
+<link rel="stylesheet" href="estilo.css?v=3">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -15,10 +16,10 @@
   <h1>Núcleo</h1>
   <p>Nova, en el bolsillo.</p>
   <form id="loginForm">
-    <input id="lEmail" type="email" autocomplete="username" placeholder="Correo de Tramo" required>
-    <input id="lPass" type="password" autocomplete="current-password" placeholder="Contraseña" required>
-    <div class="err" id="lErr"></div>
-    <button class="btn">Entrar</button>
+    <label class="campo"><span>Usuario</span><input id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="lUserAy"><small id="lUserAy">El mismo con el que entras en Núcleo en el ordenador.</small></label>
+    <label class="campo"><span>Contraseña</span><input id="lPass" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lErr" role="alert"></div>
+    <button class="btn" id="lBtn">Entrar</button>
   </form>
 </div>
 
@@ -32,14 +33,14 @@
   <div class="cajon" id="cajon" hidden>
     <nav class="cajon-panel" aria-label="Secciones">
       <div class="cajon-cab"><img src="icono.svg" alt="" width="32" height="32"><b>Núcleo</b></div>
-      <a href="#hablar">💬 Nova</a>
-      <a href="#avisos">🔔 Avisos <b id="bAv" hidden></b></a>
-      <a href="#notas">📝 Notas</a>
-      <a href="#ajustes">⚙️ Ajustes</a>
+      <a href="#hablar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>Nova</a>
+      <a href="#avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avisos <b id="bAv" hidden></b></a>
+      <a href="#notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Notas</a>
+      <a href="#ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Ajustes</a>
     </nav>
   </div>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

@@ -1694,3 +1694,26 @@ main.anim>.grid,main.anim>section,main.anim>.banner,main.anim>.topbar,main.anim>
 }
 @media(max-width:699px){.modal-card .row:last-child>.btn,.modal-card .row:last-child>.btn2,.modal-card .row:last-child>.btn-peligro{flex:1}}
 @media(max-width:699px){.err-caja{flex-wrap:wrap;gap:6px 14px;padding:14px}.err-caja>.grow{flex:1 1 calc(100% - 54px)}.err-caja>.btn{margin-left:54px}.err-caja p{margin:2px 0 4px}}
+
+/* ==========================================================================
+   PASO 6 DEL DISEÑO FINAL (3-12-2026): repaso del modo oscuro (apartado 1.6 · R25).
+   El claro es el principal; el oscuro solo se elige en el menú del avatar.
+   Aquí van las versiones oscuras de las piezas con colores claros fijos.
+   ========================================================================== */
+html.dark .bk-pend{background:var(--at-b);color:var(--at-t)}
+html.dark .em-nums>div{background:var(--soft)}
+html.dark .rs.aviso{background:var(--at-b);border-color:transparent}html.dark .rs.aviso b{color:var(--at-t)}
+html.dark .err-caja{border-color:color-mix(in srgb,var(--mal-t) 35%,transparent)}
+html.dark .err-ic{background:var(--mal-b)}
+html.dark .err-ic .i{stroke:var(--mal-t);color:var(--mal-t)}
+html.dark .jf.mal input,html.dark .jf.mal select,html.dark .jf.mal textarea{border-color:var(--mal-t)}
+html.dark .jf-err,html.dark #jFaltan a,html.dark #jFaltan button{color:var(--mal-t)}
+/* globos con número: en oscuro el naranja claro lleva el número en negro para que se lea */
+html.dark .badge,html.dark #nav a .badge,html.dark .mas .badge,html.dark #nav a.on .badge{background:var(--acc);color:#131418}
+/* aviso inferior: en oscuro es claro, así que el «Deshacer» va en el naranja oscuro */
+html.dark .toast-acc{color:#c2410c}
+html.dark .toast.bad{background:var(--mal-t);color:#131418}
+html.dark .modal{background:rgba(0,0,0,.55)}
+html.dark .sol-chk.on{color:#131418}
+/* tipo elegido en «Nuevo trabajo»: borde naranja y texto normal (el fondo naranja no dejaba leer) */
+.jtipo.on{background:var(--soft);border:2px solid var(--acc);color:var(--ink)}

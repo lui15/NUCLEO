@@ -1,13 +1,13 @@
 {
   "name": "Núcleo",
   "short_name": "Núcleo",
-  "description": "Tu directora: habla, aprueba y apunta.",
+  "description": "Nova, en el bolsillo: habla, aprueba y apunta.",
   "start_url": "./#hablar",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f0f12",
-  "theme_color": "#0f0f12",
+  "background_color": "#ebebee",
+  "theme_color": "#ebebee",
   "lang": "es",
   "icons": [
     { "src": "icono-192.png", "sizes": "192x192", "type": "image/png" },
