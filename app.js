@@ -1532,11 +1532,14 @@ function flujoCuentasHTML(M) {
   const mesesOpc = [MES_ACT, shiftMes(MES_ACT, -1), shiftMes(MES_ACT, -2)];
   return `<section class="card mt"><div class="card-h"><div><h2>De dónde entra y a dónde va</h2><div class="sub">${bancoFiltro === 'todos' ? 'Tus dos bancos' : esc(bancoFiltro)} · sin contar lo que pasas de una cuenta a otra</div></div>
     <div class="tabs">${mesesOpc.map((m) => `<button data-ctames="${m}" class="${mes === m ? 'on' : ''}">${esc(cap(mesLabel(m).split(' ')[0]))}</button>`).join('')}</div></div>
-    <div class="grid g2"><div class="fl ent"><div class="fl-cab"><span>↗ Entra</span><b class="num pos">${eur(tE)}</b></div>${barras2(ent, tE, 'var(--ok-t)', '+')}</div>
-    <div class="fl sal"><div class="fl-cab"><span>↘ Sale</span><b class="num neg">${eur(tS)}</b></div>${barras2(sal, tS, 'var(--mal-t)', '−')}</div></div>
+    <div class="grid g2"><div class="fl ent"><div class="fl-cab"><span>${SG_IN} Entra</span><b class="num pos">${eur(tE)}</b></div>${barras2(ent, tE, 'var(--ok-t)', '+')}</div>
+    <div class="fl sal"><div class="fl-cab"><span>${SG_OUT} Sale</span><b class="num neg">${eur(tS)}</b></div>${barras2(sal, tS, 'var(--sale-bar)', '−')}</div></div>
     <div class="fl-neto">Te queda este mes en ${bancoFiltro === 'todos' ? 'tus cuentas' : esc(bancoFiltro)}: <b class="num ${tE - tS < 0 ? 'neg' : 'pos'}">${eur(r2(tE - tS))}</b></div></section>`;
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ctames]'); if (b) { cuentasMes = b.dataset.ctames; render(); } });
+// Filtro de tipo en Movimientos (Todo · Ingresos · Gastos)
+let movTipo = 'todo';
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-mtipo]'); if (b) { movTipo = b.dataset.mtipo; render(); } });
 function vBanco() {
   const B = D.banco || { conexiones: [], reglas: [], movs: [] };
   const act = B.conexiones.filter((c) => c.estado !== 'revocada');
@@ -1569,66 +1572,42 @@ function vBanco() {
   if (!act.length && !B.movs.length) return `${srcErr('banco')}${head('Cuentas', 'Tus movimientos, apuntados solos en finanzas e inversiones')}<div class="grid g2">${extractoCard()}<div class="grid" style="gap:18px;align-content:start">${conectar}${pasos}</div></div>`;
 
   const M = B.movs, pend = M.filter((m) => m.clasif === 'pendiente');
-  const mes = M.filter((m) => m.fecha.startsWith(MES_ACT) && !['transferencia', 'ignorar', 'casa'].includes(m.destino));
-  const gastoMes = r2(mes.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0));
-  const entraMes = r2(mes.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0));
-  const saldoCon = act.flatMap((c) => c.cuentas || []).filter((cu) => cu.saldo !== undefined);
-  const saldoExt = BANCOS_EXT.filter((b) => !act.some((c) => norm(c.aspsp).includes(norm(b)) || (b === 'Imagin' && /caixa/i.test(c.aspsp)))).map((b) => ultImp(b)?.saldo_final).filter((v) => v !== null && v !== undefined);
-  const saldo = r2(saldoCon.reduce((a, cu) => a + n(cu.saldo), 0) + saldoExt.reduce((a, v) => a + n(v), 0));
-  const haySaldo = saldoCon.length + saldoExt.length > 0;
-  const dias = Array.from({ length: 30 }, (_, i) => dAdd(HOYS, i - 29));
-  const util = M.filter((m) => !['transferencia', 'ignorar', 'casa'].includes(m.destino));
-  const sale = dias.map((d) => r2(util.filter((m) => m.fecha === d && m.importe < 0).reduce((a, m) => a - n(m.importe), 0)));
-  const entra = dias.map((d) => r2(util.filter((m) => m.fecha === d && m.importe > 0).reduce((a, m) => a + n(m.importe), 0)));
-  const semB = Array.from({ length: 8 }, (_, i) => dAdd(lunes(HOYS), (i - 7) * 7));
-  const enSem = (m, ini) => m.fecha >= ini && m.fecha <= dAdd(ini, 6);
-  const saleS = semB.map((ini) => r2(util.filter((m) => m.importe < 0 && enSem(m, ini)).reduce((a, m) => a - n(m.importe), 0)));
-  const entraS = semB.map((ini) => r2(util.filter((m) => m.importe > 0 && enSem(m, ini)).reduce((a, m) => a + n(m.importe), 0)));
-  const labS = semB.map((ini) => `${Number(ini.slice(8))}/${Number(ini.slice(5, 7))}`);
-  const porDest = Object.keys(DEST_B).filter((k) => !['transferencia', 'ignorar', 'ingreso', 'nomina'].includes(k)).map((k) => ({ label: DEST_B[k].slice(3), val: r2(mes.filter((m) => m.importe < 0 && m.destino === k).reduce((a, m) => a - n(m.importe), 0)), col: COL_DEST[k] }));
-  const sinCl = r2(mes.filter((m) => m.importe < 0 && !m.destino).reduce((a, m) => a - n(m.importe), 0));
-  if (sinCl) porDest.push({ label: 'Sin confirmar', val: sinCl, col: '--off' });
-  const top = Object.entries(M.filter((m) => m.importe < 0 && !['transferencia', 'ignorar', 'casa'].includes(m.destino)).reduce((a, m) => { const k = (m.contraparte || m.concepto || '—').slice(0, 40); a[k] = (a[k] || 0) + Math.abs(n(m.importe)); return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, val]) => ({ label, val: r2(val), col: '--s2' }));
-  const mov = (m) => `<div class="bmov ${m.importe < 0 ? 'sal' : 'ent'}" style="--bk:${BK[bkDe(m.banco)].col}"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mov-tag ${m.importe < 0 ? 'sal' : 'ent'}">${m.importe < 0 ? '↘ Salida' : '↗ Entrada'}</span>${bkChip(m.banco)}<b>${esc(m.contraparte || m.concepto || 'Movimiento')}</b></div><div class="xs mut" style="margin-top:3px">${esc(fecha(m.fecha))}${m.cuenta_nombre ? ' · ' + esc(m.cuenta_nombre) : ''}${m.contraparte && m.concepto ? ' · ' + esc(m.concepto) : ''}</div></div><span style="font-size:18px">${importeHTML(n(m.importe))}</span></div>${formMovBanco(m)}</div>`;
+  // (Mi dinero v2) Las retiradas de cajero no son gasto: pasan del banco al efectivo.
+  const cajero = (m) => n(m.importe) < 0 && /cajero|reintegro|retirada (de )?efectivo|\batm\b/.test(norm(`${m.concepto || ''} ${m.contraparte || ''}`));
+  const mov = (m) => `<div class="bmov qfe"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start;gap:10px"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0">${n(m.importe) < 0 ? SG_OUT : SG_IN}<div style="min-width:0"><b>${esc(m.contraparte || m.concepto || 'Movimiento')}</b><div class="xs mut row" style="gap:6px;margin-top:4px">${bkChip(m.banco)}<span>${esc(fecha(m.fecha))}${m.contraparte && m.concepto ? ' · ' + esc(m.concepto) : ''}</span></div></div></div><span style="font-size:18px">${importeHTML(n(m.importe))}</span></div>${formMovBanco(m)}</div>`;
+  const apuntado = (m) => m.destino ? `${esc(DEST_B[m.destino].slice(3))}${m.destino === 'cobro' ? ' · ' + esc(D.fin.deudas.find((d) => d.id === m.categoria)?.nombre || '') : ''}${m.categoria && m.destino !== 'cobro' ? ' · ' + esc(INV_CAT[m.categoria] || m.categoria) : ''}${m.fijo_id ? ' · ' + esc(D.fin.fijos.find((f) => f.id === m.fijo_id)?.nombre || '') : ''}` : 'Sin apuntar';
+  const fila = (m) => cajero(m) && m.clasif !== 'pendiente'
+    ? `<div class="bkm caj"><span class="sg caj">${SVGI('i-billete')}</span><div class="grow" style="min-width:0"><b class="sm">Sacado del cajero</b><div class="xs mut">${esc(bkDe(m.banco))} → Efectivo · no es un gasto</div></div><span class="bkm-imp num mut">${eur(Math.abs(n(m.importe)))}</span></div>`
+    : `<div class="bkm">${n(m.importe) < 0 ? SG_OUT : SG_IN}<div class="grow" style="min-width:0"><b class="sm">${esc((m.contraparte || m.concepto || '—').slice(0, 70))}</b><div class="xs mut row" style="gap:6px;margin-top:3px">${bkChip(m.banco)}<span>${apuntado(m)}${m.clasif === 'pendiente' ? ' · <span class="neg">por confirmar</span>' : m.clasif === 'auto' ? ' · automático' : ''}</span></div></div><span class="bkm-imp">${importeHTML(n(m.importe))}</span>${m.destino ? `<button class="btn2 sm" data-bcambiar="${esc(m.id)}">Cambiar</button>` : ''}</div>`;
+  const L = M.filter((m) => (bancoFiltro === 'todos' || bkDe(m.banco) === bancoFiltro) && (movTipo === 'todo' || (movTipo === 'ing' ? n(m.importe) > 0 : n(m.importe) < 0 && !cajero(m)))).slice(0, 80);
+  const G = {}; for (const m of L) (G[m.fecha] ||= []).push(m);
+  const lista = Object.entries(G).map(([f, l]) => `<div class="bkd"><div class="bkd-f">${esc(cap(new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}</div>${l.map(fila).join('')}</div>`).join('')
+    || `<div class="empty">${bancoFiltro === 'Efectivo' ? 'El efectivo todavía no tiene movimientos.' : 'No hay movimientos con este filtro.'}</div>`;
+  const chip = (attr, k, l, on) => `<button data-${attr}="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}">${l}</button>`;
+  const filtros = `<div class="filtros-mov"><div class="chips" aria-label="Tipo">${[['todo', 'Todo'], ['ing', 'Ingresos'], ['gas', 'Gastos']].map(([k, l]) => chip('mtipo', k, l, movTipo === k)).join('')}</div><div class="chips" aria-label="Cuenta">${[['todos', 'Todas'], ['Santander', 'Santander'], ['Imagin', 'Imagin'], ['Efectivo', 'Efectivo']].map(([k, l]) => chip('bkf', k, l, bancoFiltro === k)).join('')}</div></div>`;
   return `${srcErr('banco')}${head('Cuentas', act.length ? `${act.length} ${act.length === 1 ? 'banco conectado' : 'bancos conectados'} · solo lectura · se sincroniza solo 2 veces al día` : 'Lo que tienes en cada banco y de dónde entra cada cosa · con los extractos de Santander e Imagin', act.length ? '<button class="btn2" data-act="bancoSync">↻ Sincronizar ahora</button>' : '')}
-  ${tocaExt.length ? `<div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Falta el extracto de ${esc(tocaExt.join(' y de '))} para cuadrar tus cuentas.</div>${tocaExt.map((b) => `<label class="btn2 sm">${tocaExt.length > 1 ? 'Subir de ' + esc(b) : 'Subir extracto'}<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="${esc(b)}" hidden></label>`).join('')}</div>` : ''}
+  ${tocaExt.length ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">${tocaExt.map((b) => { const u = ultImp(b); return u ? `El extracto de ${esc(b)} es del ${esc(fechaC(u.hasta || u.created_at.slice(0, 10)))}.` : `Aún no has subido ningún extracto de ${esc(b)}.`; }).join(' ')} Súbelo de nuevo para cuadrar tus cuentas.</div>${tocaExt.map((b) => `<label class="btn2 sm">${tocaExt.length > 1 ? 'Subir de ' + esc(b) : 'Subir extracto'}<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="${esc(b)}" hidden></label>`).join('')}</div>` : ''}
   <div class="tarjetas cuentas-filtro mt" aria-label="Filtrar por cuenta">${(() => { const C = cuentasDatos(); return [...C.L, C.efe].map((c) => tarjetaCuenta(c, { baja: true, filtro: true })).join(''); })()}</div>
   <p class="xs mut" style="margin:8px 0 0">Toca una tarjeta para ver solo sus movimientos.</p>
-  ${pend.length ? `<section class="card mt"><div class="card-h"><div><h2>❓ ¿Qué fue esto?</h2><div class="sub">Dime qué es cada uno y lo apunto donde toca. Si marcas “Recordar”, la próxima vez lo apunto solo.</div></div><span class="pill p-alta">${pend.length}</span></div><div class="grid" style="gap:10px">${pend.slice(0, 15).map(mov).join('')}</div>${pend.length > 15 ? `<p class="sm mut">Y ${pend.length - 15} más: ve confirmando y aparecerán.</p>` : ''}</section>` : ''}
+  ${pend.length ? `<section class="card mt"><div class="card-h"><div><h2>¿Qué fue esto?</h2><div class="sub">Dime qué es y lo apunto donde toca. Quedan ${pend.length}.</div></div></div><div class="grid" style="gap:10px">${pend.slice(0, 15).map(mov).join('')}</div>${pend.length > 15 ? `<p class="sm mut">Y ${pend.length - 15} más: ve confirmando y aparecerán.</p>` : ''}</section>` : ''}
   ${flujoCuentasHTML(M)}
-  <div class="grid g2 mt">
-    ${card('Entradas y salidas', 'Últimas 8 semanas · verde entra, rojo sale', barras(labS, [{ name: 'Entra', col: '--s3', vals: entraS }, { name: 'Sale', col: '--bad', vals: saleS }], { money: true }))}
-    ${card('Lo que te queda cada semana', 'Lo que entra menos lo que sale · verde: más, rojo: menos', flujo(labS, entraS.map((v, i) => r2(v - saleS[i])), 7, { tipLabels: semB.map((d) => `Semana del ${fecha(d)}`) }))}
-  </div>
-  <div class="grid g21 mt">
-    <section class="card"><div class="card-h"><div><h2>Últimos movimientos</h2><div class="sub">Lo apuntado va a Finanzas → Personal (gastos, ingresos, fijos y nómina) o a Inversiones.</div></div><div class="chips">${['todos', 'Santander', 'Imagin'].map((k) => `<button data-bkf="${k}" class="${bancoFiltro === k ? 'on' : ''}"${k !== 'todos' ? ` style="--bk:${BK[k].col}"` : ''}>${k === 'todos' ? 'Todos' : `${BK[k].ic} ${k}`}</button>`).join('')}</div></div>
-      ${(() => { const L = M.filter((m) => bancoFiltro === 'todos' || bkDe(m.banco) === bancoFiltro).slice(0, 80), G = {};
-        for (const m of L) (G[m.fecha] ||= []).push(m);
-        const apuntado = (m) => m.destino ? `${esc(DEST_B[m.destino].slice(3))}${m.destino === 'cobro' ? ' · ' + esc(D.fin.deudas.find((d) => d.id === m.categoria)?.nombre || '') : ''}${m.categoria && m.destino !== 'cobro' ? ' · ' + esc(INV_CAT[m.categoria] || m.categoria) : ''}${m.fijo_id ? ' · ' + esc(D.fin.fijos.find((f) => f.id === m.fijo_id)?.nombre || '') : ''}` : 'Sin apuntar';
-        return Object.entries(G).map(([f, l]) => `<div class="bkd"><div class="bkd-f">${esc(cap(new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}</div>
-          ${l.map((m) => `<div class="bkm" style="--bk:${BK[bkDe(m.banco)].col}"><span class="mov-tag ${m.importe < 0 ? 'sal' : 'ent'}">${m.importe < 0 ? '↘ Salida' : '↗ Entrada'}</span>
-            <div class="grow" style="min-width:0"><b class="sm">${esc((m.contraparte || m.concepto || '—').slice(0, 70))}</b><div class="xs mut">${esc(bkDe(m.banco))} · ${apuntado(m)}${m.clasif === 'pendiente' ? ' · <span class="neg">por confirmar</span>' : m.clasif === 'auto' ? ' · automático' : ''}</div></div>
-            <span class="bkm-imp">${importeHTML(n(m.importe))}</span>${m.destino ? `<button class="btn2 sm" data-bcambiar="${esc(m.id)}">Cambiar</button>` : ''}</div>`).join('')}</div>`).join('') || '<div class="empty">Aún no hay movimientos.</div>'; })()}
-      </section>
-    <div class="grid" style="gap:18px;align-content:start">
-      ${card('En qué se va', mesLabel(MES_ACT), donut(porDest, eurF.format(gastoMes), 'gastado', { dos: true }))}
-      ${card('Dónde más gastas', 'Últimos 120 días', hbars(top.map((x, i) => ({ ...x, col: ['--s3', '--hl', '--s7', '--s1', '--s4', '--s5', '--s6', '--s8'][i] }))))}
-    </div>
-  </div>
+  <section class="card mt"><div class="card-h"><div><h2>Movimientos</h2><div class="sub">Por días. Lo apuntado va a Mi dinero o a Inversiones.</div></div></div>${filtros}<div class="mov-lista">${lista}</div></section>
+  <details class="plegado mt"><summary>Ajustes de cuentas</summary>
+  <div class="grid g2">${extractoCard()}
+    <section class="card"><div class="card-h"><div><h2>Lo que ya sé reconocer</h2><div class="sub">Reglas aprendidas de tus respuestas. Si un movimiento contiene la palabra, lo apunto solo.</div></div></div><div class="list">
+      ${B.reglas.map((r) => `<div class="item"><span class="ico">🧭</span><div class="grow"><b class="sm">“${esc(r.patron)}”</b><div class="xs mut">${r.sentido === 'gasto' ? 'Gasto' : r.sentido === 'ingreso' ? 'Ingreso' : 'Cualquiera'} → ${esc(DEST_B[r.destino])}${r.categoria ? ' · ' + esc(INV_CAT[r.categoria] || r.categoria) : ''}${r.fijo_id ? ' · ' + esc(D.fin.fijos.find((f) => f.id === r.fijo_id)?.nombre || '') : ''} · usada ${r.veces} ${r.veces === 1 ? 'vez' : 'veces'}</div></div><button class="btn2 sm" data-bregla="${esc(r.id)}">Olvidar</button></div>`).join('') || '<div class="empty">Todavía ninguna. Se crean al confirmar movimientos con “Recordar”.</div>'}
+    </div></section></div>
   <div class="grid g2 mt">
     <section class="card"><div class="card-h"><div><h2>Tus bancos</h2><div class="sub">${B.conexiones.length ? 'El banco pide renovar el permiso cada pocos meses. Te aviso antes.' : 'Se leen con los extractos que me pasas (no hay conexión directa).'}</div></div></div><div class="list">
-      ${BANCOS_EXT.map((b) => { const u = ultImp(b); return `<div class="item"><span class="bk" style="--bk:${BK[b].col}">${BK[b].ic} ${b}</span><div class="grow"><div class="sm">${u ? `Último extracto: <b>${esc(fecha(u.created_at.slice(0, 10)))}</b>${u.saldo_final !== null && u.saldo_final !== undefined ? ` · saldo ${eur(u.saldo_final)}` : ''}` : 'Aún sin extractos'}</div></div></div>`; }).join('')}
+      ${BANCOS_EXT.map((b) => { const u = ultImp(b); return `<div class="item">${cuentaChip(b)}<div class="grow"><div class="sm">${u ? `Último extracto: <b>${esc(fecha(u.created_at.slice(0, 10)))}</b>${u.saldo_final !== null && u.saldo_final !== undefined ? ` · saldo ${eur(u.saldo_final)}` : ''}` : 'Aún sin extractos'}</div></div></div>`; }).join('')}
       ${B.conexiones.map((c) => { const dl = c.valid_until ? Math.ceil((new Date(c.valid_until) - Date.now()) / 864e5) : null; return `<div class="item" style="align-items:flex-start"><span class="ico">🏦</span><div class="grow"><b>${esc(c.aspsp)}</b> <span class="pill ${c.estado === 'activa' ? 'est-on' : c.estado === 'revocada' ? 'off' : 'p-alta'}">${esc({ activa: 'Conectado', caducada: 'Caducado', revocada: 'Desconectado', error: 'Error' }[c.estado])}</span>
         <div class="xs mut">${(c.cuentas || []).map((cu) => `${esc(cu.nombre || 'Cuenta')} ${esc(cu.iban || '')}${cu.saldo !== undefined ? ' · ' + eur(cu.saldo) : ''}`).join(' — ') || 'sin cuentas'}</div>
         <div class="xs mut">${c.ultima_sync ? `Última sincronización: ${esc(fechaHora(c.ultima_sync))}` : 'Aún sin sincronizar'}${dl !== null && c.estado === 'activa' ? ` · permiso válido ${dl} días más` : ''}</div>
         ${c.ultimo_error ? `<div class="xs" style="color:var(--bad)">${esc(c.ultimo_error)}</div>` : ''}${dl !== null && dl <= 15 && c.estado === 'activa' ? '<div class="xs" style="color:var(--warn)">Renueva pronto: vuelve a pulsar Conectar con este banco.</div>' : ''}</div>
         ${c.estado !== 'revocada' ? `<button class="btn2 sm neg" data-bdesc="${esc(c.id)}">Desconectar</button>` : ''}</div>`; }).join('')}
     </div></section>
-    <section class="card"><div class="card-h"><div><h2>Lo que ya sé reconocer</h2><div class="sub">Reglas aprendidas de tus respuestas. Si un movimiento contiene la palabra, lo apunto solo.</div></div></div><div class="list">
-      ${B.reglas.map((r) => `<div class="item"><span class="ico">🧭</span><div class="grow"><b class="sm">“${esc(r.patron)}”</b><div class="xs mut">${r.sentido === 'gasto' ? 'Gasto' : r.sentido === 'ingreso' ? 'Ingreso' : 'Cualquiera'} → ${esc(DEST_B[r.destino])}${r.categoria ? ' · ' + esc(INV_CAT[r.categoria] || r.categoria) : ''}${r.fijo_id ? ' · ' + esc(D.fin.fijos.find((f) => f.id === r.fijo_id)?.nombre || '') : ''} · usada ${r.veces} ${r.veces === 1 ? 'vez' : 'veces'}</div></div><button class="btn2 sm" data-bregla="${esc(r.id)}">Olvidar</button></div>`).join('') || '<div class="empty">Todavía ninguna. Se crean al confirmar movimientos con “Recordar”.</div>'}
-    </div></section>
-  </div>
-  <div class="grid g2 mt">${extractoCard()}${act.length ? conectar : `<div class="grid" style="gap:18px;align-content:start">${conectar}${pasos}</div>`}</div>`;
+    <div class="grid" style="gap:18px;align-content:start">${conectar}${act.length ? '' : pasos}</div>
+  </div></details>`;
 }
 
 function vInversiones() {
