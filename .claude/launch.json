@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "central-os",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "herramientas/servidor.py"
+      ],
+      "port": 8770
+    },
+    {
+      "name": "nucleo-movil",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8771",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "movil"
+      ],
+      "port": 8771
+    }
+  ]
+}

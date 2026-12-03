@@ -1,0 +1,7 @@
+{
+  "appId": "es.armamuebles.nucleo",
+  "appName": "Núcleo",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

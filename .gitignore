@@ -1,0 +1,15 @@
+# Dependencias y compilados
+node_modules/
+movil-apk/android/app/build/
+movil-apk/android/build/
+movil-apk/android/.gradle/
+movil-apk/android/local.properties
+*.apk
+__pycache__/
+*.pyc
+# Secretos y ajustes locales
+.env
+.env.*
+*.jks
+*.keystore
+.claude/settings.local.json
