@@ -1,5 +1,6 @@
--- Corregir horas, equipo y cobro de un trabajo ya cerrado (o en revisión).
--- Pendiente del sí de Luis: NO ejecutar sin él.
+-- Editar y borrar trabajos desde Núcleo (4-12-2026). Pendiente del sí de Luis: NO ejecutar sin él.
+-- 1) corregir_trabajo: horas, equipo y cobro de un trabajo ya cerrado (o en revisión).
+-- 2) borrar_trabajo: elimina un trabajo; si estaba finalizado, resta a cada uno lo que ganó. Todo queda en audit_log.
 -- · En revisión: corrige duración y cobro y lo aprueba (aprobar_trabajo).
 -- · Finalizado: recalcula lo ganado de cada uno y ajusta su saldo con la diferencia
 --   (persona nueva: el trigger le suma; quitada: se le resta; cambiada: la diferencia).
@@ -116,3 +117,48 @@ $function$;
 
 revoke all on function public.corregir_trabajo(uuid,text,numeric,jsonb,numeric,text) from public, anon;
 grant execute on function public.corregir_trabajo(uuid,text,numeric,jsonb,numeric,text) to authenticated;
+
+-- 2) Borrar un trabajo (cualquier estado). Solo oficina.
+create or replace function public.borrar_trabajo(p_job uuid, p_reason text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  j public.jobs;
+  v_parts jsonb;
+  v_restado numeric := 0;
+  r record;
+begin
+  if not public.is_staff() then
+    raise exception 'Solo la oficina (administrador o secretaría) puede borrar trabajos.' using errcode = '42501';
+  end if;
+  select * into j from public.jobs where id = p_job for update;
+  if not found then raise exception 'Trabajo no encontrado.' using errcode = 'P0002'; end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('employee_id', employee_id, 'hours_or_days', hours_or_days, 'day_rate', day_rate, 'amount_earned', amount_earned)), '[]')
+    into v_parts from public.job_participants where job_id = p_job;
+
+  -- Si estaba finalizado, lo ganado ya se sumó al saldo de los acumulativos: se deshace.
+  if j.status = 'finalizado' then
+    for r in select jp.employee_id, coalesce(jp.amount_earned, 0) amt from public.job_participants jp
+              join public.profiles p on p.id = jp.employee_id
+             where jp.job_id = p_job and p.payment_method = 'acumulativo' and coalesce(jp.amount_earned, 0) > 0 loop
+      update public.profiles set accumulated_balance = accumulated_balance - r.amt where id = r.employee_id;
+      v_restado := v_restado + r.amt;
+    end loop;
+  end if;
+
+  insert into public.audit_log (actor_id, action, entity, entity_id, details)
+  values (auth.uid(), 'job_deleted_office', 'jobs', p_job::text,
+          jsonb_build_object('job', to_jsonb(j), 'participants', v_parts, 'saldo_restado', v_restado, 'reason', nullif(btrim(coalesce(p_reason, '')), '')));
+
+  perform set_config('tramo.job_flow', 'on', true);
+  delete from public.jobs where id = p_job;
+  return jsonb_build_object('borrado', true, 'saldo_restado', v_restado);
+end;
+$function$;
+
+revoke all on function public.borrar_trabajo(uuid,text) from public, anon;
+grant execute on function public.borrar_trabajo(uuid,text) to authenticated;

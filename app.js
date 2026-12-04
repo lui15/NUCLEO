@@ -764,15 +764,15 @@ function vTrabajos() {
   const tabs = [['proximos', 'Próximos'], ['mes', `De ${mesCorto(mesFin)}`], ['revision', 'En revisión'], ['finalizados', 'Finalizados'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
   return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · lo facturado por tipo y la meta están en <a href="#empresa-dinero">Empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
   <section class="card"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-  <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
-  ${js.map((j) => `<tr><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${j.status === 'pendiente_revision' ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
+  <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th><th class="r"><span class="vh">Acciones</span></th></tr></thead><tbody>
+  ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${j.status === 'pendiente_revision' ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td><td class="r"><span class="tj-acc"><button class="btn-ic sm" data-editjob="${esc(j.id)}" title="Editar" aria-label="Editar ${esc(j.client_name)}">✏️</button><button class="btn-ic sm" data-borrajob="${esc(j.id)}" title="Eliminar" aria-label="Eliminar ${esc(j.client_name)}">🗑️</button></span></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
   </tbody></table></div>
   <div class="tcards">${js.map((j) => { const x = j.job_date ? dParse(j.job_date) : null; const tel = String(j.client_phone || '').replace(/[^\d+]/g, '');
     return `<div class="tc-job" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><div class="tc-l1"><span>${x ? esc(cap(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))) + ' ' + x.getDate() : '—'}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''}</span>${pill(j.status)}</div>
       <b class="tc-t">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b>${lugar(j) ? `<span class="sm mut">${esc(lugar(j))}</span>` : ''}
       <div class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></div>
-      ${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? `<button class="btn sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}</div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
-  <p class="mut sm">Pulsa un trabajo pendiente para modificarlo o cerrarlo. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
+      ${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? `<button class="btn sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}<button class="btn-suave sm" data-editjob="${esc(j.id)}">✏️ Editar</button><button class="btn-suave sm" data-borrajob="${esc(j.id)}" aria-label="Eliminar">🗑️</button></div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
+  <p class="mut sm">Pulsa un trabajo para verlo. Con ✏️ lo editas y con 🗑️ lo eliminas, aunque ya esté cerrado. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
 }
 
 // Botones para contestar al cliente: abren WhatsApp, el teléfono o el correo con el mensaje ya escrito (lo envías tú)
@@ -3304,7 +3304,7 @@ function vCalendario() {
 function verTrabajo(j) {
   abrirModal(`<h2>${ICO_JOB[j.job_type]} ${esc(TIPO[j.job_type])} · ${esc(j.client_name)}</h2>
   <dl class="ficha"><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))} a las ${esc(hora(j.start_time))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd><dt>Lugar</dt><dd>${esc(lugar(j)) || '—'}</dd><dt>Teléfono</dt><dd>${esc(j.client_phone) || '—'}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '—'}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div class="row" style="margin:10px 0 0"><button class="btn2 sm" data-editjob="' + esc(j.id) + '">✏️ Modificar datos</button></div><div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : j.status === 'finalizado' ? '<div id="cieJob" class="rev-job"><div class="row" style="margin:10px 0 0"><button class="btn2 sm" data-corrjob="' + esc(j.id) + '">✏️ Corregir horas, equipo o cobro</button></div></div>' : '<p class="mut sm">Para cambiarlo usa la app de Tramo.</p>'}<div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : ''}<div class="row"><button class="btn" data-editjob="${esc(j.id)}">✏️ Editar</button><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
   if (j.status === 'pendiente_revision') cargarRevision(j);
   if (['confirmado', 'en_curso'].includes(j.status)) cargarCierre(j);
 }
@@ -3328,7 +3328,7 @@ const ciePide = (p) => !p.is_fixed && cieAuto(p) === null;
 function pintarCierre() {
   const box = $('cieJob'); if (!box || !CIE) return;
   const u = CIE.unit === 'dias' ? 'días' : 'h', uu = CIE.unit === 'dias' ? 'día' : 'hora';
-  box.innerHTML = `<h3 class="sm" style="margin:14px 0 8px">${CIE.corr ? 'Corregir el trabajo' : 'Cerrar el trabajo'}</h3>
+  box.innerHTML = `<h3 class="sm" style="margin:14px 0 8px">${CIE.corr ? 'Horas, equipo y cobro' : 'Cerrar el trabajo'}</h3>
     <div class="form cie-form">
       <label>Cómo se cuenta<select id="cieUnit"><option value="horas"${CIE.unit === 'horas' ? ' selected' : ''}>Por horas</option><option value="dias"${CIE.unit === 'dias' ? ' selected' : ''}>Por días</option></select></label>
       <label>Cuánto duró (${u})<input id="cieVal" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(CIE.valor)}"></label>
@@ -3457,7 +3457,8 @@ function formTrabajo(pre = {}) {
   const nuevo = !edita && !pre.client_name && !pre._origen && !pre.job_date;
   const b = { job_type: 'mudanza', client_name: '', client_phone: '', pickup_point: '', dropoff_point: '', work_point: '', job_date: nuevo ? dAdd(HOYS, 1) : '', start_time: nuevo ? '09:00' : '', encargado_id: encs.length === 1 ? encs[0].id : '', price_type: 'fijo', price_amount: '', details: '', ...pre };
   const campo = (id, lab, input, cls = '') => `<label class="jf${cls ? ' ' + cls : ''}" id="w_${id}"><span class="jf-l">${lab}</span>${input}<span class="jf-err" id="e_${id}" hidden></span></label>`;
-  abrirModal(`<h2>${edita ? 'Modificar trabajo' : 'Nuevo trabajo'}</h2>${pre._origen ? `<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-solicitudes"/></svg></span><div class="grow sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</div></div>` : ''}
+  const cerrado = edita && ['pendiente_revision', 'finalizado'].includes(pre.status);
+  abrirModal(`<h2>${edita ? 'Editar trabajo' : 'Nuevo trabajo'}</h2>${edita && pre.status && pre.status !== 'confirmado' ? `<div class="xs mut" style="margin:-4px 0 10px">Estado: ${pill(pre.status)}</div>` : ''}${pre._origen ? `<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-solicitudes"/></svg></span><div class="grow sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</div></div>` : ''}
   <div class="aviso" id="jFaltan" hidden></div>
   <form id="jobForm" class="form jform" novalidate>
     ${campo('jCli', 'Cliente', `<input id="jCli" maxlength="120" autocomplete="off" value="${esc(b.client_name)}">`, 'full')}
@@ -3472,8 +3473,11 @@ function formTrabajo(pre = {}) {
     ${campo('jPA', 'Precio (€)', `<input id="jPA" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(b.price_amount)}">`)}
     ${campo('jPT', 'Cómo se cobra', `<select id="jPT"><option value="fijo"${b.price_type === 'fijo' ? ' selected' : ''}>Precio fijo</option><option value="hora"${b.price_type === 'hora' ? ' selected' : ''}>Por hora</option><option value="dia"${b.price_type === 'dia' ? ' selected' : ''}>Por día</option></select>`)}
     ${campo('jDet', 'Detalles', `<textarea id="jDet" rows="4" maxlength="2000">${esc(b.details)}</textarea>`, 'full')}
-    <div class="full row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">Revisar</button></div>
-  </form>`);
+    <div class="full row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">${edita ? 'Guardar datos' : 'Revisar'}</button></div>
+  </form>
+  ${edita && pre.status === 'finalizado' ? '<div id="cieJob" class="rev-job ed-cierre"><div class="mut sm">Cargando horas y equipo…</div></div>' : ''}
+  ${edita ? `<div class="ed-borrar"><div class="sm"><b>Eliminar trabajo</b><div class="xs mut">${pre.status === 'finalizado' ? 'Se borra para siempre y se resta a cada uno lo que ganó en él.' : 'Se borra para siempre de Tramo y de Núcleo.'}</div></div><button type="button" class="btn-peligro sm" data-borrajob="${esc(pre.id)}">🗑️ Eliminar</button></div>` : ''}`);
+  if (edita && pre.status === 'finalizado') cargarCierre(pre, true);
   const sync = () => { const mud = $('jType').value === 'mudanza'; document.querySelectorAll('#jobForm .mud').forEach((x) => (x.hidden = !mud)); document.querySelectorAll('#jobForm .obra').forEach((x) => (x.hidden = mud)); document.querySelectorAll('#jobForm [data-jtipo]').forEach((x) => { const on = x.dataset.jtipo === $('jType').value; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); };
   $('jobForm').addEventListener('click', (e) => { const t = e.target.closest('[data-jtipo]'); if (t) { $('jType').value = t.dataset.jtipo; sync(); } });
   sync();
@@ -3488,7 +3492,7 @@ function formTrabajo(pre = {}) {
     if (t === 'mudanza' && !j.pickup_point) E.push(['jPick', 'Falta el origen']);
     if (t === 'mudanza' && !j.dropoff_point) E.push(['jDrop', 'Falta el destino']);
     if (t !== 'mudanza' && !j.work_point) E.push(['jWork', 'Falta la dirección del trabajo']);
-    if (!j.job_date) E.push(['jDate', 'Pon la fecha']); else if (j.job_date < HOYS && !(edita && j.job_date === pre.job_date)) E.push(['jDate', 'La fecha ya ha pasado']);
+    if (!j.job_date) E.push(['jDate', 'Pon la fecha']); else if (j.job_date < HOYS && !edita) E.push(['jDate', 'La fecha ya ha pasado']);
     if (!j.start_time) E.push(['jTime', 'Pon la hora']);
     if (!j.encargado_id) E.push(['jEnc', 'Elige un encargado']);
     if (!(j.price_amount > 0)) E.push(['jPA', 'Pon el precio']);
@@ -3501,7 +3505,7 @@ function formTrabajo(pre = {}) {
       $(E[0][0]).focus();
       return;
     }
-    borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId, _id: pre.id || null };
+    borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId, _id: pre.id || null, _status: pre.status || null };
     confirmarTrabajo();
   };
   $('jFaltan').addEventListener('click', (e) => { const a = e.target.closest('[data-foco]'); if (a) { e.preventDefault(); $(a.dataset.foco)?.focus(); } });
@@ -3514,7 +3518,7 @@ function confirmarTrabajo() {
   <div class="row" style="margin-top:14px"><button class="btn" id="jOk">${j._id ? 'Sí, guardar cambios' : 'Sí, crear trabajo'}</button><button class="btn2" data-act="volverForm">Cambiar algo</button></div>`);
   $('jOk').onclick = async () => {
     $('jOk').disabled = true;
-    const { _origen, _reqId, _id, ...row } = borrador;
+    const { _origen, _reqId, _id, _status, ...row } = borrador;
     const { error } = _id ? await tramo.from('jobs').update(row).eq('id', _id).select('id').single() : await tramo.from('jobs').insert({ ...row, created_by: D.me?.id }).select('id').single();
     if (error) { toast((_id ? 'No se pudo guardar: ' : 'No se pudo crear: ') + errMsg(error), true); $('jOk').disabled = false; return; }
     if (_id) { cerrarModal(); borrador = null; toast('Cambios guardados ✓'); await cargarTramo().catch(() => {}); return render(); }
@@ -3551,12 +3555,12 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('#capBtn')) return abrirCaptura();
   const fl = e.target.closest('[data-planta]');
   if (fl) { plantaSel = fl.dataset.planta; return render(); }
-  const t = e.target.closest('button,[data-jf],[data-sf],[data-ft],[data-marea]');
+  const t = e.target.closest('button,[data-jf],[data-sf],[data-ft],[data-marea],tr[data-cjob]');
   if (!t) return;
   const ds = t.dataset;
   if (ds.act === 'nuevoTrabajo') return formTrabajo();
   if (ds.act === 'cerrar') return cerrarModal();
-  if (ds.act === 'volverForm') return formTrabajo(borrador);
+  if (ds.act === 'volverForm') return formTrabajo(borrador._id ? { ...borrador, id: borrador._id, status: borrador._status } : borrador);
   if (ds.act === 'nuevoEvento') return formEvento(null, calDia);
   if (ds.act === 'capturaInicio') return abrirCaptura();
   if (ds.act === 'bancoComprobar') { bancoEstado = null; render(); return comprobarBanco(); }
@@ -3666,6 +3670,20 @@ document.addEventListener('click', async (e) => {
     if (!REV || REV.id !== ds.aprobjob) return toast('Vuelve a abrir el trabajo.', true);
     t.disabled = true; t.textContent = 'Cerrando…';
     return accion(async () => { const { error } = await tramo.rpc('aprobar_trabajo', { p_job: REV.id, p_participants: REV.parts, p_total_cost: r2(Number(c)) }); if (error) throw error; cerrarModal(); }, 'Trabajo cerrado y aprobado. Ya se ha avisado al equipo.', cargarTramo);
+  }
+  if (ds.borrajob) {
+    const j = D.jobs.find((x) => x.id === ds.borrajob); if (!j) return;
+    const fin = j.status === 'finalizado', eq = fin ? D.parts.filter((p) => p.job_id === j.id && n(p.amount_earned) > 0) : [];
+    abrirModal(`<h2>¿Eliminar este trabajo?</h2>
+    <dl class="ficha"><dt>Trabajo</dt><dd>${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name)}</dd><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd></dl>
+    <div class="alert bad"><span class="ic">⚠️</span><span class="sm">Se borra <b>para siempre</b> de Tramo y de Núcleo, con sus fotos e historial.${fin ? ` Como estaba finalizado, se le resta a cada uno lo que ganó${eq.length ? ': ' + eq.map((p) => `${esc(nombre(p.employee_id))} ${eur(n(p.amount_earned))}`).join(', ') : ''}.` : ''} Queda apuntado en el registro.</span></div>
+    <label class="sm" style="display:block;margin-top:10px">Motivo (opcional)<input id="borraMot" maxlength="200" placeholder="Ej.: duplicado, el cliente no existe…"></label>
+    <div class="row" style="margin-top:14px"><button class="btn-peligro" data-borraok="${esc(j.id)}">Sí, eliminar</button><button class="btn2" data-act="cerrar">Cancelar</button></div>`);
+    return;
+  }
+  if (ds.borraok) {
+    t.disabled = true; t.textContent = 'Eliminando…';
+    return accion(async () => { const { data, error } = await tramo.rpc('borrar_trabajo', { p_job: ds.borraok, p_reason: $('borraMot')?.value.trim() || null }); if (error) throw error; cerrarModal(); toast(n(data?.saldo_restado) > 0 ? `Trabajo eliminado. Se ha restado ${eur(n(data.saldo_restado))} de lo que se debía.` : 'Trabajo eliminado.'); }, '', cargarTramo);
   }
   if (ds.corrjob) { const j = D.jobs.find((x) => x.id === ds.corrjob); if (j) cargarCierre(j, true); return; }
   if (ds.cjob) { const j = D.jobs.find((x) => x.id === ds.cjob); if (j) verTrabajo(j); return; }

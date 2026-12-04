@@ -1957,3 +1957,9 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 .eq-chips b{font-size:14px}
 .eq-pagos{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
 .eq-pagos>div{display:flex;justify-content:space-between;gap:8px;color:var(--mut)}.eq-pagos b{color:var(--ink)}
+
+/* Editar y eliminar trabajos (4-12-2026) */
+.tj-fila{cursor:pointer}.tj-acc{display:inline-flex;gap:4px}.tj-acc .btn-ic{width:32px;height:32px;font-size:14px}
+.ed-cierre{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
+.ed-borrar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px;border:1px solid var(--mal-b);border-radius:var(--r-s)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
