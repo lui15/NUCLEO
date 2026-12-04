@@ -1939,3 +1939,9 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 /* Aprobar trabajo desde Núcleo */
 .rev-job{border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
 .rev-cobro{display:flex;flex-direction:column;gap:4px;margin:12px 0 6px;font-size:13px;font-weight:600;max-width:220px}
+
+/* Cerrar trabajo desde Núcleo */
+.cie-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cie-p{gap:8px;align-items:center}.cie-p .chkrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cie-h{width:74px;height:34px;padding:0 8px}
+@media(max-width:640px){.cie-form{grid-template-columns:1fr}}
