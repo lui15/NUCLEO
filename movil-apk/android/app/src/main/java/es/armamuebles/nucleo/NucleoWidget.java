@@ -136,11 +136,11 @@ public abstract class NucleoWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.c_hoy_n, num(d, "trabajos_hoy"));
             v.setTextViewText(R.id.c_hoy_s, sig.isEmpty() ? (d.optInt("pendientes", 0) > 0 ? d.optInt("pendientes") + " pendientes en total" : "Libre") : sig);
             v.setTextViewText(R.id.c_cerrar_n, num(d, "por_cerrar"));
-            v.setTextColor(R.id.c_cerrar_n, d.optInt("por_cerrar", 0) > 0 ? 0xFFF5B400 : 0xFFF4F4F6);
+            v.setTextColor(R.id.c_cerrar_n, d.optInt("por_cerrar", 0) > 0 ? 0xFFB45309 : 0xFF16171C);
             v.setTextViewText(R.id.c_cerrar_s, d.optInt("por_cerrar", 0) > 0 ? "Toca para cerrarlos" : "Todo al día");
             v.setTextViewText(R.id.w_total, eur(din, "total"));
             v.setTextViewText(R.id.w_falta, eur(din, "falta"));
-            v.setTextViewText(R.id.w_hora, sinClave ? "Abre Núcleo para activar el widget" : at > 0 ? "Actualizado " + hora(at) : "");
+            v.setTextViewText(R.id.w_hora, sinClave ? "Abre Núcleo" : at > 0 ? hora(at) : "");
             v.setOnClickPendingIntent(R.id.c_avisos, app);
             v.setOnClickPendingIntent(R.id.c_sol, panel(ctx, "#solicitudes", 3));
             v.setOnClickPendingIntent(R.id.c_hoy, panel(ctx, "#calendario", 4));
@@ -150,7 +150,8 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         } else {
             v.setTextViewText(R.id.ch_avisos, "🔔 " + num(d, "avisos"));
             v.setTextViewText(R.id.ch_sol, "📨 " + num(d, "solicitudes"));
-            v.setTextViewText(R.id.ch_pend, lay == R.layout.widget_mediano ? "🚚 " + num(d, "pendientes") + " pendientes" : "🚚 " + num(d, "pendientes"));
+            int pend = d.optInt("pendientes", 0);
+            v.setTextViewText(R.id.ch_pend, lay == R.layout.widget_mediano && d.has("pendientes") ? "🚚 " + pend + (pend == 1 ? " pendiente" : " pendientes") : "🚚 " + num(d, "pendientes"));
             v.setTextViewText(R.id.w_total, eur(din, "total"));
             v.setOnClickPendingIntent(R.id.ch_avisos, app);
             v.setOnClickPendingIntent(R.id.ch_sol, panel(ctx, "#solicitudes", 3));
@@ -159,13 +160,13 @@ public abstract class NucleoWidget extends AppWidgetProvider {
                 v.setTextViewText(R.id.w_ing, din == null ? "—" : "+" + eur(din, "ingresos"));
                 v.setTextViewText(R.id.w_gas, din == null ? "—" : "−" + eur(din, "gastos"));
                 v.setTextViewText(R.id.w_falta, sinClave ? "Abre Núcleo para activarlo" : "Falta por pagar " + eur(din, "falta"));
-                v.setTextViewText(R.id.w_sig, sig.isEmpty() ? (at > 0 ? "Actualizado " + hora(at) : "") : "Hoy: " + sig);
+                v.setTextViewText(R.id.w_sig, sig.isEmpty() ? (at > 0 ? "Actualizado " + hora(at) : "") : "Hoy · " + sig);
                 v.setOnClickPendingIntent(R.id.w_ing_box, panel(ctx, "#finanzas", 6));
                 v.setOnClickPendingIntent(R.id.w_gas_box, panel(ctx, "#finanzas", 6));
                 v.setOnClickPendingIntent(R.id.w_total_box, panel(ctx, "#finanzas", 6));
             } else {
-                v.setTextViewText(R.id.w_falta, sinClave ? "Abre Núcleo para activarlo" : "en total · falta " + eur(din, "falta"));
-                v.setOnClickPendingIntent(R.id.w_total, panel(ctx, "#finanzas", 6));
+                v.setTextViewText(R.id.w_falta, sinClave ? "Abre Núcleo para activarlo" : "Falta por pagar " + eur(din, "falta"));
+                v.setOnClickPendingIntent(R.id.w_total_box, panel(ctx, "#finanzas", 6));
             }
         }
         return v;
