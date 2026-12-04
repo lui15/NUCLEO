@@ -388,7 +388,9 @@ async function arrancar() {
   ruta(); cargarAvisos(); prepararWidget();
 }
 // (4-12) Widget de la pantalla de inicio: la primera vez pide una clave propia del widget (no usa tu sesión) y se la da a Android
-const WIDGET = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.registerPlugin?.('NucleoWidget') : null;
+// Sin @capacitor/core no hay registerPlugin: se llama al plugin nativo directamente con nativePromise
+const CAP = window.Capacitor;
+const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['estado', 'guardar', 'actualizar'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
 async function prepararWidget() {
   if (!WIDGET) return;
   try {
