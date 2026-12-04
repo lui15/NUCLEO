@@ -265,6 +265,7 @@ function websResumen(nd = 28) {
   const base = new Date(max + 'T12:00').getTime();
   const lim = ymd(new Date(base - (nd - 1) * 86400000)), prevLim = ymd(new Date(base - (2 * nd - 1) * 86400000));
   const dias = Array.from({ length: nd }, (_, i) => ymd(new Date(base - (nd - 1 - i) * 86400000)));
+  const MARCA_WEB = /360|arma ?muebles|obra ?local/i;
   const sitios = D.sites.map((s, i) => {
     const ms = D.metrics.filter((x) => x.site_id === s.id);
     const cur = ms.filter((x) => x.fecha >= lim), prev = ms.filter((x) => x.fecha >= prevLim && x.fecha < lim);
@@ -283,8 +284,8 @@ function websResumen(nd = 28) {
       impPrev: sum(prev, 'impresiones'), clicsPrev: sum(prev, 'clics'), diasPrev: prev.length,
       serieImp: dias.map((f) => n(porDia[f]?.impresiones)), serieClics: dias.map((f) => n(porDia[f]?.clics)),
       top: consultas.slice().sort((a, b) => b.imp - a.imp).slice(0, 6),
-      // Casi en primera página: fuera de la página 1 (puesto > 10), con algo de demanda; las más cercanas primero
-      cerca: consultas.filter((q) => q.pos && q.pos > 10 && q.imp >= Math.max(2, Math.round(nd / 10))).sort((a, b) => a.pos - b.pos).slice(0, 6),
+      // Casi en primera página (criterio de SEO 4-12): páginas 2 y 3 (puesto > 10 y ≤ 30), con algo de demanda, sin búsquedas de marca; las más cercanas primero
+      cerca: consultas.filter((q) => q.pos && q.pos > 10 && q.pos <= 30 && q.imp >= Math.max(2, Math.round(nd / 10)) && !MARCA_WEB.test(q.consulta)).sort((a, b) => a.pos - b.pos).slice(0, 6),
       desdeQ: D.queries.filter((q) => q.site_id === s.id).reduce((a, q) => (!a || q.fecha < a ? q.fecha : a), ''),
       props: D.proposals.filter((p) => p.site_id === s.id),
     };
@@ -1139,7 +1140,7 @@ function vWebs() {
     return `<section class="wc" style="--web:var(${s.col});--retraso:${i * 80}ms">
       <div class="wc-cab"><div class="grow"><h2>${esc(s.nombre)}</h2><a class="xs mut" href="https://${esc(s.dominio)}" target="_blank" rel="noopener">${esc(s.dominio)} ↗</a></div>${s.pos ? `<span class="pill ${s.pos > 20 ? 'p-alta' : s.pos > 10 ? 'p-media' : 'st-finalizado'}" title="Posición media ${s.pos.toFixed(0)}">Página ${Math.ceil(s.pos / 10)} de Google</span>` : ''}</div>
       <div class="wc-k"><div><b class="num">${nf(s.imp)}</b><span>Visto</span></div><div><b class="num">${nf(s.clics)}</b><span>Clics</span></div><div><b class="num">${nf(s.usuarios)}</b><span>Visitantes</span></div><div class="dest"><b class="num">${nf(s.conv)}</b><span>Conversiones</span></div></div>
-      <h3>Casi en primera página</h3>${s.cerca.length ? `<div class="wq">${s.cerca.map((q) => `<div><span>${esc(q.consulta)}</span><b class="num">puesto ${q.pos.toFixed(0)}</b><span class="xs mut">${nf(q.imp)} vistas</span></div>`).join('')}</div>` : '<div class="xs mut">Todavía no hay búsquedas con datos suficientes fuera de la página 1.</div>'}
+      <h3>Casi en primera página</h3>${s.cerca.length ? `<div class="wq">${s.cerca.map((q) => `<div><span>${esc(q.consulta)}</span><b class="num">puesto ${q.pos.toFixed(0)}</b><span class="xs mut">${nf(q.imp)} vistas</span></div>`).join('')}</div>` : ''}${s.cerca.length < 6 ? '<div class="xs mut">Aún pocas búsquedas cerca de la primera página.</div>' : ''}${webPeriodo >= 90 && s.desdeQ && s.desdeQ > w.lim ? `<div class="xs mut">Búsquedas desde el ${esc(fecha(s.desdeQ))}: Google aún no tiene 3 meses completos.</div>` : ''}
       <h3>Las que más te enseñan</h3><div class="wq">${s.top.map((q) => `<div><span>${esc(q.consulta)}</span><b class="num">${nf(q.imp)}</b><span class="xs mut">puesto ${q.pos ? q.pos.toFixed(0) : '—'}</span></div>`).join('') || '<div class="xs mut">Sin datos.</div>'}</div>
       <button class="wc-av ${av.total ? 'hay' : ''}" data-webav="${esc(k)}:${esc(s.nombre)}">${av.total ? `🔔 ${av.total} ${av.total === 1 ? 'cosa' : 'cosas'} de tus agentes sobre esta web` : '🔔 Nada nuevo de tus agentes'}<span>Abrir →</span></button>
       ${inf && !inf.leido ? `<button class="wc-seo" data-webinf="${esc(inf.id)}">Revisa lo que dice ${esc(nomAg(inf.agente))} →</button>` : ''}
