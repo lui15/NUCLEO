@@ -1,4 +1,4 @@
--- PENDIENTE del sí de Luis. Visitas de la empresa en el calendario (cos_eventos, categoría «visita").
+-- APLICADA con el sí de Luis (4-12-2026, migración visitas_calendario). Visitas de la empresa en el calendario (cos_eventos, categoría «visita»).
 -- Solo añade: no borra ni cambia datos.
 alter table public.cos_eventos drop constraint cos_eventos_categoria_check;
 alter table public.cos_eventos add constraint cos_eventos_categoria_check
