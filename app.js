@@ -976,23 +976,50 @@ function anunciosDatos() {
   const ult = A.cuentas.map((c) => c.ultima_sync).filter(Boolean).sort().pop() || null;
   return { ok: true, cuentas: A.cuentas, campanas, tot: suma(mes), totAnt: suma(ant), ult, errores: A.cuentas.filter((c) => c.ultimo_error) };
 }
+const COL_AN = { armamuebles: 'var(--c-arma)', mudanzas360: 'var(--c-mud)', obralocal: 'var(--c-obra)' };
 function anunciosHTML(A) {
+  const pl = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
   const cpc = (t) => (t.cont ? eur(r2(t.gasto / t.cont)) : '—');
+  const ctr = (t) => (t.impr ? `${String(r2((t.clics / t.impr) * 100)).replace('.', ',')} %` : '—');
+  const sumaC = (L) => L.reduce((a, c) => ({ gasto: a.gasto + c.t.gasto, clics: a.clics + c.t.clics, impr: a.impr + c.t.impr, cont: a.cont + c.t.cont }), { gasto: 0, clics: 0, impr: 0, cont: 0 });
   const activas = A.campanas.filter((c) => estadoAn(c.estado)[0] === 'Activa').length;
-  const vsAnt = A.totAnt.gasto ? `el mes pasado ${eur(r2(A.totAnt.gasto))}` : 'el mes pasado 0 €';
   const errs = [...new Set(A.errores.map((c) => c.ultimo_error))];
-  const fila = (c) => { const [et, cl] = estadoAn(c.estado);
-    return `<div class="an-camp"><div class="grow" style="min-width:0"><b class="sm">${esc(c.nombre)}</b><div class="xs mut">${eur(r2(c.t.gasto))} · ${c.t.clics} ${c.t.clics === 1 ? 'clic' : 'clics'} · ${c.t.impr} impr. · ${r2(c.t.cont)} ${c.t.cont === 1 ? 'contacto' : 'contactos'} · coste por contacto ${cpc(c.t)}</div></div><span class="pill ${cl}">${et}</span></div>`; };
-  const bloque = (plat, titulo, cuentas) => {
-    const filas = cuentas.map((cu) => { const L = A.campanas.filter((c) => c.plataforma === plat && c.cuenta_id === cu.cuenta_id), t = L.reduce((a, c) => ({ gasto: a.gasto + c.t.gasto, clics: a.clics + c.t.clics, impr: a.impr + c.t.impr, cont: a.cont + c.t.cont }), { gasto: 0, clics: 0, impr: 0, cont: 0 });
-      return `<div class="an-neg"><div class="an-neg-cab"><b>${esc(NEG_AN[cu.negocio] || (plat === 'meta' ? 'Tu cuenta de Meta (vale para las 3 webs)' : cu.nombre))}</b>${L.length ? `<span class="num sm">${eur(r2(t.gasto))}</span>` : ''}</div>
-        ${L.length ? `<div class="an-kpis xs"><span><b class="num">${t.clics}</b> ${t.clics === 1 ? 'clic' : 'clics'}</span><span><b class="num">${t.impr}</b> ${t.impr === 1 ? 'impresión' : 'impresiones'}</span><span><b class="num">${r2(t.cont)}</b> ${t.cont === 1 ? 'contacto' : 'contactos'}</span><span>Coste por contacto <b class="num">${cpc(t)}</b></span></div>${L.map(fila).join('')}`
-          : `<div class="an-vacio"><span class="pill est-bien">Conectado</span><span class="sm mut">Sin campañas todavía</span></div>`}</div>`; }).join('');
-    return `<section class="card"><div class="card-h"><div><h2>${titulo}</h2><div class="sub">${esc(cap(mesLabel(MES_ACT)))}</div></div></div>${filas || '<div class="empty">Sin cuentas conectadas.</div>'}</section>`; };
-  const cu = (p) => A.cuentas.filter((c) => c.plataforma === p).sort((a, b) => (NEG_AN[a.negocio] || a.nombre).localeCompare(NEG_AN[b.negocio] || b.nombre));
+  // gasto de cada día del mes (barras de la cabecera)
+  const [yy, mm] = MES_ACT.split('-').map(Number), dias = new Date(yy, mm, 0).getDate(), hoyD = new Date().getMonth() + 1 === mm ? new Date().getDate() : dias;
+  const porDia = Array(dias).fill(0);
+  for (const c of A.campanas) for (const x of c.filas) porDia[Number(x.fecha.slice(8, 10)) - 1] += n(x.gasto);
+  const maxD = Math.max(...porDia, 0.01);
+  const barras = `<div class="an-dias" aria-hidden="true">${porDia.map((g, i) => `<i class="${i + 1 > hoyD ? 'fut' : g ? 'con' : ''}" style="height:${g ? Math.max(8, Math.round((g / maxD) * 100)) : 4}%" title="Día ${i + 1}: ${eur(r2(g))}"></i>`).join('')}</div>`;
+  const dif = A.tot.gasto - A.totAnt.gasto;
+  const vsAnt = A.totAnt.gasto ? `${dif >= 0 ? '▲' : '▼'} ${eur(r2(Math.abs(dif)))} frente al mes pasado (${eur(r2(A.totAnt.gasto))})` : 'El mes pasado no hubo gasto';
+  const kpi = (ic, tit, val, sub) => `<div class="an-kpi"><span class="an-ic"><svg class="i"><use href="#${ic}"/></svg></span><div><span class="xs mut">${tit}</span><b class="num">${val}</b><span class="xs mut">${sub}</span></div></div>`;
+  const cab = `<section class="an-top">
+    <div class="an-hero"><span class="an-hero-t">Gastado en anuncios · ${esc(cap(mesLabel(MES_ACT)))}</span><b class="num">${eur(r2(A.tot.gasto))}</b><span class="an-hero-s">${vsAnt}</span>${barras}<div class="an-hero-eje"><span>1</span><span>${dias}</span></div></div>
+    <div class="an-kpis4">${kpi('i-rayo', 'Campañas activas', activas, `${pl(A.campanas.length, 'campaña', 'campañas')} en total`)}${kpi('i-flecha', 'Clics', A.tot.clics, `mostrado ${pl(A.tot.impr, 'vez', 'veces')} · ${ctr(A.tot)} pulsan`)}${kpi('i-whatsapp', 'Contactos', r2(A.tot.cont), `coste por contacto ${cpc(A.tot)}`)}</div>
+  </section>`;
+  // una fila por campaña
+  const fila = (c) => { const [et, cl] = estadoAn(c.estado), off = et === 'Eliminada';
+    return `<div class="an-c${off ? ' an-off' : ''}"><span class="an-dot ${cl}"></span><div class="grow" style="min-width:0"><b class="sm an-cn" title="${esc(c.nombre)}">${esc(String(c.nombre).replace(/^[^-–]{2,40}\s[-–]\s/, ''))}</b><span class="xs mut">${et} · ${pl(c.t.clics, 'clic', 'clics')} · mostrado ${pl(c.t.impr, 'vez', 'veces')}</span></div><b class="num sm">${eur(r2(c.t.gasto))}</b></div>`; };
+  // tarjeta de cada web (Google Ads)
+  const webs = A.cuentas.filter((c) => c.plataforma === 'google').sort((x, y) => (NEG_AN[x.negocio] || x.nombre).localeCompare(NEG_AN[y.negocio] || y.nombre)).map((cu) => {
+    const L = A.campanas.filter((c) => c.plataforma === 'google' && c.cuenta_id === cu.cuenta_id).sort((x, y) => (estadoAn(x.estado)[0] === 'Eliminada') - (estadoAn(y.estado)[0] === 'Eliminada') || y.t.gasto - x.t.gasto);
+    const t = sumaC(L), on = L.filter((c) => estadoAn(c.estado)[0] === 'Activa').length;
+    return `<section class="card an-web" style="--an:${COL_AN[cu.negocio] || 'var(--acc)'}">
+      <div class="an-web-h"><span class="an-ini">${esc((NEG_AN[cu.negocio] || cu.nombre).slice(0, 1))}</span><div class="grow" style="min-width:0"><b>${esc(NEG_AN[cu.negocio] || cu.nombre)}</b><span class="xs mut">Google Ads · ${on ? pl(on, 'campaña activa', 'campañas activas') : 'sin campañas activas'}</span></div>${cu.ultimo_error ? '<span class="pill est-mal">Error</span>' : ''}</div>
+      <div class="an-web-g"><b class="num">${eur(r2(t.gasto))}</b><span class="xs mut">este mes</span></div>
+      <div class="an-chips"><span><b class="num">${t.clics}</b>clics</span><span><b class="num">${t.impr}</b>mostrado</span><span><b class="num">${ctr(t)}</b>pulsan</span><span><b class="num">${r2(t.cont)}</b>contactos</span></div>
+      <div class="an-lista">${L.length ? L.map(fila).join('') : '<div class="xs mut">Sin campañas este mes.</div>'}</div>
+    </section>`; }).join('');
+  // Meta
+  const metaC = A.cuentas.filter((c) => c.plataforma === 'meta'), metaL = A.campanas.filter((c) => c.plataforma === 'meta'), mt = sumaC(metaL);
+  const meta = metaC.length ? `<section class="card an-meta"><div class="an-web-h"><span class="an-ini an-ini-meta">∞</span><div class="grow"><b>Meta · Facebook e Instagram</b><span class="xs mut">Una cuenta para las 3 webs</span></div>${metaC.some((c) => c.ultimo_error) ? '<span class="pill est-mal">Error</span>' : '<span class="pill est-bien">Conectado</span>'}</div>
+    ${metaL.length ? `<div class="an-chips"><span><b class="num">${eur(r2(mt.gasto))}</b>gastado</span><span><b class="num">${mt.clics}</b>clics</span><span><b class="num">${mt.impr}</b>mostrado</span><span><b class="num">${r2(mt.cont)}</b>contactos</span></div><div class="an-lista">${metaL.map(fila).join('')}</div>`
+      : '<p class="sm mut" style="margin:6px 0 0">Todavía no tienes campañas en Meta. Cuando lances una en Facebook o Instagram aparecerá aquí sola, con su gasto y sus contactos.</p>'}</section>` : '';
   return `${errs.length ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">No se pudieron traer algunos datos: ${esc(errs.join(' · '))}</div></div>` : ''}
-  <section class="an-cab"><div><span class="xs">Campañas activas</span><b class="num">${activas}</b><span class="xs">${A.campanas.length} en total</span></div><div><span class="xs">Gastado este mes</span><b class="num">${eur(r2(A.tot.gasto))}</b><span class="xs">${vsAnt}</span></div><div><span class="xs">Contactos por anuncios</span><b class="num">${r2(A.tot.cont)}</b><span class="xs">coste por contacto ${cpc(A.tot)}</span></div><div><span class="xs">Clics</span><b class="num">${A.tot.clics}</b><span class="xs">${A.tot.impr} impresiones</span></div></section>
-  <div class="grid g2 mt">${bloque('google', 'Google Ads', cu('google'))}${bloque('meta', 'Meta (Facebook e Instagram)', cu('meta'))}</div>`;
+  ${cab}
+  <h3 class="an-sec">Por web · Google Ads</h3>
+  <div class="an-webs">${webs || '<section class="card"><div class="empty">Sin cuentas de Google Ads.</div></section>'}</div>
+  ${meta}`;
 }
 function vAnuncios() {
   const re = /anunci|ads\b|campa[nñ]|publicidad|meta ads|google ads|servicios locales|presupuesto publicitario|cpc|leads/i;
