@@ -1385,11 +1385,12 @@ function mesesPersHTML() {
 //   temporal  → fin_fijos con desde/hasta: cada mes durante un tiempo (p. ej. una financiación)
 // Quitar un fijo = activo false (deja de salir; lo pagado se queda). Quitar un variable lo borra.
 const ctaOpc = (sel) => `<option value="">Sin elegir</option>${['Santander', 'Imagin', 'Efectivo'].map((k) => `<option${bkDe(sel) === k && sel ? ' selected' : ''}>${k}</option>`).join('')}`;
-const TIPO_AN = [['fijo', 'Fijo', 'Se repite cada mes'], ['variable', 'Variable o puntual', 'Una sola vez'], ['temporal', 'Temporal', 'Cada mes durante un tiempo']];
+// (4-12, Luis) solo dos tipos: Fijo (cada mes; si acaba, «Hasta un mes concreto») y Variable u ocasional (una vez)
+const TIPO_AN = [['fijo', 'Fijo', 'Se repite cada mes'], ['variable', 'Variable', 'Ocasional, una sola vez']];
 function ventanaAnadir(sentido, ed = {}) {
   const f = ed.fijo, x = ed.mov, gasto = sentido === 'gasto';
-  const tipo = x ? 'variable' : f ? (f.hasta ? 'temporal' : 'fijo') : 'fijo';
-  const tipos = x ? [] : f ? TIPO_AN.filter(([k]) => k !== 'variable') : TIPO_AN;
+  const tipo = x ? 'variable' : 'fijo';
+  const tipos = x || f ? [] : TIPO_AN;
   const nom = f?.nombre || x?.concepto || '', mon = f ? n(f.monto) : x ? n(x.monto) : '';
   const tit = f || x ? `Cambiar ${esc(nom)}` : gasto ? 'Añadir gasto' : 'Añadir ingreso';
   abrirModal(`<h2>${tit}</h2>
@@ -1398,12 +1399,12 @@ function ventanaAnadir(sentido, ed = {}) {
       <label class="full">${gasto ? 'Qué pagas' : 'Qué te entra'}<input id="anNom" maxlength="80" required value="${esc(nom)}" placeholder="${gasto ? 'Ej. Seguro del coche' : 'Ej. Alquiler de la plaza de garaje'}"></label>
       <label>Importe (€)<input id="anMon" type="number" step="0.01" min="0.01" inputmode="decimal" required value="${mon}"></label>
       <label>Cuenta<select id="anCta">${ctaOpc(f?.banco || x?.banco)}</select></label>
-      <label data-solo="fijo temporal">Día del mes<input id="anDia" type="number" min="1" max="31" inputmode="numeric" value="${f?.dia || ''}" placeholder="—"></label>
+      <label data-solo="fijo">Día del mes<input id="anDia" type="number" min="1" max="31" inputmode="numeric" value="${f?.dia || ''}" placeholder="—"></label>
       <label data-solo="fijo">Cada cuánto<select id="anPer"><option value="mensual">Cada mes</option><option value="anual"${f?.periodicidad === 'anual' ? ' selected' : ''}>Cada año</option></select></label>
       <label class="full" data-solo="fijo" data-anual>Próximo cobro (si es anual)<input id="anProx" type="date" value="${esc(f?.proxima_fecha || '')}"></label>
-      <label data-solo="temporal">Desde (mes)<input id="anDesde" type="month" value="${esc((f?.desde || fechaMov()).slice(0, 7))}"></label>
-      <label data-solo="temporal">Hasta (mes)<input id="anHasta" type="month" value="${esc((f?.hasta || '').slice(0, 7))}"></label>
-      <label data-solo="temporal">O cuántos meses<input id="anMeses" type="number" min="1" max="120" inputmode="numeric" placeholder="Ej. 12"></label>
+      <label data-solo="fijo">¿Hasta cuándo?<select id="anFin"><option value="">Siempre</option><option value="hasta"${f?.hasta ? ' selected' : ''}>Hasta un mes concreto</option></select></label>
+      <label data-solo="fijo" data-fin>Último mes<input id="anHasta" type="month" value="${esc((f?.hasta || '').slice(0, 7))}"></label>
+      <label data-solo="fijo" data-fin>O cuántos meses<input id="anMeses" type="number" min="1" max="120" inputmode="numeric" placeholder="Ej. 12"></label>
       <label data-solo="variable">Fecha<input id="anFec" type="date" value="${esc(x?.fecha || fechaMov())}"></label>
       <label data-solo="variable" style="display:flex;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="anHecho"${x?.hecho ? ' checked' : ''} style="width:20px;height:20px"> ${gasto ? 'Ya está pagado' : 'Ya me lo han dado'}</label>
       <p class="full xs mut" id="anAyuda" style="margin:0"></p>
@@ -1411,14 +1412,16 @@ function ventanaAnadir(sentido, ed = {}) {
     </form>`);
   syncAnForm();
 }
-const AYUDA_AN = { fijo: ['Sale en «Lo que pagas» cada mes. Márcalo cuando lo pagues.', 'Sale en «Lo que cobras» cada mes. Márcalo cuando te llegue.'], variable: ['Sale en «Lo que pagas» hasta que lo marques pagado. No se repite.', 'Sale en «Lo que cobras» hasta que te lo den. No se repite.'], temporal: ['Sale cada mes hasta el mes final, con su número de cuota.', 'Sale cada mes hasta el mes final.'] };
+const AYUDA_AN = { fijo: ['Sale en «Lo que pagas» cada mes. Márcalo cuando lo pagues.', 'Sale en «Lo que cobras» cada mes. Márcalo cuando te llegue.'], variable: ['Sale en «Lo que pagas» hasta que lo marques pagado. No se repite.', 'Sale en «Lo que cobras» hasta que te lo den. No se repite.'], };
+const AYUDA_FIN = ['Sale cada mes hasta el último mes, con su número de cuota (por ejemplo, una financiación).', 'Sale cada mes hasta el último mes.'];
 function syncAnForm() {
   const fm = $('anForm'); if (!fm) return;
-  const t = fm.querySelector('[name="anTipo"]:checked, input[type="hidden"][name="anTipo"]').value, anual = $('anPer')?.value === 'anual';
-  fm.querySelectorAll('[data-solo]').forEach((el) => { el.hidden = !el.dataset.solo.split(' ').includes(t) || (el.hasAttribute('data-anual') && !anual); });
-  $('anAyuda').textContent = AYUDA_AN[t][fm.dataset.sentido === 'gasto' ? 0 : 1];
+  const t = fm.querySelector('[name="anTipo"]:checked, input[type="hidden"][name="anTipo"]').value, anual = $('anPer')?.value === 'anual', fin = $('anFin')?.value === 'hasta';
+  fm.querySelectorAll('[data-solo]').forEach((el) => { el.hidden = !el.dataset.solo.split(' ').includes(t) || (el.hasAttribute('data-anual') && (!anual || fin)) || (el.hasAttribute('data-fin') && !fin); });
+  $('anPer').closest('label').hidden = t !== 'fijo' || fin;
+  $('anAyuda').textContent = (t === 'fijo' && fin ? AYUDA_FIN : AYUDA_AN[t])[fm.dataset.sentido === 'gasto' ? 0 : 1];
 }
-document.addEventListener('change', (e) => { if (e.target.closest('#anForm') && (e.target.name === 'anTipo' || e.target.id === 'anPer')) syncAnForm(); });
+document.addEventListener('change', (e) => { if (e.target.closest('#anForm') && (e.target.name === 'anTipo' || e.target.id === 'anPer' || e.target.id === 'anFin')) syncAnForm(); });
 document.addEventListener('click', (e) => {
   const an = e.target.closest('[data-anadir]'); if (an) return ventanaAnadir(an.dataset.anadir);
   const fe = e.target.closest('[data-fedit]'); if (fe) { const f = [...D.fin.fijos, ...(D.fin.ingFijos || [])].find((x) => x.id === fe.dataset.fedit); return f && ventanaAnadir(f.sentido === 'ingreso' ? 'ingreso' : 'gasto', { fijo: f }); }
@@ -1448,16 +1451,16 @@ document.addEventListener('submit', (e) => {
     if (fm.dataset.mov) return accion(async () => { const { error } = await tramo.from('fin_movs').update(v).eq('id', fm.dataset.mov); if (error) throw error; }, `${nombre}: guardado`);
     return accion(() => nuevoMov({ ...v, tipo: gasto ? 'extra' : 'variable', sub: gasto ? 'Gasto variable' : 'Ingreso variable' }), v.hecho ? 'Apuntado ✓' : `Apuntado: sale como pendiente hasta que ${gasto ? 'lo pagues' : 'te lo den'}`);
   }
-  const dia = parseInt($('anDia').value, 10), per = t === 'fijo' ? $('anPer').value : 'mensual';
+  const temporal = $('anFin').value === 'hasta';
+  const dia = parseInt($('anDia').value, 10), per = temporal ? 'mensual' : $('anPer').value;
   const v = { nombre, monto, banco, dia: dia >= 1 && dia <= 31 ? dia : null, periodicidad: per, proxima_fecha: per === 'anual' ? $('anProx').value || null : null };
   const viejo = fm.dataset.fijo ? [...D.fin.fijos, ...(D.fin.ingFijos || [])].find((x) => x.id === fm.dataset.fijo) : null;
-  if (t === 'temporal') {
-    const desde = $('anDesde').value, meses = parseInt($('anMeses').value, 10);
+  if (temporal) {
+    const desde = (viejo?.desde || fechaMov()).slice(0, 7), meses = parseInt($('anMeses').value, 10);
     let hasta = $('anHasta').value;
-    if (!desde) return toast('Pon el mes en que empieza.', true);
     if (meses > 0) { hasta = shiftMes(desde, meses - 1); }
-    if (!hasta) return toast('Pon el mes final o cuántos meses dura.', true);
-    if (hasta < desde) return toast('El mes final va antes del de inicio.', true);
+    if (!hasta) return toast('Pon el último mes o cuántos meses dura.', true);
+    if (hasta < desde) return toast('El último mes ya ha pasado.', true);
     Object.assign(v, { desde: desde + '-01', hasta: finMes(hasta) });
   } else if (viejo?.hasta || viejo?.desde) Object.assign(v, { desde: null, hasta: null });
   if (!gasto) v.sentido = 'ingreso';
@@ -1465,7 +1468,7 @@ document.addEventListener('submit', (e) => {
   if (viejo) return accion(async () => { const { error } = await tramo.from('fin_fijos').update(v).eq('id', viejo.id); if (error) throw error; }, `${nombre}: guardado`);
   const slug = norm(nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'fijo';
   const id = [...D.fin.fijos, ...(D.fin.ingFijos || [])].some((x) => x.id === slug) ? `${slug}-${Date.now().toString(36).slice(-4)}` : slug;
-  return accion(async () => { const { error } = await tramo.from('fin_fijos').insert({ id, ...v, activo: true, orden: 99 }); if (error) throw error; }, `${nombre}: añadido${t === 'temporal' ? ` hasta ${mesLabel(v.hasta.slice(0, 7)).toLowerCase()}` : ''}`);
+  return accion(async () => { const { error } = await tramo.from('fin_fijos').insert({ id, ...v, activo: true, orden: 99 }); if (error) throw error; }, `${nombre}: añadido${temporal ? ` hasta ${mesLabel(v.hasta.slice(0, 7)).toLowerCase()}` : ''}`);
 });
 // Ventanas de Pagos y cobros: elegir cuenta, poner días y cobros
 function elegirCuenta(id) {
