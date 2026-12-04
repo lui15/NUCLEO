@@ -2676,7 +2676,7 @@ async function abrirInforme(id) {
   abrirModal(`<h2>${esc(r.titulo)}</h2><div class="xs mut" style="margin:-4px 0 12px">${esc(r.agente)} · ${esc(r.tipo)}${r.periodo_desde ? ` · ${fechaCorta(r.periodo_desde)} – ${fechaCorta(r.periodo_hasta)}` : ''}</div>
     <div class="sm" style="max-height:60vh;overflow:auto;line-height:1.6">${mdLite(r.contenido)}</div>
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="cerrar">Cerrar</button></div>`);
-  if (!r.leido) { r.leido = true; await tramo.from('cos_informes').update({ leido: true }).eq('id', id); render(); }
+  if (!r.leido) { r.leido = true; const { error } = await tramo.from('cos_informes').update({ leido: true }).eq('id', id); if (error) { r.leido = false; toast('No se pudo marcar como leído: ' + errMsg(error), true); } render(); }
 }
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-ptab]'); if (t) { propTab = t.dataset.ptab; return render(); }
@@ -3131,6 +3131,18 @@ async function cargarAvisos() {
   D.avisos = data;
   if ('Notification' in window && Notification.permission === 'granted') nuevos.slice(0, 3).forEach((a) => { try { new Notification(a.title, { body: a.body, tag: a.id }); } catch { /* navegador sin soporte */ } });
   pintarCampana();
+  leerAvisosRuta();
+}
+// (4-12-2026) Un aviso que te lleva a un apartado (p. ej. #observaciones) queda leído al entrar en ese apartado,
+// también si llegas desde la notificación del móvil. Antes solo se quitaba abriendo la campana.
+function leerAvisosRuta() {
+  const h = location.hash || '#inicio';
+  const ids = (D.avisos || []).filter((a) => !a.read_at && a.data?.ruta === h).map((a) => a.id);
+  if (!ids.length) return;
+  tramo.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => {
+    if (error) return console.warn('No se pudieron marcar los avisos como leídos', error);
+    const ya = new Date().toISOString(); D.avisos.forEach((a) => { if (ids.includes(a.id)) a.read_at = ya; }); pintarCampana();
+  });
 }
 function pintarCampana() {
   const sin = D.avisos.filter((a) => !a.read_at).length;
@@ -3534,7 +3546,7 @@ document.addEventListener('click', async (e) => {
   if (qg) { e.preventDefault(); return irA(qg.dataset.qgo); }
   if (!e.target.closest('.search,#qRes')) $('qRes').hidden = true;
   if (e.target.closest('#bell')) { $('avisos').hidden = !$('avisos').hidden; $('bell').setAttribute('aria-expanded', String(!$('avisos').hidden)); if (!$('avisos').hidden) { pintarCampana(); cargarAvisos().then(() => setTimeout(async () => { const ids = D.avisos.filter((a) => !a.read_at).map((a) => a.id); if (!ids.length) return; await tramo.rpc('mark_notifications_read', { p_ids: ids }); D.avisos.forEach((a) => (a.read_at = a.read_at || new Date().toISOString())); const b = $('bBell'); if (b) b.hidden = true; }, 1200)); } return; }
-  const avr = e.target.closest('[data-avruta]'); if (avr) { $('avisos').hidden = true; $('bell').setAttribute('aria-expanded', 'false'); location.hash = avr.dataset.avruta; return; }
+  const avr = e.target.closest('[data-avruta]'); if (avr) { $('avisos').hidden = true; $('bell').setAttribute('aria-expanded', 'false'); if (location.hash === avr.dataset.avruta) leerAvisosRuta(); else location.hash = avr.dataset.avruta; return; }
   if (!e.target.closest('#avisos')) { $('avisos').hidden = true; $('bell').setAttribute('aria-expanded', 'false'); }
   if (e.target.closest('#capBtn')) return abrirCaptura();
   const fl = e.target.closest('[data-planta]');
@@ -3877,7 +3889,7 @@ function vTeInforman() {
   return `${chipsF('inff', infFiltro, [['nuevos', 'Nuevos', null], ['archivados', 'Archivados (30 días)', nArch]])}
   ${L.length ? `<section class="card inf-lista">${L.map(fila).join('')}</section>` : `<section class="card">${arch ? vacio('i-archivar', 'Nada archivado', 'Lo que archives en los últimos 30 días saldrá aquí.') : vacio('i-agentes', 'Nada nuevo', 'Cuando un agente te deje un aviso o un informe, saldrá aquí.', '<button class="btn2" data-inff="archivados">Ver archivados</button>')}</section>`}`;
 }
-async function marcarLeido(tabla, x) { if (x.leido) return; x.leido = true; await tramo.from(tabla).update({ leido: true }).eq('id', x.id); }
+async function marcarLeido(tabla, x) { if (x.leido) return; x.leido = true; const { error } = await tramo.from(tabla).update({ leido: true }).eq('id', x.id); if (error) { x.leido = false; toast('No se pudo marcar como leído: ' + errMsg(error), true); } }
 
 // --- Respuestas (nueva): lo que pediste y lo que te contestaron, R3
 let respFiltro = 'todas', respAbierta = null;
@@ -3936,7 +3948,7 @@ function vBandeja() {
   const decide = (i) => i.tipo === 'propuesta' && ['nueva', 'para_subir'].includes(i.o.estado);
   const filtrado = L.filter((i) => bandFiltro === 'todo' || (bandFiltro === 'decidir' ? decide(i) : bandFiltro === 'marcha' ? i.tipo === 'propuesta' && !decide(i) : i.tipo === bandFiltro));
   const cnt = (f) => L.filter((i) => (f === 'decidir' ? decide(i) : f === 'marcha' ? i.tipo === 'propuesta' && !decide(i) : i.tipo === f)).length;
-  if (!mej) setTimeout(() => { localStorage.setItem('cos-bandeja-visto', new Date().toISOString()); const b = $('bBand'); if (b) b.hidden = true; const ids = (D.avisosAg || []).filter((x) => !x.leido).map((x) => x.id); if (ids.length) { tramo.from('cos_avisos').update({ leido: true }).in('id', ids); D.avisosAg.forEach((x) => { x.leido = true; }); } }, 1500);
+  if (!mej) setTimeout(() => { localStorage.setItem('cos-bandeja-visto', new Date().toISOString()); const b = $('bBand'); if (b) b.hidden = true; const ids = (D.avisosAg || []).filter((x) => !x.leido).map((x) => x.id); if (ids.length) { tramo.from('cos_avisos').update({ leido: true }).in('id', ids).then(() => {}); D.avisosAg.forEach((x) => { x.leido = true; }); } }, 1500);
   const quien = (ag) => { const c = agentePorNombre(ag)?.clave; return `<span class="bq" style="--c:${AG_COL[c] || '#888'}">${ICO_AG[c] || '🤖'} ${esc(ag || 'Sistema')}</span>`; };
   const fila = (i) => {
     const nuevo = i.f > visto ? '<span class="pill est-test">nuevo</span>' : '';
@@ -4230,7 +4242,7 @@ function render() {
   if (D.cargando) { $('main').innerHTML = esqueleto(); return; }
   try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); } catch (e) { console.error(e); $('main').innerHTML = errorCaja('Esta sección no se ha podido mostrar.', e.message, 'redibujar'); }
 }
-function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else ageTab = tab; v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') ageTab = 'mejorar'; view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); }
+function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else ageTab = tab; v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') ageTab = 'mejorar'; view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); leerAvisosRuta(); }
 addEventListener('hashchange', ruta);
 // Tema claro / oscuro (claro por defecto, se recuerda en este navegador)
 function ponerTema(oscuro) {
