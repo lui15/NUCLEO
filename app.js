@@ -3292,19 +3292,22 @@ function vCalendario() {
 function verTrabajo(j) {
   abrirModal(`<h2>${ICO_JOB[j.job_type]} ${esc(TIPO[j.job_type])} · ${esc(j.client_name)}</h2>
   <dl class="ficha"><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))} a las ${esc(hora(j.start_time))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd><dt>Lugar</dt><dd>${esc(lugar(j)) || '—'}</dd><dt>Teléfono</dt><dd>${esc(j.client_phone) || '—'}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '—'}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div class="row" style="margin:10px 0 0"><button class="btn2 sm" data-editjob="' + esc(j.id) + '">✏️ Modificar datos</button></div><div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : '<p class="mut sm">Para cambiarlo usa la app de Tramo.</p>'}<div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div class="row" style="margin:10px 0 0"><button class="btn2 sm" data-editjob="' + esc(j.id) + '">✏️ Modificar datos</button></div><div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : j.status === 'finalizado' ? '<div id="cieJob" class="rev-job"><div class="row" style="margin:10px 0 0"><button class="btn2 sm" data-corrjob="' + esc(j.id) + '">✏️ Corregir horas, equipo o cobro</button></div></div>' : '<p class="mut sm">Para cambiarlo usa la app de Tramo.</p>'}<div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
   if (j.status === 'pendiente_revision') cargarRevision(j);
   if (['confirmado', 'en_curso'].includes(j.status)) cargarCierre(j);
 }
 // Cerrar un trabajo en un paso (oficina): cerrar_y_aprobar_trabajo
 let CIE = null;
-async function cargarCierre(j) {
+async function cargarCierre(j, corr = false) {
   try {
+    if (corr && $('cieJob')) $('cieJob').innerHTML = '<div class="mut sm">Cargando el equipo…</div>';
     const { data, error } = await tramo.rpc('revision_trabajo', { p_job: j.id });
     if (error) throw error;
     const ya = new Map((data.participants || []).map((p) => [p.employee_id, p]));
-    CIE = { id: j.id, unitBase: data.job?.duration_unit === 'dias' ? 'dias' : 'horas', team: data.team || [], ya, unit: data.job?.duration_unit === 'dias' ? 'dias' : 'horas',
-      valor: n(data.job?.duration_value) || '', cobro: data.job?.closed_price ?? (j.price_type === 'fijo' ? j.price_amount : '') ?? '', sel: new Set([...ya.keys(), ...(j.encargado_id ? [j.encargado_id] : [])]) };
+    const team = [...(data.team || [])];
+    for (const p of data.participants || []) if (!team.some((x) => x.employee_id === p.employee_id)) team.push(p);
+    CIE = { id: j.id, corr, unitBase: data.job?.duration_unit === 'dias' ? 'dias' : 'horas', team, ya, unit: data.job?.duration_unit === 'dias' ? 'dias' : 'horas',
+      valor: n(data.job?.duration_value) || '', cobro: data.job?.closed_price ?? (corr ? data.job?.total_cost : null) ?? (j.price_type === 'fijo' ? j.price_amount : '') ?? '', sel: new Set([...ya.keys(), ...(j.encargado_id && !corr ? [j.encargado_id] : [])]) };
     pintarCierre();
   } catch (e) { if ($('cieJob')) $('cieJob').innerHTML = `<p class="sm" style="color:var(--bad)">No se pudo cargar el equipo: ${esc(errMsg(e))}</p>`; }
 }
@@ -3313,19 +3316,19 @@ const ciePide = (p) => !p.is_fixed && cieAuto(p) === null;
 function pintarCierre() {
   const box = $('cieJob'); if (!box || !CIE) return;
   const u = CIE.unit === 'dias' ? 'días' : 'h', uu = CIE.unit === 'dias' ? 'día' : 'hora';
-  box.innerHTML = `<h3 class="sm" style="margin:14px 0 8px">Cerrar el trabajo</h3>
+  box.innerHTML = `<h3 class="sm" style="margin:14px 0 8px">${CIE.corr ? 'Corregir el trabajo' : 'Cerrar el trabajo'}</h3>
     <div class="form cie-form">
       <label>Cómo se cuenta<select id="cieUnit"><option value="horas"${CIE.unit === 'horas' ? ' selected' : ''}>Por horas</option><option value="dias"${CIE.unit === 'dias' ? ' selected' : ''}>Por días</option></select></label>
       <label>Cuánto duró (${u})<input id="cieVal" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(CIE.valor)}"></label>
       <label>Cobrado al cliente (€)<input id="cieCobro" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(CIE.cobro)}"></label>
-      <label>Terminó el día<input id="cieFecha" type="date" value="${esc(HOYS)}"></label>
+      ${CIE.corr ? '' : `<label>Terminó el día<input id="cieFecha" type="date" value="${esc(HOYS)}"></label>`}
     </div>
     <div class="xs mut" style="margin:10px 0 4px">Quién trabajó (marca y pon sus ${u} si no estuvo todo el tiempo)</div>
     <div class="list">${CIE.team.map((p) => { const on = CIE.sel.has(p.employee_id), h = CIE.ya.get(p.employee_id)?.hours_or_days;
       return `<div class="item cie-p"><label class="chkrow grow" style="min-width:0"><input type="checkbox" data-ciesel="${esc(p.employee_id)}"${on ? ' checked' : ''}> <b class="sm">${esc(p.full_name)}</b> <span class="xs mut">${p.is_fixed ? 'sueldo fijo' : cieAuto(p) !== null ? `${eur(cieAuto(p))}/${uu}` : ''}</span></label>
-        ${on ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="0.5" data-cieh="${esc(p.employee_id)}" placeholder="todo" value="${h != null && n(h) !== n(CIE.valor) ? esc(h) : ''}" title="${u}"><span class="xs mut">${u}</span>${ciePide(p) ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="1" data-cier="${esc(p.employee_id)}" placeholder="€/${uu}" title="Precio por ${uu}">` : ''}` : ''}</div>`; }).join('') || '<div class="empty">No hay encargados ni ayudantes activos.</div>'}</div>
-    <p class="xs mut" style="margin:8px 0 0">Al cerrarlo queda <b>Finalizado</b>: se calcula lo que gana cada uno y se le avisa. No se puede deshacer.</p>
-    <div class="row" style="margin-top:10px"><button class="btn" data-ciejob="${esc(CIE.id)}">✓ Cerrar y aprobar</button></div>`;
+        ${on ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="0.5" data-cieh="${esc(p.employee_id)}" placeholder="todo" value="${h != null && n(h) !== n(CIE.valor) ? esc(h) : ''}" title="${u}"><span class="xs mut">${u}</span>${ciePide(p) ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="1" data-cier="${esc(p.employee_id)}" placeholder="€/${uu}" title="Precio por ${uu}" value="${CIE.ya.get(p.employee_id)?.day_rate != null ? esc(n(CIE.ya.get(p.employee_id).day_rate)) : ''}">` : ''}` : ''}</div>`; }).join('') || '<div class="empty">No hay encargados ni ayudantes activos.</div>'}</div>
+    <p class="xs mut" style="margin:8px 0 0">${CIE.corr ? 'Se vuelve a calcular lo que gana cada uno y se ajusta lo que se le debe (si a alguien se le quita, se le resta). A quien le cambie se le avisa.' : 'Al cerrarlo queda <b>Finalizado</b>: se calcula lo que gana cada uno y se le avisa. No se puede deshacer.'}</p>
+    <div class="row" style="margin-top:10px"><button class="btn" data-ciejob="${esc(CIE.id)}">${CIE.corr ? '✓ Guardar corrección' : '✓ Cerrar y aprobar'}</button></div>`;
 }
 document.addEventListener('change', (e) => {
   if (!CIE || !e.target.closest('#cieJob')) return;
@@ -3639,8 +3642,9 @@ document.addEventListener('click', async (e) => {
       if (ciePide(p)) { rate = Number(document.querySelector(`[data-cier="${id}"]`)?.value); if (!(rate > 0)) return toast(`Falta el precio por ${CIE.unit === 'dias' ? 'día' : 'hora'} de ${p.full_name}.`, true); }
       parts.push({ employee_id: id, hours_or_days: h, day_rate: rate });
     }
-    if (!t.dataset.seguro) { t.dataset.seguro = '1'; t.textContent = '¿Seguro? Pulsa otra vez para cerrarlo'; return; }
-    t.disabled = true; t.textContent = 'Cerrando…';
+    if (!t.dataset.seguro) { t.dataset.seguro = '1'; t.textContent = CIE.corr ? '¿Seguro? Pulsa otra vez para guardar' : '¿Seguro? Pulsa otra vez para cerrarlo'; return; }
+    t.disabled = true; t.textContent = CIE.corr ? 'Guardando…' : 'Cerrando…';
+    if (CIE.corr) return accion(async () => { const { data, error } = await tramo.rpc('corregir_trabajo', { p_job: CIE.id, p_unit: CIE.unit, p_value: val, p_participants: parts, p_total_cost: r2(Number(cobro)) }); if (error) throw error; cerrarModal(); toast(`Trabajo corregido. Total del equipo: ${eur(n(data?.total_pagado))}.`); }, '', cargarTramo);
     return accion(async () => { const { data, error } = await tramo.rpc('cerrar_y_aprobar_trabajo', { p_job: CIE.id, p_unit: CIE.unit, p_value: val, p_participants: parts, p_total_cost: r2(Number(cobro)), p_completion_date: $('cieFecha').value || HOYS }); if (error) throw error; cerrarModal(); toast(`Trabajo cerrado. Pagado: ${eur(n(data?.total_pagado))}. Ya se ha avisado a todos.`); }, '', cargarTramo);
   }
   if (ds.aprobjob) {
@@ -3651,6 +3655,7 @@ document.addEventListener('click', async (e) => {
     t.disabled = true; t.textContent = 'Cerrando…';
     return accion(async () => { const { error } = await tramo.rpc('aprobar_trabajo', { p_job: REV.id, p_participants: REV.parts, p_total_cost: r2(Number(c)) }); if (error) throw error; cerrarModal(); }, 'Trabajo cerrado y aprobado. Ya se ha avisado al equipo.', cargarTramo);
   }
+  if (ds.corrjob) { const j = D.jobs.find((x) => x.id === ds.corrjob); if (j) cargarCierre(j, true); return; }
   if (ds.cjob) { const j = D.jobs.find((x) => x.id === ds.cjob); if (j) verTrabajo(j); return; }
   if (ds.evedit) { const ev = D.eventos.find((x) => x.id === ds.evedit); if (ev) formEvento(ev, ds.evdia); return; }
   if (ds.evhecho) {
