@@ -1004,18 +1004,27 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest('[data-webinf]'); if (r) { const x = (D.webInf || []).find((y) => y.id === r.dataset.webinf); if (x) abrirModal(`<h2>Informe de ${esc(nomAg(x.agente))}</h2><div class="xs mut" style="margin:-4px 0 12px">${esc(fechaHora(x.created_at))}${x.periodo ? ' · ' + esc(x.periodo) : ''}</div><div class="sm" style="max-height:62vh;overflow:auto;line-height:1.6">${mdLite(x.informe)}</div>`); }
 });
 let webPeriodo = 28;
+// Informes de cada web ya abiertos (cos_web_informes no tiene «leído»: se guarda aquí hasta que Luis dé el sí a la columna)
+const webInfVistos = () => { try { return new Set(JSON.parse(localStorage.getItem('webinf-vistos') || '[]')); } catch { return new Set(); } };
+function marcarWebInf(ids) {
+  const v = webInfVistos(); ids.forEach((i) => v.add(String(i)));
+  try { localStorage.setItem('webinf-vistos', JSON.stringify([...v].slice(-300))); } catch { /* sin almacenamiento */ }
+}
 function avisosWeb(k) {
   const ops = (D.opps || []).filter((o) => (o.web === k || o.web === 'todas') && ['nueva', 'para_subir'].includes(o.estado));
-  const inf = (D.webInf || []).filter((x) => x.web === k && Date.now() - new Date(x.created_at) < 7 * 864e5);
+  const vistos = webInfVistos(), inf = (D.webInf || []).filter((x) => x.web === k && !vistos.has(String(x.id)) && Date.now() - new Date(x.created_at) < 7 * 864e5);
   const avs = (D.avisosAg || []).filter((a) => !a.leido && norm(`${a.titulo} ${a.texto}`).includes(k.replace('obralocal', 'obralocal')));
   return { ops, inf, avs, total: ops.length + inf.length + avs.length };
 }
 function abrirAvisosWeb(k, nombre) {
   const a = avisosWeb(k);
+  // Abrirlo cuenta como visto: los informes dejan de contar y el botón de la web se pone al día
+  if (a.inf.length) { marcarWebInf(a.inf.map((x) => x.id)); const n = a.total - a.inf.length, b = document.querySelector(`[data-webav^="${k}:"]`);
+    if (b) { b.classList.toggle('hay', !!n); b.firstChild.textContent = n ? `🔔 ${n} ${n === 1 ? 'cosa' : 'cosas'} de tus agentes sobre esta web` : '🔔 Nada nuevo de tus agentes'; } }
   abrirModal(`<h2>${esc(nombre)}: lo que tienen tus agentes</h2>
-    ${a.ops.map((o) => `<div class="wv"><span class="pill ${o.estado === 'para_subir' ? 'p-media' : 'est-test'}">${o.estado === 'para_subir' ? '¿La subo?' : 'Propuesta'}</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(o.beneficio || '')}</div></div><a class="btn2 sm" href="#propuestas" data-act="cerrar">Resolver</a></div>`).join('')}
+    ${a.ops.map((o) => `<div class="wv"><span class="pill ${o.estado === 'para_subir' ? 'p-media' : 'est-test'}">${o.estado === 'para_subir' ? '¿La subo?' : 'Propuesta'}</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(o.beneficio || '')}</div></div><a class="btn2 sm" href="#agentes?f=prop" data-agir="opp:${esc(o.id)}" data-act="cerrar">Resolver</a></div>`).join('')}
     ${a.inf.map((x) => `<div class="wv"><span class="pill">Informe</span><div class="grow"><b class="sm">${esc(nomAg(x.agente))} · ${esc(fechaCorta(x.created_at))}</b><div class="xs mut">${esc(x.resumen)}</div></div>${x.informe ? `<button class="btn2 sm" data-webinf="${esc(x.id)}">Leer</button>` : ''}</div>`).join('')}
-    ${a.avs.map((x) => `<div class="wv"><span class="pill">Aviso</span><div class="grow"><b class="sm">${esc(x.titulo)}</b><div class="xs mut">${esc(x.agente)} · ${esc(x.texto || '')}</div></div><a class="btn2 sm" href="#observaciones" data-act="cerrar">Ver</a></div>`).join('')}
+    ${a.avs.map((x) => `<div class="wv"><span class="pill">Aviso</span><div class="grow"><b class="sm">${esc(x.titulo)}</b><div class="xs mut">${esc(x.agente)} · ${esc(x.texto || '')}</div></div><a class="btn2 sm" href="#agentes?f=av" data-agir="av:${esc(x.id)}" data-act="cerrar">Ver</a></div>`).join('')}
     ${a.total ? '' : '<div class="empty">Nada pendiente de los agentes para esta web.</div>'}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn2" data-webpide="${esc(k)}:seo">📊 Informe nuevo de esta web</button><button class="btn2" data-webpide="${esc(k)}:auditoria">🔍 Auditar esta web</button></div>`);
 }
