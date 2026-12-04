@@ -2005,3 +2005,36 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 .hp-ag{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:color-mix(in srgb,var(--c) 16%,var(--card))}
 @media (max-width:760px){.agb-f{flex-direction:column;align-items:stretch}.agb-det{padding-left:16px}.agb-cab{grid-template-columns:40px minmax(0,1fr)}.agb-cab .agb-p{grid-column:2;justify-self:start}}
 @media (prefers-reduced-motion:reduce){.agb-ag,.agb-ag i,.agb-hechos summary::before{transition:none}}
+
+/* ===== Calendario: barra «Crear» (día + 3 botones) y lista del mes ===== */
+.cal-crear{display:grid;grid-template-columns:minmax(150px,.8fr) repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.cc-dia{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.cc-dia span{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+.cc-dia input{font:inherit;font-weight:700;border:1px solid var(--line);border-radius:var(--r-s);padding:8px 10px;background:var(--soft);color:var(--ink);min-height:44px}
+.cc-dia small{font-size:12px;color:var(--mut)}
+.cc-b{--cc:var(--s7);position:relative;display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;min-height:88px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--cc) 35%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--cc) 16%,var(--card)),var(--card) 70%);color:var(--ink);font:inherit;cursor:pointer;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s,border-color .16s}
+.cc-b:hover{transform:translateY(-2px);border-color:var(--cc);box-shadow:0 10px 24px -14px var(--cc)}
+.cc-b:active{transform:translateY(0) scale(.98)}
+.cc-b:focus-visible{outline:2px solid var(--cc);outline-offset:2px}
+.cc-b b{display:block;font-size:15.5px}
+.cc-b small{display:block;font-size:12.5px;color:var(--mut);margin-top:2px;line-height:1.35}
+.cc-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:var(--cc);box-shadow:0 6px 14px -8px var(--cc)}
+.cc-tag{position:absolute;top:8px;right:10px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--cc)}
+.cc-trab{--cc:var(--c-mud)}.cc-vis{--cc:var(--c-arma)}.cc-ev{--cc:var(--s7)}
+.cal-d.marca{animation:calMarca 2.4s ease-out}
+@keyframes calMarca{0%,40%{box-shadow:0 0 0 3px var(--s7) inset;background:color-mix(in srgb,var(--s7) 22%,var(--card))}100%{box-shadow:0 0 0 2px var(--s7) inset}}
+.cal-mes{display:flex;flex-direction:column}
+.cm-lista{max-height:640px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:2px}
+.cm-dia{border-radius:var(--r-s);padding:4px 6px 6px;border:1px solid transparent}
+.cm-dia.sel{border-color:var(--s7);background:color-mix(in srgb,var(--s7) 7%,transparent)}
+.cm-dia.pasado{opacity:.62}
+.cm-h{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:4px 2px;font:inherit;color:inherit;cursor:pointer;min-height:36px}
+.cm-h span{font-size:12px;font-weight:700;color:var(--mut);background:var(--soft);border-radius:99px;padding:2px 8px}
+@media (prefers-reduced-motion:reduce){.cc-b,.cal-d.marca{transition:none;animation:none}}
+@media (max-width:760px){
+  .cal-crear{grid-template-columns:1fr;gap:10px}
+  .cc-b{min-height:72px}
+  .cm-lista{max-height:none}
+}

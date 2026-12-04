@@ -3203,7 +3203,15 @@ const REPITE = { no: 'No se repite', diario: 'Todos los días', semanal: 'Cada s
 const DSEM = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DSEM_L = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const ICO_JOB = { mudanza: '🚚', reforma: '🧱', montaje: '🪛' };
-let calMes = MES_ACT, calDia = HOYS, calFiltro = 'todo', calVista = 'mes';
+let calMes = MES_ACT, calDia = HOYS, calFiltro = 'todo', calVista = 'mes', calMarca = null;
+// Lleva el calendario a un día y lo marca un momento (al elegir el día arriba o al guardar algo)
+// En la lista del mes, lleva a la vista el día elegido
+function verDiaEnLista() { requestAnimationFrame(() => { const d = document.querySelector(`.cm-dia[data-cmdia="${calDia}"]`), box = document.querySelector('.cm-lista'); if (d && box) box.scrollTo({ top: d.offsetTop - box.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
+document.addEventListener('change', (e) => { if (e.target.id === 'calDiaSel' && e.target.value) { marcarDia(e.target.value, true); render(); verDiaEnLista(); } });
+function marcarDia(s, guardado = false) {
+  if (!s) return;
+  calDia = s; calMes = s.slice(0, 7); if (guardado) { calMarca = s; setTimeout(() => { calMarca = null; document.querySelector('.cal-d.marca')?.classList.remove('marca'); }, 2600); }
+}
 const dParse = (s) => new Date(s + 'T12:00');
 const dAdd = (s, k) => { const d = dParse(s); d.setDate(d.getDate() + k); return ymd(d); };
 const isoDow = (s) => ((dParse(s).getDay() + 6) % 7) + 1;
@@ -3297,13 +3305,19 @@ function vCalendario() {
   const sig = Object.entries(prox7).flatMap(([s, its]) => its.map((i) => ({ ...i, s }))).find((i) => i.s > HOYS || !i.t || i.t >= ahora);
   const diaIt = (A[calDia] || agenda(calDia, calDia)[calDia]);
   const filtros = [['todo', 'Todo'], ['trabajos', 'Trabajos'], ['personal', 'Personal']];
-  const celdas = Object.entries(A).map(([s, its]) => `<button class="cal-d${s.slice(0, 7) !== calMes ? ' fuera' : ''}${s === HOYS ? ' hoy' : ''}${s === calDia ? ' sel' : ''}" data-cdia="${s}" aria-label="${esc(fechaL(s))}: ${its.length ? its.length + ' cosas' : 'libre'}"><span class="cal-n">${Number(s.slice(8))}</span>${its.slice(0, 3).map((i) => `<span class="cal-ev${i.hecho ? ' hecho' : ''}" style="--c:var(${i.col})">${i.t ? `<b>${i.t}</b> ` : ''}${esc(i.titulo)}</span>`).join('')}${its.length > 3 ? `<span class="xs mut">+${its.length - 3} más</span>` : ''}</button>`).join('');
+  const celdas = Object.entries(A).map(([s, its]) => `<button class="cal-d${s.slice(0, 7) !== calMes ? ' fuera' : ''}${s === HOYS ? ' hoy' : ''}${s === calDia ? ' sel' : ''}${s === calMarca ? ' marca' : ''}" data-cdia="${s}" aria-label="${esc(fechaL(s))}: ${its.length ? its.length + ' cosas' : 'libre'}"><span class="cal-n">${Number(s.slice(8))}</span>${its.slice(0, 3).map((i) => `<span class="cal-ev${i.hecho ? ' hecho' : ''}" style="--c:var(${i.col})">${i.t ? `<b>${i.t}</b> ` : ''}${esc(i.titulo)}</span>`).join('')}${its.length > 3 ? `<span class="xs mut">+${its.length - 3} más</span>` : ''}</button>`).join('');
   const fila = (i, s) => i.k === 'turno'
     ? `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b>${esc(i.titulo)}</b><div class="xs mut">${esc(i.t)} · turno fijo del agente${i.nota ? ' · ' + esc(i.nota) : ''}</div></div><button class="btn2 sm" data-turnocal="${esc(i.id)}">Ver agente</button></div>`
     : i.k === 'job'
     ? `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b>${esc(i.titulo)}</b><div class="xs mut">${esc(i.t)} · ${esc(lugar(i.job))} · ${esc(nombre(i.job.encargado_id))}</div></div>${pill(i.job.status)}<button class="btn2 sm" data-cjob="${esc(i.id)}">Ver</button></div>`
     : `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</b><div class="xs mut">${esc(horas(i.t, i.fin))}${i.ev.repite !== 'no' ? ' · 🔁 ' + esc(REPITE[i.ev.repite].toLowerCase()) : ''}${i.ev.categoria === 'visita' ? esc(visitaSub(i.ev)) : ''}${i.ev.notas ? ' · ' + esc(i.ev.notas) : ''}</div></div><button class="chk${i.hecho ? ' on' : ''}" data-evhecho="${esc(i.id)}|${s}" aria-pressed="${i.hecho}" aria-label="${i.hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(i.titulo)}" title="${i.hecho ? 'Hecho' : 'Marcar como hecho'}">${i.hecho ? '✓' : ''}</button><button class="btn2 sm" data-evedit="${esc(i.id)}" data-evdia="${s}">Editar</button></div>`;
-  return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo, las visitas y tu agenda personal en un solo sitio', '<button class="btn2" data-act="nuevoTrabajoDia">+ Trabajo</button><button class="btn2" data-act="nuevaVisita">📍 + Visita</button><button class="btn" data-act="nuevoEvento">+ Evento</button>')}
+  return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo, las visitas y tu agenda personal en un solo sitio')}
+  <section class="cal-crear" aria-label="Crear">
+    <label class="cc-dia"><span>Para el día</span><input type="date" id="calDiaSel" value="${esc(calDia)}"><small>${esc(calDia === HOYS ? 'Hoy' : fechaL(calDia))}</small></label>
+    <button class="cc-b cc-trab" data-act="nuevoTrabajoDia"><span class="cc-ic">🚚</span><span><b>Crear trabajo</b><small>Mudanza, montaje o reforma de un cliente</small></span><span class="cc-tag">Empresa</span></button>
+    <button class="cc-b cc-vis" data-act="nuevaVisita"><span class="cc-ic">📍</span><span><b>Crear visita</b><small>Ir a ver un sitio con el equipo</small></span><span class="cc-tag">Empresa</span></button>
+    <button class="cc-b cc-ev" data-act="nuevoEvento"><span class="cc-ic">🙂</span><span><b>Evento personal</b><small>Gym, médico, recados… solo para ti</small></span><span class="cc-tag">Personal</span></button>
+  </section>
   <div class="grid g4">
     ${scard(`Trabajos en ${mesCorto(calMes)}`, '🚚', String(jobsMes), 'sin contar cancelados', miniBars(Array.from({ length: 6 }, (_, k) => { const m = shiftMes(calMes, k - 5); return D.jobs.filter((j) => j.status !== 'cancelado' && j.job_date?.startsWith(m)).length; }), '--s1'))}
     ${scard('Tu agenda esta semana', '🗓️', String(evSem), evSem === 1 ? 'cosa apuntada' : 'cosas apuntadas', miniDots(Object.values(semana).map((its) => its.length), '--s7'))}
@@ -3317,7 +3331,11 @@ function vCalendario() {
       <div class="legend" style="margin-top:12px">${Object.keys(TIPO).map((k) => `<span><i style="background:var(${COL_TIPO[k]})"></i>${TIPO[k]}</span>`).join('')}<span><i style="background:var(--s1)"></i>📍 Visitas (color de su tipo)</span>${['gimnasio', 'personal', 'salud', 'familia'].map((k) => `<span><i style="background:var(${CAT_EV[k][2]})"></i>${CAT_EV[k][0]}</span>`).join('')}<span><i style="background:var(--s8)"></i>Otros</span></div>
       ${false ? `<div class="legend ley-ag" style="margin-top:8px"><b class="xs mut" style="margin-right:4px">Turnos de los agentes:</b>${[...new Set((D.turnos || []).filter((t) => t.activo !== false && t.tipo !== 'demanda').map((t) => t.agente))].map((c) => `<span><i style="background:var(--ag-${c})"></i>${esc(nomAg(c))}</span>`).join('')}</div>` : ''}
     </section>
-    ${calVista !== 'mes' ? '' : card(fechaL(calDia), calDia === HOYS ? 'Hoy' : '', `<div class="list">${diaIt.map((i) => fila(i, calDia)).join('') || '<div class="empty">Día libre.</div>'}</div><div class="row" style="margin-top:12px"><button class="btn2 sm" data-act="nuevoEvento">+ Evento este día</button><button class="btn2 sm" data-act="nuevaVisita">📍 + Visita este día</button><button class="btn2 sm" data-act="nuevoTrabajoDia">+ Trabajo este día</button></div>`)}
+    ${calVista !== 'mes' ? '' : (() => {
+      const M = Object.entries(agenda(ini, fin)).filter(([, its]) => its.length), tot = M.reduce((a, [, its]) => a + its.length, 0);
+      return `<section class="card cal-mes"><div class="card-h"><div><h2>Actividades de ${esc(mesLabel(calMes))}</h2><div class="sub">${tot ? `${tot} ${tot === 1 ? 'cosa' : 'cosas'}${calFiltro !== 'todo' ? ' · solo ' + (calFiltro === 'trabajos' ? 'empresa' : 'personal') : ''}` : 'Nada apuntado este mes'}</div></div></div>
+        <div class="cm-lista">${M.map(([s, its]) => `<div class="cm-dia${s === calDia ? ' sel' : ''}${s < HOYS ? ' pasado' : ''}" data-cmdia="${s}"><button class="cm-h" data-cdia="${s}"><b>${s === HOYS ? 'Hoy' : esc(fechaL(s))}</b><span>${its.length}</span></button><div class="list">${its.map((i) => fila(i, s)).join('')}</div></div>`).join('') || '<div class="empty">Usa los botones de arriba para crear algo.</div>'}</div></section>`;
+    })()}
   </div>
   <div class="grid g2 mt">
     ${card('Gimnasio', 'Últimas 8 semanas · días previstos y días que fuiste', hayGym ? barras(gs.map((g) => fecha(g.ini).replace(/^\S+\s/, '')), [{ name: 'Previstos', col: '--s8', vals: gs.map((g) => g.prev) }, { name: 'Hechos', col: '--s4', vals: gs.map((g) => g.hecho) }]) : '<div class="empty">Apunta tus días de gimnasio con <b>+ Evento</b> (categoría Gimnasio, cada semana) y aquí verás cuántos cumples.</div>')}
@@ -3423,7 +3441,7 @@ function formVisita(ev = null, dia = calDia) {
     v.titulo = `Visita${tipo && tipo !== 'otra' ? ' de ' + TIPO[tipo].toLowerCase() : ''} · ${v.lugar}`.slice(0, 120);
     const err = !tipo ? 'Elige el tipo de visita.' : !v.lugar ? 'Pon el lugar.' : !v.fecha ? 'Pon el día.' : !v.hora_ini ? 'Pon la hora.' : v.hora_fin && v.hora_fin <= v.hora_ini ? 'La hora final tiene que ser después de la de inicio.' : !v.asignados.length ? 'Marca quién tiene que ir.' : '';
     if (err) { $('visErr').textContent = err; return; }
-    calDia = v.fecha; calMes = v.fecha.slice(0, 7);
+    marcarDia(v.fecha, true);
     accion(async () => { const { error } = ev ? await tramo.from('cos_eventos').update(v).eq('id', ev.id) : await tramo.from('cos_eventos').insert(v); if (error) throw error; cerrarModal(); }, ev ? 'Visita guardada ✓' : `Visita apuntada: ${v.lugar}`, cargarCentral);
   };
   if (ev) $('visDel').onclick = (e) => {
@@ -3436,36 +3454,40 @@ function formEvento(ev = null, dia = calDia, pre = null) {
   const b = ev || pre || { titulo: '', categoria: 'personal', fecha: dia, todo_el_dia: false, hora_ini: '', hora_fin: '', repite: 'no', dias_semana: [], hasta: '', notas: '' };
   const dsel = b.dias_semana?.length ? b.dias_semana : [isoDow(b.fecha)];
   const rep = ev && ev.repite !== 'no';
-  abrirModal(`<h2>${ev ? 'Editar evento' : 'Nuevo evento'}</h2>${pre ? '<div class="alert"><span class="ic">🤖</span><span>Preparado por Nova. Revísalo y pulsa Guardar.</span></div>' : ''}
+  const cats = Object.entries(CAT_EV).filter(([k]) => k !== 'visita' && (k !== 'empresa' || b.categoria === 'empresa'));
+  const repOps = [['no', 'Solo un día'], ['diario', 'Todos los días'], ['semanal', 'Elegir días'], ...(b.repite === 'mensual' ? [['mensual', 'Cada mes']] : [])];
+  abrirModal(`<h2>${ev ? 'Editar evento' : 'Nuevo evento personal'}</h2>${pre ? '<div class="alert"><span class="ic">🤖</span><span>Preparado por Nova. Revísalo y pulsa Guardar.</span></div>' : ''}
   <form id="evForm" class="form" style="margin-top:14px">
     <label class="full">Qué<input id="evTit" required maxlength="120" value="${esc(b.titulo)}" placeholder="Ej. Gimnasio, dentista, cumple de…"></label>
-    <label>Categoría<select id="evCat">${Object.entries(CAT_EV).filter(([k]) => k !== 'visita').map(([k, c]) => `<option value="${k}"${b.categoria === k ? ' selected' : ''}>${c[1]} ${c[0]}</option>`).join('')}</select></label>
-    <label>${rep ? 'Empieza el' : 'Fecha'}<input id="evFec" type="date" required value="${esc(b.fecha)}"></label>
+    <label>Categoría<select id="evCat">${cats.map(([k, c]) => `<option value="${k}"${b.categoria === k ? ' selected' : ''}>${c[1]} ${c[0]}</option>`).join('')}</select></label>
+    <fieldset class="full dsem chips-sel"><legend>¿Qué días?</legend>${repOps.map(([k, l]) => `<label><input type="radio" name="evRep" value="${k}"${b.repite === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+    <label><span id="evFecL">${rep ? 'Empieza el' : 'Día'}</span><input id="evFec" type="date" required value="${esc(b.fecha)}"></label>
     <label class="full chkrow"><input id="evTodo" type="checkbox"${b.todo_el_dia ? ' checked' : ''}> Todo el día</label>
     <label class="hr">Desde<input id="evIni" type="time" value="${esc(hora(b.hora_ini))}"></label>
     <label class="hr">Hasta<input id="evFin" type="time" value="${esc(hora(b.hora_fin))}"></label>
-    <label>Se repite<select id="evRep">${Object.entries(REPITE).map(([k, l]) => `<option value="${k}"${b.repite === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="rp">Hasta el día (opcional)<input id="evHasta" type="date" value="${esc(b.hasta || '')}"></label>
-    <fieldset class="full sem dsem"><legend>Qué días</legend>${DSEM.map((d, i) => `<label title="${DSEM_L[i]}"><input type="checkbox" value="${i + 1}"${dsel.includes(i + 1) ? ' checked' : ''}><span>${d}</span></label>`).join('')}</fieldset>
+    <fieldset class="full sem dsem"><legend>Marca los días de la semana</legend>${DSEM.map((d, i) => `<label title="${DSEM_L[i]}"><input type="checkbox" value="${i + 1}"${dsel.includes(i + 1) ? ' checked' : ''}><span>${d}</span></label>`).join('')}</fieldset>
     <label class="full">Notas<textarea id="evNot" maxlength="500" rows="2">${esc(b.notas || '')}</textarea></label>
     <div class="err full" id="evErr"></div>
     <div class="full row"><button class="btn">${ev ? 'Guardar cambios' : 'Guardar evento'}</button><button type="button" class="btn2" data-act="cerrar">Cancelar</button>
     ${ev ? `<span class="grow"></span>${rep ? `<button type="button" class="btn2" id="evQuitar">Quitar solo el ${esc(fecha(dia))}</button>` : ''}<button type="button" class="btn2 neg" id="evDel">Borrar${rep ? ' todos' : ''}</button>` : ''}</div>
   </form>`);
+  const repV = () => document.querySelector('#evForm input[name="evRep"]:checked')?.value || 'no';
   const sync = () => {
-    const todo = $('evTodo').checked, r = $('evRep').value;
+    const todo = $('evTodo').checked, r = repV();
+    $('evFecL').textContent = r === 'no' ? 'Día' : 'Empieza el';
     document.querySelectorAll('#evForm .hr').forEach((x) => (x.hidden = todo));
     document.querySelectorAll('#evForm .rp').forEach((x) => (x.hidden = r === 'no'));
     document.querySelectorAll('#evForm .sem').forEach((x) => (x.hidden = r !== 'semanal'));
   };
-  $('evTodo').onchange = sync; $('evRep').onchange = sync; sync();
+  $('evTodo').onchange = sync; document.querySelectorAll('#evForm input[name="evRep"]').forEach((x) => (x.onchange = sync)); sync();
   $('evForm').onsubmit = (e) => {
     e.preventDefault();
-    const todo = $('evTodo').checked, rp = $('evRep').value;
-    const v = { titulo: $('evTit').value.trim(), categoria: $('evCat').value, fecha: $('evFec').value, todo_el_dia: todo, hora_ini: todo ? null : $('evIni').value || null, hora_fin: todo ? null : $('evFin').value || null, repite: rp, dias_semana: rp === 'semanal' ? [...document.querySelectorAll('#evForm .dsem input:checked')].map((x) => Number(x.value)) : [], hasta: rp !== 'no' ? $('evHasta').value || null : null, notas: $('evNot').value.trim() || null };
+    const todo = $('evTodo').checked, rp = repV();
+    const v = { titulo: $('evTit').value.trim(), categoria: $('evCat').value, fecha: $('evFec').value, todo_el_dia: todo, hora_ini: todo ? null : $('evIni').value || null, hora_fin: todo ? null : $('evFin').value || null, repite: rp, dias_semana: rp === 'semanal' ? [...document.querySelectorAll('#evForm .dsem.sem input:checked')].map((x) => Number(x.value)) : [], hasta: rp !== 'no' ? $('evHasta').value || null : null, notas: $('evNot').value.trim() || null };
     const err = !v.titulo ? 'Escribe qué es.' : !v.fecha ? 'Pon la fecha.' : v.hora_fin && !v.hora_ini ? 'Pon la hora de inicio.' : v.hora_ini && v.hora_fin && v.hora_fin <= v.hora_ini ? 'La hora final tiene que ser después de la de inicio.' : rp === 'semanal' && !v.dias_semana.length ? 'Marca al menos un día de la semana.' : v.hasta && v.hasta < v.fecha ? 'El último día no puede ser antes del primero.' : '';
     if (err) { $('evErr').textContent = err; return; }
-    calDia = v.fecha; calMes = v.fecha.slice(0, 7);
+    marcarDia(v.fecha, true);
     accion(async () => { const { error } = ev ? await tramo.from('cos_eventos').update(v).eq('id', ev.id) : await tramo.from('cos_eventos').insert(v); if (error) throw error; cerrarModal(); }, ev ? 'Evento guardado ✓' : `Apuntado: ${v.titulo}`, cargarCentral);
   };
   if (!ev) return;
@@ -3584,7 +3606,7 @@ function confirmarTrabajo() {
     if (error) { toast((_id ? 'No se pudo guardar: ' : 'No se pudo crear: ') + errMsg(error), true); $('jOk').disabled = false; return; }
     if (_id) { cerrarModal(); borrador = null; toast('Cambios guardados ✓'); await cargarTramo().catch(() => {}); return render(); }
     if (_reqId && D.solOk) await sol.from('requests').update({ reviewed_at: new Date().toISOString() }).eq('id', _reqId);
-    cerrarModal(); borrador = null; toast('Trabajo creado ✓ y encargado avisado');
+    cerrarModal(); borrador = null; toast('Trabajo creado ✓ y encargado avisado'); if (row.job_date) marcarDia(row.job_date, true);
     await Promise.allSettled([cargarTramo(), cargarSolicitudes()]); render();
   };
 }
@@ -3690,7 +3712,7 @@ document.addEventListener('click', async (e) => {
   if (ds.act === 'leerTodo') { const ids = D.avisos.filter((a) => !a.read_at).map((a) => a.id); await tramo.rpc('mark_notifications_read', { p_ids: ids }); D.avisos.forEach((a) => (a.read_at = a.read_at || new Date().toISOString())); return pintarCampana(); }
   if (ds.act === 'permNotif') { await Notification.requestPermission(); return pintarCampana(); }
   if (ds.act === 'nuevoTrabajoDia') return formTrabajo(calDia >= HOYS ? { job_date: calDia } : {});
-  if (ds.cdia) { calDia = ds.cdia; if (calDia.slice(0, 7) !== calMes) calMes = calDia.slice(0, 7); return render(); }
+  if (ds.cdia) { calDia = ds.cdia; if (calDia.slice(0, 7) !== calMes) calMes = calDia.slice(0, 7); render(); return verDiaEnLista(); }
   if (ds.cmes) { if (ds.cmes === '0') { calMes = MES_ACT; calDia = HOYS; } else { calMes = shiftMes(calMes, Number(ds.cmes)); calDia = calMes === MES_ACT ? HOYS : calMes + '-01'; } return render(); }
   if (ds.cf) { calFiltro = ds.cf; return render(); }
   if (ds.bkf) { bancoFiltro = ds.bkf; return render(); }
