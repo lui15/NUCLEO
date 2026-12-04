@@ -2088,3 +2088,22 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 .agb-tab[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .agb-tab .c{font-size:12px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;background:var(--ink);color:var(--bg)}
 .agb-ayuda{font-size:13px;color:var(--mut);margin:4px 2px 12px}
+
+/* ===== Agentes v3 (Luis, 4-12): limpio, quieto y en MAYÚSCULAS ===== */
+.agb-tabs{position:relative}
+.agb-tab{text-transform:uppercase;letter-spacing:.06em;font-size:12.5px}
+.agb-ayuda{min-height:20px}
+.agb-lista{min-height:62vh;align-content:start}
+.agb-it{border:1px solid var(--line);box-shadow:none}
+.agb-cab{grid-template-columns:minmax(0,1fr) auto;padding:14px 16px;position:relative}
+.agb-cab::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--c)}
+.agb-quien{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));margin-bottom:3px}
+.agb-quien i{font-style:normal;font-size:14px;line-height:1}
+.agb-t{font-size:15px}
+.agb-p{text-transform:uppercase;letter-spacing:.05em;font-size:11px}
+.agb-det{padding:0 16px 16px 16px;border-top:1px solid var(--line);padding-top:12px}
+.agb-it.nuevo .agb-cab::after{content:"";position:absolute;right:10px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+@media (max-width:760px){.agb-cab{grid-template-columns:minmax(0,1fr)}.agb-cab .agb-p{grid-column:1;justify-self:start;margin-top:6px}.agb-lista{min-height:55vh}}
+/* Menú lateral en MAYÚSCULAS */
+#nav a .lb,.mas .lb,.side-foot a{text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+@media (max-width:760px){#nav a.mb .lb,.mas .lb{font-size:9.5px;letter-spacing:0}}
