@@ -24,6 +24,28 @@
 
         </activity>
 
+        <!-- Widgets de la pantalla de inicio (4-12) -->
+        <receiver android:name=".WidgetGrande" android:exported="false" android:label="@string/w_grande">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="es.armamuebles.nucleo.WIDGET_ACTUALIZAR" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_grande_info" />
+        </receiver>
+        <receiver android:name=".WidgetMediano" android:exported="false" android:label="@string/w_mediano">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="es.armamuebles.nucleo.WIDGET_ACTUALIZAR" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_mediano_info" />
+        </receiver>
+        <receiver android:name=".WidgetPequeno" android:exported="false" android:label="@string/w_pequeno">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="es.armamuebles.nucleo.WIDGET_ACTUALIZAR" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_pequeno_info" />
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
