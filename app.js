@@ -115,7 +115,7 @@ async function cargarWebby() {
   ]);
   chk(s, pr);
   D.sites = s.data; D.proposals = pr.data;
-  D.metrics = await all(() => webby.from('metrics_daily').select('site_id,fecha,impresiones,clics,posicion_media,usuarios,sesiones,conversiones').gte('fecha', desde).order('fecha'));
+  D.metrics = await all(() => webby.from('metrics_daily').select('site_id,fecha,impresiones,clics,posicion_media,usuarios,sesiones,conversiones,updated_at').gte('fecha', desde).order('fecha'));
   const desdeQ = ymd(new Date(HOY.getTime() - 95 * 86400000));
   D.queries = await all(() => webby.from('search_queries').select('site_id,fecha,consulta,impresiones,clics,posicion').gte('fecha', desdeQ).order('fecha'));
 }
@@ -1036,6 +1036,8 @@ function vAnuncios() {
   </div>
   <p class="xs mut" style="margin-top:12px">Los contactos son las conversiones que cuenta Google Ads (y los leads de Meta). Coste por contacto = gasto ÷ contactos.</p>`;
 }
+// Última vez que llegaron datos de Google a las webs (cron de madrugada o botón Actualizar)
+const webAct = () => (D.metrics || []).reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), '') || null;
 function vWebs() {
   const w = websResumen(webPeriodo);
   if (!w.sitios.length) return `${srcErr('webby')}${head('Webs', 'Datos de Google')}<section class="card"><div class="empty">Sin datos de webs.</div></section>`;
@@ -1053,7 +1055,7 @@ function vWebs() {
       ${inf ? `<div class="wc-inf"><b class="xs">Informe de ${esc(nomAg(inf.agente))} · ${esc(fechaCorta(inf.created_at))}</b><div class="sm">${esc(inf.resumen)}</div></div>` : ''}
       <button class="wc-av ${av.total ? 'hay' : ''}" data-webav="${esc(k)}:${esc(s.nombre)}">${av.total ? `🔔 ${av.total} ${av.total === 1 ? 'cosa' : 'cosas'} de tus agentes sobre esta web` : '🔔 Nada nuevo de tus agentes'}<span>Abrir →</span></button>
     </section>`; };
-  return `${srcErr('webby')}${head('Webs', `Datos de Google y Analytics · ${per} hasta el ${esc(fecha(w.max))}`, `<div class="tabs">${[[7, '7 días'], [28, '28 días'], [90, '3 meses']].map(([v, l]) => `<button data-webper="${v}" class="${webPeriodo === v ? 'on' : ''}">${l}</button>`).join('')}</div>`)}
+  return `${srcErr('webby')}${head('Webs', `Datos de Google y Analytics · ${per} hasta el ${esc(fecha(w.max))}${webAct() ? ` · actualizado ${esc(fechaHora(webAct()))}` : ''}`, `<button class="btn2" data-act="websSync">↻ Actualizar</button><div class="tabs">${[[7, '7 días'], [28, '28 días'], [90, '3 meses']].map(([v, l]) => `<button data-webper="${v}" class="${webPeriodo === v ? 'on' : ''}">${l}</button>`).join('')}</div>`)}
   <div class="w-acc"><span class="sm mut">Para las 3 webs a la vez:</span><button class="btn2" data-webpide="todas:seo">📊 Informe nuevo</button><button class="btn" data-webpide="todas:auditoria">🔍 Auditoría completa</button></div>
   <div class="wk-grid">${dato('Veces visto', T('imp'), T('impPrev'), '👁️')}${dato('Clics', T('clics'), T('clicsPrev'), '🖱️')}${dato('Visitantes', T('usuarios'), 0, '👥')}${dato('Conversiones', T('conv'), 0, '🎯')}</div>
   <div class="wc-grid mt">${w.sitios.map(tarjeta).join('')}</div>
@@ -3454,6 +3456,17 @@ document.addEventListener('click', async (e) => {
     try { const r = await bancoFn('conectar', { aspsp: b }); if (!r?.url) throw new Error(r?.error || 'No llegó el enlace del banco'); location.href = r.url; }
     catch (er) { toast('No se pudo conectar: ' + errMsg(er), true); t.disabled = false; t.textContent = 'Conectar ›'; }
     return;
+  }
+  if (ds.act === 'websSync') {
+    t.disabled = true; t.textContent = 'Actualizando…';
+    try {
+      const { data, error } = await tramo.functions.invoke('sync-google', { body: { action: 'sync', days: 5 } });
+      if (error) throw error;
+      if (data?.ok === false) throw new Error(data.error || 'Google no ha respondido');
+      const pr = data?.problemas || [];
+      toast(pr.length ? `Actualizado, pero con avisos: ${pr.join(' · ')}` : 'Webs actualizadas con los datos de Google', !!pr.length);
+    } catch (er) { toast('No se pudieron actualizar las webs: ' + errMsg(er), true); }
+    await cargarWebby().catch(() => {}); return render();
   }
   if (ds.act === 'anunciosSync') {
     t.disabled = true; t.textContent = 'Actualizando…';
