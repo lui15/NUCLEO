@@ -1885,3 +1885,7 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 /* Hoy e historial: entra/sale igual que en Mi dinero */
 .k-lab{display:inline-flex;align-items:center;gap:6px}.k-lab .sg{width:24px;height:24px}.k-lab .sg svg.i{width:13px;height:13px}
 .hist-i .sg,.mtab .sg{width:28px;height:28px}.hist-i .sg svg.i,.mtab .sg svg.i{width:14px;height:14px}
+
+/* Comida y ocio: barras de presupuesto arriba */
+.presup-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 24px}
+.presup .sobre .l span{font-weight:600}
