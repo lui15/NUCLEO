@@ -6,7 +6,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGENES = ["https://nucleo.armamuebles.es", "http://127.0.0.1:8771", "http://localhost:8771"];
+const ORIGENES = ["https://nucleopro.netlify.app", "https://nucleo.armamuebles.es", "http://127.0.0.1:8771", "http://localhost:8771"];
 const URL_APP = "https://nucleo.armamuebles.es";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 

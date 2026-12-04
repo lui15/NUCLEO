@@ -194,6 +194,18 @@ async function cargarTodo() {
   Object.keys(fuentes).forEach((k, i) => { if (res[i].status === 'rejected') D.errors[k] = errMsg(res[i].reason); });
   const ya = new Date(); D.cargadoA = ya.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); if ($('actH')) { $('actH').textContent = 'Actualizado ' + ya.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); $('actH').title = 'Datos cargados a las ' + ya.toLocaleTimeString('es-ES'); }
   vistaPintada = null; render();
+  guardarWidget();
+}
+// (4-12) Widget del móvil: Núcleo deja el resumen de dinero y solicitudes en cos_widget (el widget lo lee con su clave)
+function guardarWidget() {
+  try {
+    if (!D.fin?.ok) return;
+    const C = cuentasDatos(), p = personalMes(MES_ACT), PD = pagosMesDatos(MES_ACT);
+    const falta = PD ? r2(PD.sale.filter((x) => !x.pagado && !x.v).reduce((a, x) => a + x.imp, 0)) : 0;
+    const dinero = { total: C.hay ? r2(C.total) : null, ingresos: r2(p.rec), gastos: r2(p.gas), falta, mes: MES_ACT };
+    const sol = D.solOk ? (D.requests || []).filter((r) => !r.reviewed_at).length : null;
+    tramo.rpc('cos_widget_guardar', { p_dinero: dinero, p_solicitudes: sol }).then(({ error }) => { if (error) console.warn('Widget: no se guardó el resumen', error); });
+  } catch (e) { console.warn('Widget: no se pudo calcular el resumen', e); }
 }
 
 // ================= cálculos =================

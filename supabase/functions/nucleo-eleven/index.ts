@@ -7,7 +7,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const API = "https://api.elevenlabs.io";
-const ORIGENES = ["http://127.0.0.1:8770", "http://localhost:8770", "https://localhost"];
+const ORIGENES = ["https://nucleopro.netlify.app", "http://127.0.0.1:8770", "http://localhost:8770", "https://localhost"];
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 function cors(req: Request) {

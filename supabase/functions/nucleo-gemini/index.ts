@@ -5,7 +5,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MODELO = "gemini-3.8-live";
-const ORIGENES = ["http://127.0.0.1:8770", "http://localhost:8770", "https://localhost"];
+const ORIGENES = ["https://nucleopro.netlify.app", "http://127.0.0.1:8770", "http://localhost:8770", "https://localhost"];
 
 function cors(req: Request) {
   const o = req.headers.get("origin") ?? "";

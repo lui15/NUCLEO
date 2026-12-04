@@ -180,3 +180,8 @@ html.dark .toast.bad { color: #131418; }
 .card.ag-hecho { opacity: .72; }
 .ag-hechos { margin-top: 18px; }
 .ag-hechos summary { cursor: pointer; font-weight: 700; color: var(--mut); padding: 10px 2px; min-height: 44px; }
+
+/* (4-12) Abrir Núcleo en la web: todo lo del panel, en el navegador del móvil */
+.cajon-panel a.cajon-web { margin-top: 10px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; padding-top: 18px; color: var(--acc-txt); }
+.cajon-panel a.cajon-web svg { color: var(--acc-txt); }
+a.ico { color: var(--tx); text-decoration: none; }

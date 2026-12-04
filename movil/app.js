@@ -375,7 +375,7 @@ document.addEventListener('submit', async (e) => {
   }
 });
 addEventListener('hashchange', ruta);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) cargarAvisos(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) { cargarAvisos(); WIDGET?.actualizar?.().catch(() => {}); } });
 // Botón «atrás» de Android: cierra la voz o el menú antes de salir
 window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (!$('cajon').hidden) $('cajon').hidden = true; else if (view !== 'hablar') location.hash = '#hablar'; else window.Capacitor.Plugins.App.exitApp(); });
 
@@ -385,6 +385,18 @@ async function arrancar() {
   const { data: dueno } = await sb.rpc('es_dueno_finanzas');
   if (!dueno) { await sb.auth.signOut(); $('login').hidden = false; $('lErr').textContent = 'Este asistente es solo para Luis.'; return; }
   $('login').hidden = true; $('app').hidden = false;
-  ruta(); cargarAvisos();
+  ruta(); cargarAvisos(); prepararWidget();
+}
+// (4-12) Widget de la pantalla de inicio: la primera vez pide una clave propia del widget (no usa tu sesión) y se la da a Android
+const WIDGET = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.registerPlugin?.('NucleoWidget') : null;
+async function prepararWidget() {
+  if (!WIDGET) return;
+  try {
+    const { tiene } = await WIDGET.estado();
+    if (tiene) return WIDGET.actualizar();
+    const { data: clave, error } = await sb.rpc('cos_widget_nueva_clave');
+    if (error || !clave) return console.warn('Widget: no se pudo crear la clave', error);
+    await WIDGET.guardar({ clave, url: 'https://cheyhtidyfthlgodzrhh.supabase.co', anon: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' });
+  } catch (e) { console.warn('Widget', e); }
 }
 arrancar();
