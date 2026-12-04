@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from './comun/ia-live.js?v=3';
 import { DECL_VOZ } from './comun/declaraciones.js?v=9';
 import { aprobarPropuesta, nombreAgente } from './comun/aprobar.js?v=1';
+import { AGENTES15, agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from './comun/pendientes.js?v=1';
 
 const TRAMO = { url: 'https://cheyhtidyfthlgodzrhh.supabase.co', key: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' };
 const SOL = { url: 'https://obdetimymgchgqnlxbew.supabase.co', key: 'sb_publishable_vGYxgkMKDNJr1G0aq7vBMQ_lLUQfJqn' };
@@ -517,7 +518,8 @@ const tinte = (col) => `background:color-mix(in srgb,var(${col}) 16%,transparent
 function atencionHTML() {
   const it = [];
   const sol = D.requests.filter((r) => !r.reviewed_at).length;
-  const prop = (D.opps || []).filter((o) => o.estado === 'nueva').length, inf = (D.informes || []).filter((r) => !r.leido).length;
+  const PA = pendAg(), prop = PA.filter((i) => ['prop', 'subir'].includes(i.tipo)).length, nuevos = PA.length - prop;
+  const fNu = [...new Set(PA.filter((i) => !['prop', 'subir'].includes(i.tipo)).map(filtroDeAg))];
   const hoy = agenda(HOYS, HOYS, 'todo')[HOYS].filter((i) => !i.hecho).length;
   const tar = (D.tareas || []).filter((t) => t.estado !== 'hecha').length, tarHechas = (D.tareas || []).filter((t) => t.estado === 'hecha' && t.hecha_at && Date.now() - new Date(t.hecha_at) < 3 * 864e5).length;
   const ban = D.notas.filter((x) => x.para === 'bandeja' && !x.hecha).length;
@@ -525,8 +527,8 @@ function atencionHTML() {
   const ent = (D.docs?.archivos || []).filter((a) => a.carpeta === '00 ENTRADA').length;
   if (hoy) it.push(['📅', `${hoy} ${hoy === 1 ? 'cosa' : 'cosas'} hoy`, '#calendario']);
   if (sol) it.push(['📥', `${sol} ${sol === 1 ? 'solicitud' : 'solicitudes'} sin responder`, '#solicitudes']);
-  if (prop) it.push(['🗳️', `${prop} ${prop === 1 ? 'propuesta' : 'propuestas'} por decidir`, '#propuestas']);
-  if (inf) it.push(['📰', `${inf} ${inf === 1 ? 'informe nuevo' : 'informes nuevos'}`, '#propuestas']);
+  if (prop) it.push(['💡', `${prop} ${prop === 1 ? 'propuesta espera' : 'propuestas esperan'} tu sí`, '#agentes?f=prop']);
+  if (nuevos) it.push(['🆕', fNu.length === 1 && fNu[0] === 'inf' ? `${nuevos} ${nuevos === 1 ? 'informe nuevo' : 'informes nuevos'}` : `${nuevos} ${nuevos === 1 ? 'cosa nueva' : 'cosas nuevas'} de tus agentes`, `#agentes?f=${fNu.length === 1 ? fNu[0] : 'todo'}`]);
   if (tarHechas) it.push(['✅', `${tarHechas} ${tarHechas === 1 ? 'tarea terminada' : 'tareas terminadas'} por tu equipo`, '#equipo']);
   else if (tar) it.push(['📌', `${tar} ${tar === 1 ? 'tarea' : 'tareas'} del equipo en marcha`, '#equipo']);
   if (bpend) it.push(['🏦', `${bpend} movimientos del banco por confirmar`, '#banco']);
@@ -545,16 +547,16 @@ function comoVaMesHTML(em, alertas) {
     : `<p class="sm" style="margin:0 0 10px">Aún no has puesto meta de ingresos para este mes. <a href="#trabajos">Fijarla</a></p>`;
   const ops = (D.opps || []).filter((o) => o.estado === 'nueva').slice(0, 1);
   return card('📈 Cómo va el mes', mesLabel(MES_ACT), cab + (alertas.slice(0, 4).map((a) => `<a class="alert ${a.nivel}" href="${a.href}"><span class="ic">${a.nivel === 'bad' ? '🔴' : '🟠'}</span><span class="sm">${a.texto}</span></a>`).join('') || '<div class="empty">Todo en orden ✓</div>')
-    + ops.map((o) => `<a class="alert" href="#propuestas"><span class="ic">💡</span><span class="sm"><b>${esc(o.agente)}</b> propone: ${esc(o.titulo)}</span></a>`).join(''), '<a class="sm" href="#trabajos">Empresa</a>');
+    + ops.map((o) => `<a class="alert" href="#agentes?f=prop"><span class="ic">💡</span><span class="sm"><b>${esc(o.agente)}</b> propone: ${esc(o.titulo)}</span></a>`).join(''), '<a class="sm" href="#trabajos">Empresa</a>');
 }
 function equipoHoyHTML() {
   const ult = (D.informes || []).slice(0, 4);
   const ag = [...new Set((D.informes || []).concat(D.opps || []).map((x) => x.agente).filter(Boolean))];
-  return card('🤖 Tu equipo de agentes', ag.length ? `${ag.length} han trabajado últimamente` : 'Aún sin actividad', `<div class="list">${ult.map((i) => `<div class="item"><span class="ico">${i.leido ? '📄' : '📰'}</span><div class="grow"><b class="sm">${esc(i.titulo)}</b><div class="xs mut">${esc(i.agente)} · ${esc(fechaCorta(i.created_at))}</div></div></div>`).join('') || '<div class="empty">Los informes aparecen aquí cada mañana.</div>'}</div>`, '<a class="sm" href="#observaciones">Ver observaciones</a>');
+  return card('🤖 Tu equipo de agentes', ag.length ? `${ag.length} han trabajado últimamente` : 'Aún sin actividad', `<div class="list">${ult.map((i) => `<div class="item"><span class="ico">${i.leido ? '📄' : '📰'}</span><div class="grow"><b class="sm">${esc(i.titulo)}</b><div class="xs mut">${esc(i.agente)} · ${esc(fechaCorta(i.created_at))}</div></div></div>`).join('') || '<div class="empty">Los informes aparecen aquí cada mañana.</div>'}</div>`, '<a class="sm" href="#agentes?f=inf">Ver informes</a>');
 }
 function propuestasHoyHTML() {
   const ops = (D.opps || []).filter((o) => o.estado === 'nueva'), apr = (D.opps || []).filter((o) => o.estado === 'aprobada');
-  return card('🗳️ Propuestas', ops.length ? `${ops.length} esperan tu decisión` : `${apr.length} aprobada${apr.length === 1 ? '' : 's'} en marcha`, `<div class="list">${(ops.length ? ops : apr).slice(0, 4).map((o) => `<div class="item"><span class="ico">${o.estado === 'nueva' ? '💡' : '🚀'}</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} ${o.estado === 'nueva' ? 'propone' : '· en marcha'}</div></div></div>`).join('') || '<div class="empty">Nada pendiente.</div>'}</div>`, '<a class="sm" href="#propuestas">Abrir</a>');
+  return card('🗳️ Propuestas', ops.length ? `${ops.length} esperan tu decisión` : `${apr.length} aprobada${apr.length === 1 ? '' : 's'} en marcha`, `<div class="list">${(ops.length ? ops : apr).slice(0, 4).map((o) => `<div class="item"><span class="ico">${o.estado === 'nueva' ? '💡' : '🚀'}</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} ${o.estado === 'nueva' ? 'propone' : '· en marcha'}</div></div></div>`).join('') || '<div class="empty">Nada pendiente.</div>'}</div>`, '<a class="sm" href="#agentes?f=prop">Abrir</a>');
 }
 // (paso 4 del diseño) Lo pendiente de verdad: solo sale de la lista cuando está resuelto (R12).
 const sinEncargado = (j) => !j.encargado_id && !D.parts.some((p) => p.job_id === j.id);
@@ -568,8 +570,10 @@ function pendientesHoy() {
     L.push({ k: `job:${j.id}`, barra: `var(${COL_TIPO[j.job_type] || '--mut'})`, tit: `${TIPO[j.job_type] || j.job_type} · ${lugar(j) || j.client_name || '—'}`, sub: `${j.job_date === HOYS ? 'Hoy' : 'Mañana'}${j.start_time ? ' · ' + hora(j.start_time) : ''}`, pill: '<span class="pill est-mal">Sin encargado</span>', acc: `<button class="btn-suave sm" data-cjob="${esc(j.id)}">Asignar</button>` });
   for (const m of (D.banco?.movs || []).filter((x) => x.clasif === 'pendiente'))
     L.push({ k: `mov:${m.id}`, ico: '<svg class="i"><use href="#i-finanzas"/></svg>', tit: `${n(m.importe) < 0 ? 'Cargo' : 'Ingreso'} de ${eur(Math.abs(n(m.importe)))} · ${limpio(m.contraparte || m.concepto || '').slice(0, 60)}`, sub: `${m.banco || m.cuenta_nombre || 'Banco'} · ${fechaCorta(m.fecha)}`, acc: '<a class="btn-suave sm" href="#banco">Confirmar</a>' });
-  for (const o of (D.opps || []).filter((x) => ['nueva', 'para_subir'].includes(x.estado)))
-    L.push({ k: `opp:${o.id}`, ico: '<svg class="i"><use href="#i-agentes"/></svg>', tit: o.titulo, sub: `de ${o.agente || 'un agente'} · ${o.estado === 'para_subir' ? 'lista para subir' : 'por decidir'}`, acc: '<a class="btn-suave sm" href="#propuestas">Decidir</a>' });
+  for (const i of pendAg().sort(ordenAg)) {
+    const a = agenteDe(i.agente), decide = ['prop', 'subir'].includes(i.tipo);
+    L.push({ k: `ag:${i.k}`, ico: `<span class="hp-ag" style="--c:${a.c}">${a.i}</span>`, tit: i.titulo, sub: `${a.n} · ${TIPO_AG[i.tipo][0]}`, acc: `<a class="btn-suave sm" href="#agentes?f=${filtroDeAg(i)}" data-agir="${esc(i.k)}">${decide ? 'Decidir' : 'Abrir'}</a>` });
+  }
   return L;
 }
 // ✕ oculta una fila solo hasta mañana
@@ -1890,9 +1894,9 @@ let agenteSel = null, torreFiltro = 'todos';
 const EST_AG = { trabajando: ['Trabajando ahora', 'est-on'], activo: ['Activo', 'est-on'], fallo: ['Su último turno falló', 'p-alta'], espera: ['Aún no ha trabajado', 'est-test'] };
 const ultEj = (clave) => (D.ejecuciones || []).filter((e) => e.agente === clave).sort((x, y) => String(y.inicio).localeCompare(String(x.inicio)))[0];
 const ultFallo = (a) => { const e = ultEj(a.clave); return e && e.estado === 'error' && (!a.ultima_actividad || new Date(e.inicio) > new Date(a.ultima_actividad)) ? e : null; };
-const AG_COL = { director: '#7c5cff', estrategia: '#a855f7', finanzas: '#2a78d6', operaciones: '#16a34a', clientes: '#0d9488', seo: '#f59e0b', marketing: '#ff6a3d', competencia: '#e11d48', desarrollo: '#475569', auditoria: '#0284c7', calidad: '#65a30d', agenda: '#06b6d4', seguridad: '#334155', investigacion: '#c026d3' };
+const AG_COL = { director: '#7c5cff', estrategia: '#a855f7', finanzas: '#2a78d6', operaciones: '#16a34a', clientes: '#0d9488', seo: '#f59e0b', marketing: '#ff6a3d', competencia: '#e11d48', desarrollo: '#475569', auditoria: '#0284c7', calidad: '#65a30d', agenda: '#06b6d4', seguridad: '#334155', investigacion: '#c026d3', diseno: '#db2777' };
 for (const [k, c] of Object.entries(AG_COL)) document.documentElement.style.setProperty(`--ag-${k}`, c);
-const ICO_AG = { director: '👔', estrategia: '♟️', finanzas: '💶', operaciones: '🏗️', clientes: '🤝', seo: '🔎', marketing: '📣', competencia: '🕵️', desarrollo: '🛠️', auditoria: '🔍', calidad: '✅', agenda: '📅', seguridad: '🔒', investigacion: '🧭' };
+const ICO_AG = { director: '👔', estrategia: '♟️', finanzas: '💶', operaciones: '🏗️', clientes: '🤝', seo: '🔎', marketing: '📣', competencia: '🕵️', desarrollo: '🛠️', auditoria: '🔍', calidad: '✅', agenda: '📅', seguridad: '🔒', investigacion: '🧭', diseno: '🎨' };
 const TRAB = { activos: {} }; // lo que dice el servidor local: quién está trabajando ahora mismo
 const haceCuanto = (iso) => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 2 ? 'ahora mismo' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
 function estadoAg(a) { if (TRAB.activos[a.clave] || a.trabajando && TRAB.sinServidor) return 'trabajando'; if (ultFallo(a)) return 'fallo'; if (a.ultima_actividad) return 'activo'; return 'espera'; }
@@ -2068,7 +2072,7 @@ function formEncargo(clave, tema = '', titulo = '') {
   const a = agentes().find((x) => x.clave === clave) || agentePorNombre(clave), nom = a?.nombre || nombreAgente(clave);
   abrirModal(`<h2>Encargar a ${esc(nom)}</h2>
     <form id="encForm" class="form enc-form" style="margin-top:12px"><label class="full">Qué necesitas<textarea id="encTxt" rows="5" maxlength="4000" required placeholder="Ej. Prepárame 3 anuncios de Google para mudanzas en Madrid con presupuesto de 5 € al día">${esc(tema)}</textarea></label>
-    <p class="full enc-nota">Lo hará cuando abras su chat en Claude. La respuesta saldrá en Agentes › Respuestas.</p>
+    <p class="full enc-nota">Lo hará cuando abras su chat en Claude. La respuesta saldrá en Agentes, en el mismo sitio.</p>
     <div class="full row enc-bot"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button type="button" class="btn2" id="encCopiar"><svg class="i"><use href="#i-copiar"/></svg>Copiar para Claude</button><button class="btn">Encargar</button></div></form>`);
   const ta = $('encTxt'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   const guardar = async (copiar) => {
@@ -2077,7 +2081,7 @@ function formEncargo(clave, tema = '', titulo = '') {
       await encargar(a?.clave || clave, t, 'panel', [], titulo ? { titulo } : {});
       if (copiar) { try { await navigator.clipboard.writeText(`${nom}, ${t}`); } catch { /* el navegador no deja copiar */ } }
       cerrarModal(); render();
-      toast(copiar ? `Copiado. Pégaselo a ${nom} en Claude.` : `Apuntado para ${nom}. Pídeselo en Claude.`, false, { texto: 'Ver', hacer: () => { ageTab = 'respuestas'; location.hash = '#respuestas'; } });
+      toast(copiar ? `Copiado. Pégaselo a ${nom} en Claude.` : `Apuntado para ${nom}. Pídeselo en Claude.`, false, { texto: 'Ver', hacer: () => { location.hash = '#agentes?f=resp'; } });
     } catch (err) { toast('No se pudo: ' + errMsg(err), true); }
   };
   $('encForm').onsubmit = (ev) => { ev.preventDefault(); guardar(false); };
@@ -3135,9 +3139,15 @@ async function cargarAvisos() {
 }
 // (4-12-2026) Un aviso que te lleva a un apartado (p. ej. #observaciones) queda leído al entrar en ese apartado,
 // también si llegas desde la notificación del móvil. Antes solo se quitaba abriendo la campana.
+// (rediseño de Agentes) Los avisos con data.id se quitan al abrir su elemento (leerCampanaDe). Los viejos, sin id,
+// se quitan al entrar en su página; todas las rutas viejas de agentes cuentan como la página Agentes.
+const rutaBase = (r) => String(r || '').split('?')[0];
 function leerAvisosRuta() {
-  const h = location.hash || '#inicio';
-  const ids = (D.avisos || []).filter((a) => !a.read_at && a.data?.ruta === h).map((a) => a.id);
+  const h = rutaBase(location.hash || '#inicio'), enAg = view === 'agentes';
+  marcarCampana((D.avisos || []).filter((a) => !a.read_at && !a.data?.id && (rutaBase(a.data?.ruta) === h || (enAg && RUTAS_AG.includes(rutaBase(a.data?.ruta))))).map((a) => a.id));
+}
+function leerCampanaDe(id) { if (id) marcarCampana((D.avisos || []).filter((a) => !a.read_at && (a.data?.id === id || a.data?.trabajo_id === id)).map((a) => a.id)); }
+function marcarCampana(ids) {
   if (!ids.length) return;
   tramo.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => {
     if (error) return console.warn('No se pudieron marcar los avisos como leídos', error);
@@ -3838,37 +3848,124 @@ function vFinanzasHub() {
   const cuerpo = (hubTab === 'banco' ? vBanco() : hubTab === 'inversiones' ? vInversiones() : vFinanzas()).replace('<div class="topbar"><div><h1>', '<div class="topbar sub-top"><div><h2>').replace('</h1>', '</h2>');
   return head('Mi dinero', 'Tu dinero personal: cuentas, gastos e inversiones. Lo de Tramo está en Empresa.') + t + cuerpo;
 }
-const BAND_VISTO = () => localStorage.getItem('cos-bandeja-visto') || '1970';
-function itemsBandeja() {
-  const ops = (D.opps || []).filter((o) => ['nueva', 'aprobada', 'en_ejecucion', 'para_subir', 'publicando'].includes(o.estado) || (o.estado === 'publicada' && Date.now() - new Date(o.updated_at || o.created_at) < 7 * 864e5)).map((o) => ({ tipo: 'propuesta', f: o.created_at, agente: o.agente, o }));
-  const avs = (D.avisosAg || []).filter((x) => !x.archivado).map((x) => ({ tipo: 'info', f: x.created_at, agente: x.agente, x }));
-  const infs = (D.informes || []).filter((r) => !r.archivado).slice(0, 30).map((r) => ({ tipo: 'informe', f: r.created_at, agente: r.agente, r }));
-  return [...ops, ...avs, ...infs].sort((x, y) => y.f.localeCompare(x.f));
-}
-const nuevosBandeja = () => itemsBandeja().filter((i) => i.f > BAND_VISTO()).length;
-const nuevasObs = () => itemsBandeja().filter((i) => i.tipo !== 'propuesta' && i.f > BAND_VISTO()).length;
+// ================= AGENTES: una sola bandeja «Para ti» (rediseño de Diseño, 4-12-2026) =================
+// Todo lo de los agentes en una lista: espera tu sí → nuevo → visto. Nuevo pasa a Visto al abrirlo y a Hecho con el botón.
+// Una sola cuenta (pendientesAgentes, comun/pendientes.js) para el menú, Inicio y el móvil.
+let agFiltro = 'todo', agAbierto = null, agSel = null, agBorrador = '', agHechosAb = false, agQueAb = false;
+const datosAg = () => ({ opps: D.opps || [], avisos: D.avisosAg || [], informes: D.informes || [], encargos: D.encargos || [] });
+const pendAg = () => pendientesAgentes(datosAg());
 const porDecidir = () => (D.opps || []).filter((o) => ['nueva', 'para_subir'].includes(o.estado)).length;
-function vAgentes() {
-  const t = subtabs(ageTab, [['mejorar', 'Decides tú', porDecidir(), 'propuestas'], ['obs', 'Te informan', sinLeerInf(), 'observaciones'], ['respuestas', 'Respuestas', respEsperando(), 'respuestas']]);
-  const cuerpo = ageTab === 'obs' ? vTeInforman() : ageTab === 'respuestas' ? vRespuestas() : vDecides();
-  return `${srcErr('central')}${head('Agentes', 'Lo que te proponen, lo que te cuentan y lo que te han contestado. Trabajan cuando abres su chat en Claude.')}${t}${cuerpo}`;
+const FILTRO_AG = { todo: 'todo', prop: 'prop', av: 'av', inf: 'inf', resp: 'resp', propuestas: 'prop', avisos: 'av', informes: 'inf', respuestas: 'resp' };
+const filtroDeAg = (i) => (['prop', 'subir', 'marcha'].includes(i.tipo) ? 'prop' : i.tipo === 'urg' ? 'av' : i.tipo === 'esp' ? 'resp' : i.tipo);
+const AG_QUE = [['🤖 Agente', 'Un ayudante especializado (SEO, Finanzas, Marketing…). Trabaja cuando le abres su chat en Claude.'], ['💡 Propuesta', 'Quiere cambiar algo y necesita tu sí. Tú: <b>Sí</b>, <b>No</b> o <b>Hablarlo</b>.'], ['🔔 Aviso', 'Te cuenta algo que ha visto. Tú: leerlo y pulsar <b>Entendido</b>.'], ['📄 Informe', 'Un análisis largo para leer con calma. Tú: leerlo y pulsar <b>Hecho</b>.'], ['💬 Respuesta', 'Lo que te contestó a algo que le pediste. Tú: <b>Hecho</b> o <b>Seguir hablando</b>.'], ['✍️ Encargo', 'Algo que tú le pides. Lo escribes arriba y lo copias en su chat de Claude.']];
+function tarjetaAg(i) {
+  const a = agenteDe(i.agente), [et, cls, queEs] = TIPO_AG[i.tipo], hecho = i.estado === 'hecho', ab = agAbierto === i.k, x = i.x;
+  const hablar = (txt, tema) => `<button class="btn2 sm" data-agpide="${esc(a.k)}" data-tema="${esc(tema)}">${esc(txt)}</button>`;
+  let det = '', acc = '';
+  if (i.tabla === 'cos_oportunidades') {
+    const dato = (l, v) => (v ? `<span><b>${l}:</b> ${esc(v)}</span>` : '');
+    det = `<p>${esc(limpio(i.texto).slice(0, 700))}</p>${x.accion ? `<p><b>Qué haría:</b> ${esc(x.accion)}</p>` : ''}<div class="agb-datos xs mut">${dato('Beneficio', x.beneficio)}${dato('Coste', x.coste)}${dato('Riesgo', x.riesgo)}${x.web && WEB_OPP[x.web] ? dato('Web', WEB_OPP[x.web]) : ''}</div>`;
+    const tema = `Sobre tu propuesta «${i.titulo}»: `, ver = `<button class="btn-enlace" data-oppver="${esc(i.id)}">Ver todo</button>`;
+    acc = i.tipo === 'prop' && !hecho ? `<button class="btn sm" data-opp="${esc(i.id)}:aprobada">Sí, adelante</button><button class="btn2 sm" data-opp="${esc(i.id)}:rechazada">No</button>${hablar(`Hablarlo con ${a.n}`, tema)}${ver}`
+      : i.tipo === 'subir' ? `<button class="btn sm" data-opp="${esc(i.id)}:publicando">Subir a la web</button>${hablar(`Hablarlo con ${a.n}`, tema)}${ver}` : `${hablar(`Encargar algo a ${a.n}`, tema)}${ver}`;
+  } else if (i.tabla === 'cos_encargos') {
+    det = `<div class="xs mut">Lo que pediste</div><p class="agb-pre">${esc(String(i.texto).slice(0, 1500))}</p>${i.respuesta ? `<div class="xs mut">Lo que te contestó</div><div class="resp-txt">${mdLite(i.respuesta)}</div>` : '<p class="mut">Aún no ha contestado. Ábrele su chat en Claude y pídeselo.</p>'}`;
+    acc = hecho ? `<button class="btn2 sm" data-agdeshecho="${esc(i.k)}">Volver a la lista</button>` : i.tipo === 'esp' ? `<button class="btn sm" data-agcopia="${esc(i.k)}">Copiar para Claude</button>` : `<button class="btn sm" data-aghecho="${esc(i.k)}">Hecho</button>${hablar('Seguir hablando', `Sobre «${i.titulo}»: `)}`;
+  } else {
+    det = i.tipo === 'inf' ? `<p>${esc(i.texto)}</p>` : `<p class="agb-pre">${esc(i.texto)}</p>${x.fuente ? `<div class="xs mut">Fuente: ${esc(x.fuente)}</div>` : ''}`;
+    const tema = `Sobre tu ${i.tipo === 'inf' ? 'informe' : 'aviso'} «${i.titulo}»: `;
+    acc = hecho ? `${i.tipo === 'inf' ? `<button class="btn2 sm" data-inf="${esc(i.id)}">Leer entero</button>` : ''}<button class="btn2 sm" data-agdeshecho="${esc(i.k)}">Volver a la lista</button>`
+      : i.tipo === 'inf' ? `<button class="btn sm" data-inf="${esc(i.id)}">Leer entero</button><button class="btn2 sm" data-aghecho="${esc(i.k)}">Hecho</button>${hablar(`Encargar algo a ${a.n}`, tema)}`
+      : `<button class="btn sm" data-aghecho="${esc(i.k)}">Entendido</button>${hablar(`Encargar algo a ${a.n}`, tema)}`;
+  }
+  const est = hecho ? 'Hecho' : i.tipo === 'marcha' ? 'En marcha' : ['prop', 'subir'].includes(i.tipo) ? 'Por decidir' : i.estado === 'nuevo' ? '<b class="agb-nuevo">Nuevo</b>' : 'Visto';
+  return `<article class="agb-it${i.estado === 'nuevo' ? ' nuevo' : ''}${hecho ? ' hecho' : ''}">
+    <button class="agb-cab" data-agabre="${esc(i.k)}" aria-expanded="${ab}"><span class="agb-av" style="--c:${a.c}" aria-hidden="true">${a.i}</span>
+      <span class="agb-tx"><span class="agb-t">${esc(i.titulo || 'Sin título')}</span><span class="agb-m">${esc(a.n)} · ${esc(haceCuanto(i.fecha))} · ${est}</span></span>
+      <span class="pill agb-p ${cls}">${et}</span></button>
+    ${ab ? `<div class="agb-det"><div class="agb-quees">${queEs}</div>${det}<div class="agb-acc">${acc}</div></div>` : ''}
+  </article>`;
 }
+function vAgentes() {
+  const T = bandejaAgentes(datosAg()), deAg = (i) => !agSel || i.agente === agSel;
+  const vivos = T.filter((i) => i.estado !== 'hecho' && deAg(i)), hechos = T.filter((i) => i.estado === 'hecho' && deAg(i)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const L = vivos.filter((i) => enFiltro(agFiltro, i)).sort(ordenAg);
+  let lista = '', g = -1;
+  for (const i of L) { if (grupoAg(i) !== g) { g = grupoAg(i); lista += `<div class="agb-grupo">${GRUPOS_AG[g]}</div>`; } lista += tarjetaAg(i); }
+  const sel = agSel ? agenteDe(agSel) : null;
+  const ags = AGENTES15.map((x) => `<button type="button" class="agb-ag" style="--c:${x.c}" data-agpick="${x.k}" aria-pressed="${agSel === x.k}" title="${esc(x.d)}"><i>${x.i}</i>${esc(x.n)}</button>`).join('');
+  const recos = (D.mejoras || []).filter((m) => m.estado === 'pendiente');
+  const viejas = recos.length ? `<section class="card mt recos-v"><div class="card-h"><div><h2>Recomendaciones antiguas</h2><div class="sub">Esta sección ya no existe. Revísalas una sola vez: pásala a propuesta o ciérrala.</div></div></div>
+    <div class="list">${recos.map((m) => `<div class="item" style="align-items:flex-start"><div class="grow"><b class="sm">${esc(m.titulo)}</b><div class="xs mut">${esc(m.area || '')}${m.detalle ? ' · ' + esc(limpio(m.detalle).slice(0, 160)) : ''}</div></div><div class="row" style="gap:8px;flex:none"><button class="btn2 sm" data-recov="${esc(m.id)}:cerrar">Cerrar</button><button class="btn2 sm" data-recov="${esc(m.id)}:propuesta">Pasar a propuesta</button></div></div>`).join('')}</div></section>` : '';
+  return `${srcErr('central')}${head('Agentes', 'Tus ayudantes te proponen cambios, te avisan de lo que ven y contestan lo que les pides. Aquí está todo lo suyo, en una sola lista.', `<button class="btn2" data-agque aria-expanded="${agQueAb}" aria-controls="agQue">¿Qué es cada cosa?</button>`)}
+  ${agQueAb ? `<section class="card agb-que" id="agQue"><table>${AG_QUE.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></section>` : ''}
+  <section class="card agb-enc" aria-labelledby="agEncT"><h2 id="agEncT">Pídele algo a un agente</h2>
+    <div class="agb-ags" role="group" aria-label="Elige agente (también filtra la lista)">${ags}</div>
+    <p class="agb-q">${sel ? `<b>${esc(sel.n)}</b>: ${esc(sel.d)}. La lista muestra solo lo suyo. <button class="btn-enlace" data-agpick="">Ver todos</button>` : '<b>Director</b>: si no sabes a quién pedírselo, él lo reparte. Pulsa un agente para pedírselo a él y ver solo lo suyo.'}</p>
+    <form class="agb-f" id="agEncF"><label for="agEncTxt" class="vh">Qué le pides</label><textarea id="agEncTxt" rows="2" maxlength="4000" placeholder="Por ejemplo: ¿por qué han bajado las visitas de Mudanzas360 esta semana?">${esc(agBorrador)}</textarea><button class="btn">Encargar</button></form>
+  </section>
+  <div class="agb-filtros" role="group" aria-label="Filtrar">${FILTROS_AG.map(([k, l]) => `<button type="button" class="agb-chip" data-agf="${k}" aria-pressed="${agFiltro === k}">${l} <span class="c">${vivos.filter((i) => enFiltro(k, i)).length}</span></button>`).join('')}</div>
+  <div class="agb-lista" aria-live="polite">${lista || `<section class="card agb-vacio"><b>Todo al día ✓</b>No tienes nada pendiente de ${sel ? esc(sel.n) : 'tus agentes'}${agFiltro === 'todo' ? '' : ' en este apartado'}.</section>`}</div>
+  <details class="agb-hechos"${agHechosAb ? ' open' : ''}><summary>Hecho y archivado (30 días) · ${hechos.length}</summary><div class="agb-lista" style="margin-top:8px">${hechos.map(tarjetaAg).join('') || '<div class="agb-vacio">Nada todavía.</div>'}</div></details>${viejas}`;
+}
+const itemAg = (k) => bandejaAgentes(datosAg()).find((x) => x.k === k);
+// Al abrir: deja de ser Nuevo (leido = true) y se quitan sus avisos de la campana
+async function verAg(i) {
+  leerCampanaDe(i.id);
+  if (i.estado !== 'nuevo' || !i.ids?.length) return;
+  const filas = i.tabla === 'cos_encargos' ? i.items.filter((x) => i.ids.includes(x.id)) : [i.x];
+  filas.forEach((x) => { x.leido = true; });
+  const { error } = await tramo.from(i.tabla).update({ leido: true }).in('id', i.ids);
+  if (error) { filas.forEach((x) => { x.leido = false; }); toast('No se pudo marcar como visto: ' + errMsg(error), true); }
+  render();
+}
+// Hecho: avisos e informes se archivan; las respuestas cierran su conversación. Se puede deshacer.
+async function hechoAg(i, si = true) {
+  const cambio = i.tabla === 'cos_encargos' ? (si ? { cerrada: true } : { cerrada: false }) : (si ? { archivado: true, leido: true } : { archivado: false });
+  const { error } = await tramo.from(i.tabla).update(cambio).eq('id', i.id);
+  if (error) return toast('No se ha guardado: ' + errMsg(error), true);
+  Object.assign(i.x, cambio);
+  if (si && i.tabla === 'cos_encargos' && i.ids?.length) { i.items.forEach((x) => { x.leido = true; }); tramo.from('cos_encargos').update({ leido: true }).in('id', i.ids).then(() => {}); }
+  if (si) leerCampanaDe(i.id);
+  if (agAbierto === i.k) agAbierto = null;
+  render();
+  if (si) toast(i.tipo === 'av' || i.tipo === 'urg' ? 'Entendido.' : 'Hecho.', false, { texto: 'Deshacer', hacer: () => hechoAg(i, false) });
+  else toast('Ha vuelto a la lista.');
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'agEncTxt') agBorrador = e.target.value; });
+document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('agb-hechos')) agHechosAb = e.target.open; }, true);
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'agEncF') return;
+  e.preventDefault();
+  const ta = $('agEncTxt'), t = ta.value.trim(), a = agenteDe(agSel || 'director');
+  if (t.length < 3) { ta.focus(); return toast('Escribe qué le pides.', true); }
+  const b = e.target.querySelector('button'); b.disabled = true;
+  try { await encargar(a.k, t, 'panel', [], { titulo: t.slice(0, 90) }); }
+  catch (err) { b.disabled = false; return toast('No se pudo: ' + errMsg(err), true); }
+  agBorrador = ''; agFiltro = 'todo';
+  try { await navigator.clipboard.writeText(`${a.n}, ${t}`); } catch { /* el navegador no deja copiar */ }
+  render(); toast(`Apuntado y copiado. Pégalo en el chat de ${a.n} en Claude.`);
+});
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-agque]')) { agQueAb = !agQueAb; return render(); }
+  const pk = e.target.closest('[data-agpick]'); if (pk) { const k = pk.dataset.agpick; agSel = !k || agSel === k ? null : k; render(); $('agEncTxt')?.focus(); return; }
+  const f = e.target.closest('[data-agf]'); if (f) { agFiltro = f.dataset.agf; return render(); }
+  const ab = e.target.closest('[data-agabre]');
+  if (ab) { const k = ab.dataset.agabre; agAbierto = agAbierto === k ? null : k; const i = itemAg(k); if (i && agAbierto) verAg(i); return render(); }
+  const h = e.target.closest('[data-aghecho]'); if (h) { const i = itemAg(h.dataset.aghecho); if (i) return hechoAg(i, true); return; }
+  const dh = e.target.closest('[data-agdeshecho]'); if (dh) { const i = itemAg(dh.dataset.agdeshecho); if (i) return hechoAg(i, false); return; }
+  const cp = e.target.closest('[data-agcopia]');
+  if (cp) { const i = itemAg(cp.dataset.agcopia); if (!i) return; const a = agenteDe(i.agente); try { await navigator.clipboard.writeText(`${a.n}, ${i.texto}`); toast(`Copiado. Pégalo en el chat de ${a.n} en Claude.`); } catch { toast('El navegador no deja copiar.', true); } return; }
+  const pd = e.target.closest('[data-agpide]');
+  if (pd) { agSel = pd.dataset.agpide; agBorrador = pd.dataset.tema || ''; if (view !== 'agentes') { location.hash = '#agentes'; return; } render(); const ta = $('agEncTxt'); if (ta) { ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } return; }
+  const ir = e.target.closest('[data-agir]'); if (ir) { agAbierto = ir.dataset.agir; agSel = null; const i = itemAg(agAbierto); if (i) verAg(i); return; }
+  const rv = e.target.closest('[data-recov]'); if (rv) { const [id, q] = rv.dataset.recov.split(':'); return recoVieja(id, q); }
+  const rc = e.target.closest('[data-recuperar]'); if (rc) { const [tabla, id] = rc.dataset.recuperar.split(':'); return archivarInf(tabla, id, false); }
+});
 const vacio = (ic, tit, linea, boton = '') => `<div class="vacio"><span class="vacio-ic"><svg class="i"><use href="#${ic}"/></svg></span><b>${esc(tit)}</b><span>${esc(linea)}</span>${boton}</div>`;
 const chipsF = (attr, act, items) => `<div class="tabs chips-f" role="group">${items.map(([k, l, c]) => `<button data-${attr}="${k}" class="${act === k ? 'on' : ''}" aria-pressed="${act === k}">${l}${c != null ? ` <span class="mut num">${c}</span>` : ''}</button>`).join('')}</div>`;
 const quienAg = (ag) => { const a = agentePorNombre(ag); return `<span class="ag-q">${ICO_AG[a?.clave] || '🤖'} ${esc(a?.nombre || ag || 'Sistema')}</span>`; };
 
-// --- Decides tú: propuestas (antes «Por mejorar»)
-let decFiltro = 'decidir';
-function vDecides() {
-  const O = D.opps || [];
-  const G = { decidir: O.filter((o) => ['nueva', 'para_subir'].includes(o.estado)), marcha: O.filter((o) => ['aprobada', 'en_ejecucion', 'publicando'].includes(o.estado)), cerradas: O.filter((o) => ['hecha', 'publicada', 'rechazada', 'cancelada', 'fallida'].includes(o.estado)) };
-  const L = G[decFiltro] || G.decidir;
-  const recos = (D.mejoras || []).filter((m) => m.estado === 'pendiente');
-  const viejas = recos.length && decFiltro === 'decidir' ? `<section class="card mt recos-v"><div class="card-h"><div><h2>Recomendaciones antiguas</h2><div class="sub">Esta sección ya no existe. Revísalas una sola vez: pásala a propuesta o ciérrala.</div></div></div>
-    <div class="list">${recos.map((m) => `<div class="item" style="align-items:flex-start"><div class="grow"><b class="sm">${esc(m.titulo)}</b><div class="xs mut">${esc(m.area || '')}${m.detalle ? ' · ' + esc(limpio(m.detalle).slice(0, 160)) : ''}</div></div><div class="row" style="gap:8px;flex:none"><button class="btn2 sm" data-recov="${esc(m.id)}:cerrar">Cerrar</button><button class="btn2 sm" data-recov="${esc(m.id)}:propuesta">Pasar a propuesta</button></div></div>`).join('')}</div></section>` : '';
-  return `${chipsF('decf', decFiltro, [['decidir', 'Por decidir', G.decidir.length], ['marcha', 'En marcha', G.marcha.length], ['cerradas', 'Cerradas', G.cerradas.length]])}
-  ${L.length ? `<div class="grid g2 opp-grid">${L.map(oppHTML).join('')}</div>` : `<section class="card">${decFiltro === 'decidir' ? vacio('i-check', 'Nada por decidir', 'Las propuestas de los agentes aparecerán aquí.') : vacio('i-agentes', 'Nada aquí', 'No hay propuestas en este apartado.')}</section>`}${viejas}`;
-}
 async function recoVieja(id, que) {
   const m = (D.mejoras || []).find((x) => x.id === id); if (!m) return;
   if (que === 'propuesta') {
@@ -3883,102 +3980,14 @@ async function recoVieja(id, que) {
   m.estado = nuevo; toast(que === 'propuesta' ? 'Pasada a propuesta.' : 'Cerrada.'); render();
 }
 
-// --- Te informan: avisos e informes (antes «Observaciones»), R6
-let infFiltro = 'nuevos', avAbierto = null;
-const HACE30 = () => new Date(Date.now() - 30 * 864e5).toISOString();
-const sinLeerInf = () => (D.avisosAg || []).filter((x) => !x.leido && !x.archivado).length + (D.informes || []).filter((r) => !r.leido && !r.archivado).length;
-function vTeInforman() {
-  const arch = infFiltro === 'archivados', d30 = HACE30();
-  const L = [...(D.avisosAg || []).map((x) => ({ tipo: 'info', f: x.created_at, x, tabla: 'cos_avisos' })), ...(D.informes || []).map((x) => ({ tipo: 'informe', f: x.created_at, x, tabla: 'cos_informes' }))]
-    .filter((i) => (arch ? i.x.archivado && i.f >= d30 : !i.x.archivado)).sort((a, b) => b.f.localeCompare(a.f));
-  const nArch = [...(D.avisosAg || []), ...(D.informes || [])].filter((x) => x.archivado && x.created_at >= d30).length;
-  const NIVEL = { urgente: ['Urgente', 'est-mal'], atencion: ['Atención', 'est-atencion'] };
-  const fila = (i) => {
-    const x = i.x, a = agentePorNombre(x.agente), nom = a?.nombre || x.agente || 'el Director';
-    const [nv, cls] = i.tipo === 'informe' ? ['Informe', 'est-neutro'] : NIVEL[x.nivel] || ['Información', 'est-info'];
-    const abierto = avAbierto === x.id;
-    const cuerpo = i.tipo === 'info' && abierto && x.texto ? `<p class="sm inf-txt">${esc(x.texto)}</p>` : '';
-    return `<div class="inf-it${x.leido ? '' : ' sin-leer'}">
-      <button class="inf-cab" data-infabre="${i.tipo}:${esc(x.id)}" aria-expanded="${abierto}"><span class="pill ${cls}">${nv}</span><span class="grow"><b>${esc(x.titulo)}</b><span class="xs mut">${quienAg(x.agente)} · ${esc(fechaHora(i.f))}${x.fuente ? ' · ' + esc(x.fuente) : ''}</span></span></button>
-      ${cuerpo}${i.tipo === 'informe' && x.resumen ? `<p class="sm mut inf-txt">${esc(x.resumen)}</p>` : ''}
-      <div class="inf-acc"><button class="btn2 sm" data-chat="${esc(a?.clave || 'director')}" data-tema="${esc(`Sobre tu ${i.tipo === 'informe' ? 'informe' : 'aviso'} «${x.titulo}»: `)}"><svg class="i"><use href="#i-agentes"/></svg>Encargar a ${esc(nom)}</button>${arch ? `<button class="btn2 sm" data-recuperar="${i.tabla}:${esc(x.id)}">Recuperar</button>` : `<button class="btn2 sm" data-archivar="${i.tabla}:${esc(x.id)}"><svg class="i"><use href="#i-archivar"/></svg>Archivar</button>`}</div>
-    </div>`;
-  };
-  return `${chipsF('inff', infFiltro, [['nuevos', 'Nuevos', null], ['archivados', 'Archivados (30 días)', nArch]])}
-  ${L.length ? `<section class="card inf-lista">${L.map(fila).join('')}</section>` : `<section class="card">${arch ? vacio('i-archivar', 'Nada archivado', 'Lo que archives en los últimos 30 días saldrá aquí.') : vacio('i-agentes', 'Nada nuevo', 'Cuando un agente te deje un aviso o un informe, saldrá aquí.', '<button class="btn2" data-inff="archivados">Ver archivados</button>')}</section>`}`;
-}
 async function marcarLeido(tabla, x) { if (x.leido) return; x.leido = true; const { error } = await tramo.from(tabla).update({ leido: true }).eq('id', x.id); if (error) { x.leido = false; toast('No se pudo marcar como leído: ' + errMsg(error), true); } }
-
-// --- Respuestas (nueva): lo que pediste y lo que te contestaron, R3
-let respFiltro = 'todas', respAbierta = null;
 const ENC_ESPERA = ['pendiente', 'en_curso', 'esperando_aprobacion', 'cambios'];
-const estResp = (e) => (e.estado === 'hecho' ? ['Respondida', 'est-bien'] : ['rechazado', 'descartado'].includes(e.estado) ? ['Rechazada', 'est-neutro'] : ['Esperando en Claude', 'est-info']);
-const respuestas = () => (D.encargos || []).filter((e) => !e.padre_id && e.origen !== 'agente');
-const respEsperando = () => respuestas().filter((e) => ENC_ESPERA.includes(e.estado)).length;
-function vRespuestas() {
-  const T = respuestas(), esp = T.filter((e) => ENC_ESPERA.includes(e.estado)), hech = T.filter((e) => e.estado === 'hecho');
-  const L = respFiltro === 'esperando' ? esp : respFiltro === 'respondidas' ? hech : T;
-  const dos = Date.now() - 2 * 864e5;
-  const fila = (e) => {
-    const [et, cls] = estResp(e), abierto = respAbierta === e.id;
-    const tarde = ENC_ESPERA.includes(e.estado) && new Date(e.created_at) < dos ? `<span class="xs resp-tarde">Esperando desde el ${esc(new Date(e.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }))}</span>` : `<span class="xs mut">${esc(fechaHora(e.created_at))}</span>`;
-    return `<div class="resp-it${abierto ? ' abierta' : ''}${e.respuesta && !e.leido ? ' sin-leer' : ''}">
-      <button class="resp-cab" data-respabre="${esc(e.id)}" aria-expanded="${abierto}">${quienAg(e.agente)}<span class="grow"><b>${esc(e.titulo || limpio(e.texto).slice(0, 90))}</b>${tarde}</span><span class="pill ${cls}">${et}</span></button>
-      ${abierto ? `<div class="resp-det"><div class="xs mut">Lo que pediste</div><p class="sm mut" style="white-space:pre-wrap">${esc(e.texto)}</p>
-        ${e.respuesta ? `<div class="xs mut">Lo que te contestó${e.terminado_at ? ' · ' + esc(fechaHora(e.terminado_at)) : ''}</div><div class="resp-txt">${mdLite(e.respuesta)}</div>` : '<p class="sm mut">Aún no ha contestado. Ábrele su chat en Claude y pídeselo.</p>'}</div>` : ''}
-    </div>`;
-  };
-  return `${chipsF('respf', respFiltro, [['todas', 'Todas', T.length], ['esperando', 'Esperando', esp.length], ['respondidas', 'Respondidas', hech.length]])}
-  ${L.length ? `<section class="card resp-lista">${L.map(fila).join('')}</section>` : `<section class="card">${vacio('i-agentes', 'Aún no has encargado nada', 'Usa «Encargar» en cualquier sección y aquí verás la respuesta.')}</section>`}`;
-}
-document.addEventListener('click', async (e) => {
-  const f = e.target.closest('[data-decf],[data-inff],[data-respf]');
-  if (f) { if (f.dataset.decf) decFiltro = f.dataset.decf; if (f.dataset.inff) { infFiltro = f.dataset.inff; avAbierto = null; } if (f.dataset.respf) respFiltro = f.dataset.respf; if (f.dataset.inff && view !== 'agentes') location.hash = '#observaciones'; return render(); }
-  const rv = e.target.closest('[data-recov]'); if (rv) { const [id, q] = rv.dataset.recov.split(':'); return recoVieja(id, q); }
-  const ia = e.target.closest('[data-infabre]');
-  if (ia) {
-    const [tipo, id] = ia.dataset.infabre.split(':');
-    if (tipo === 'informe') return abrirInforme(id);
-    const x = (D.avisosAg || []).find((y) => y.id === id); if (!x) return;
-    avAbierto = avAbierto === id ? null : id; render(); marcarLeido('cos_avisos', x).then(() => render()); return;
-  }
-  const ra = e.target.closest('[data-respabre]');
-  if (ra) {
-    const id = ra.dataset.respabre; respAbierta = respAbierta === id ? null : id;
-    const x = (D.encargos || []).find((y) => y.id === id);
-    if (x && x.respuesta && !x.leido) { x.leido = true; tramo.from('cos_encargos').update({ leido: true }).eq('id', id).then(() => {}); }
-    return render();
-  }
-  const rc = e.target.closest('[data-recuperar]');
-  if (rc) { const [tabla, id] = rc.dataset.recuperar.split(':'); return archivarInf(tabla, id, false); }
-});
 async function archivarInf(tabla, id, archivar = true) {
   const cambio = archivar ? { archivado: true, leido: true } : { archivado: false };
   const { error } = await tramo.from(tabla).update(cambio).eq('id', id); if (error) return toast(errMsg(error), true);
   const x = ((tabla === 'cos_avisos' ? D.avisosAg : D.informes) || []).find((y) => y.id === id); if (x) Object.assign(x, cambio);
   render();
   if (archivar) toast('Archivado.', false, { texto: 'Deshacer', hacer: () => archivarInf(tabla, id, false) }); else toast('Recuperado.');
-}
-let bandFiltro = 'todo';
-function vBandeja() {
-  const mej = ageTab === 'mejorar', visto = BAND_VISTO(), L = itemsBandeja().filter((i) => mej ? i.tipo === 'propuesta' : i.tipo !== 'propuesta');
-  if (mej ? !['todo', 'decidir', 'marcha'].includes(bandFiltro) : !['todo', 'info', 'informe'].includes(bandFiltro)) bandFiltro = 'todo';
-  const decide = (i) => i.tipo === 'propuesta' && ['nueva', 'para_subir'].includes(i.o.estado);
-  const filtrado = L.filter((i) => bandFiltro === 'todo' || (bandFiltro === 'decidir' ? decide(i) : bandFiltro === 'marcha' ? i.tipo === 'propuesta' && !decide(i) : i.tipo === bandFiltro));
-  const cnt = (f) => L.filter((i) => (f === 'decidir' ? decide(i) : f === 'marcha' ? i.tipo === 'propuesta' && !decide(i) : i.tipo === f)).length;
-  if (!mej) setTimeout(() => { localStorage.setItem('cos-bandeja-visto', new Date().toISOString()); const b = $('bBand'); if (b) b.hidden = true; const ids = (D.avisosAg || []).filter((x) => !x.leido).map((x) => x.id); if (ids.length) { tramo.from('cos_avisos').update({ leido: true }).in('id', ids).then(() => {}); D.avisosAg.forEach((x) => { x.leido = true; }); } }, 1500);
-  const quien = (ag) => { const c = agentePorNombre(ag)?.clave; return `<span class="bq" style="--c:${AG_COL[c] || '#888'}">${ICO_AG[c] || '🤖'} ${esc(ag || 'Sistema')}</span>`; };
-  const fila = (i) => {
-    const nuevo = i.f > visto ? '<span class="pill est-test">nuevo</span>' : '';
-    if (i.tipo === 'propuesta') return `<div class="band-it prop">${quien(i.agente)}<span class="band-tag t-prop">${i.o.estado === 'nueva' ? '💡 Propuesta · decide tú' : i.o.estado === 'para_subir' ? '🚀 Listo · ¿lo subo?' : '💡 Propuesta · ' + esc(EST_OPP[i.o.estado]?.[0] || i.o.estado)}</span> ${nuevo}${oppHTML(i.o)}</div>`;
-    const acc = (ag, tema, tabla, id) => `<div class="band-acc"><button class="btn sm" data-chat="${esc(agentePorNombre(ag)?.clave || 'director')}" data-tema="${esc(tema)}">💬 Hablarlo con ${esc(agentePorNombre(ag)?.nombre || ag || 'el Director')}</button><button class="btn2 sm" data-archivar="${tabla}:${esc(id)}">Descartar</button></div>`;
-    if (i.tipo === 'info') return `<div class="band-it">${quien(i.agente)}<span class="band-tag t-info">${i.x.nivel === 'urgente' ? '🔴 Urgente' : i.x.nivel === 'atencion' ? '🟠 Atención' : 'ℹ️ Aviso'}</span> ${nuevo}<div class="band-c"><b>${esc(i.x.titulo)}</b>${i.x.texto ? `<p class="sm">${esc(i.x.texto)}</p>` : ''}<div class="xs mut">${esc(fechaHora(i.f))}${i.x.fuente ? ' · ' + esc(i.x.fuente) : ''}</div>${acc(i.agente, `Sobre tu aviso «${i.x.titulo}»: `, 'cos_avisos', i.x.id)}</div></div>`;
-    return `<div class="band-it">${quien(i.agente)}<span class="band-tag t-inf">📄 Informe ${esc(i.r.tipo)}</span> ${nuevo}<div class="band-c"><b>${esc(i.r.titulo)}</b>${i.r.resumen ? `<p class="sm">${esc(i.r.resumen)}</p>` : ''}<div class="row" style="gap:8px"><span class="xs mut">${esc(fechaHora(i.f))}</span><button class="btn2 sm" data-inf="${esc(i.r.id)}">Leer</button></div>${acc(i.agente, `Sobre tu informe «${i.r.titulo}»: `, 'cos_informes', i.r.id)}</div></div>`;
-  };
-  const filtros = mej ? [['todo', 'Todo', L.length], ['decidir', '💡 Por decidir', cnt('decidir')], ['marcha', '🚀 En marcha', cnt('marcha')]] : [['todo', 'Todo', L.length], ['info', 'ℹ️ Avisos', cnt('info')], ['informe', '📄 Informes y análisis', cnt('informe')]];
-  return `${mej ? head('Por mejorar', 'Lo que tus agentes proponen cambiar. Tú decides: aprobar, rechazar o subirlo a la web.') : head('Observaciones', 'Lo que tus agentes te mandan cuando les pides algo: análisis, informes y avisos.')}
-  <div class="tabs" style="margin:6px 0 14px;flex-wrap:wrap">${filtros.map(([k, l, c]) => `<button data-bandf="${k}" class="${bandFiltro === k ? 'on' : ''}">${l} <span class="mut num">${c}</span></button>`).join('')}</div>
-  <div class="band">${filtrado.map(fila).join('') || `<section class="card"><div class="empty">${mej ? 'Nada por decidir ahora mismo.' : 'Nada nuevo. Cuando le pidas algo a un agente, su resultado llega aquí.'}</div></section>`}</div>`;
 }
 
 // ================= TUS PEDIDOS: cada cosa que pides a un agente es una conversación (lo que pediste, lo que respondió y qué hacer después) =================
@@ -4006,13 +4015,12 @@ function hilos() {
     return g;
   }).sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
-const trabajosNuevos = () => { const v = localStorage.getItem('chat-visto') || ''; return hilos().filter((g) => g.mio && (g.nuevo || g.espera) && g.items.some((x) => x.respuesta && !x.leido && String(x.terminado_at || x.updated_at || '') > v)); };
-async function recargarTrabajos() { const { data } = await tramo.from('cos_encargos').select('*').order('created_at', { ascending: false }).limit(200); if (data) { D.encargos = data; if (view === 'agentes' && ageTab === 'pedidos') render(); else void 0; } }
+async function recargarTrabajos() { const { data } = await tramo.from('cos_encargos').select('*').order('created_at', { ascending: false }).limit(200); if (data) { D.encargos = data; if (view === 'agentes') render(); } }
 function abrirTrabajo(id) {
   const L = D.encargos || [], M = Object.fromEntries(L.map((x) => [x.id, x])), e = M[id];
-  respAbierta = e ? raizDe(e, M).id : id; respFiltro = 'todas'; ageTab = 'respuestas';
-  const x = e && raizDe(e, M); if (x && x.respuesta && !x.leido) { x.leido = true; tramo.from('cos_encargos').update({ leido: true }).eq('id', x.id).then(() => {}); }
-  if (location.hash !== '#respuestas') location.hash = '#respuestas'; else render();
+  agFiltro = 'resp'; agSel = null; agAbierto = `enc:${e ? raizDe(e, M).id : id}`;
+  const i = itemAg(agAbierto); if (i) verAg(i);
+  if (location.hash.split('?')[0] !== '#agentes') location.hash = '#agentes?f=resp'; else render();
 }
 function filaPedido(g) {
   const r = g.raiz, quien = g.ultResp ? g.ultResp.agente : r.agente;
@@ -4092,7 +4100,6 @@ function chatHiloHTML(c) {
   return { html: html || `<div class="empty" style="margin:auto">Aún no has hablado con ${esc(a.nombre)}. Escríbele abajo: se pone a trabajar al momento.</div>`, ult, abierta };
 }
 function vTrabajosAg() {
-  localStorage.setItem('chat-visto', new Date().toISOString());
   const C = chatDatos();
   if (!chatAg || !C.some((c) => c.a.clave === chatAg)) chatAg = (C.find((c) => c.noLeido || c.trabaja) || C.find((c) => c.items.length) || C[0])?.a.clave;
   const c = C.find((x) => x.a.clave === chatAg);
@@ -4209,7 +4216,6 @@ function vRecos() {
   </article>`; }).join('') || '<section class="card"><div class="empty">No hay recomendaciones pendientes. 👌</div></section>'}</div>`;
 }
 document.addEventListener('click', async (e) => {
-  const f = e.target.closest('[data-bandf]'); if (f) { bandFiltro = f.dataset.bandf; return render(); }
   const r = e.target.closest('[data-reco]');
   if (r) { const m = D.mejoras.find((x) => x.id === r.dataset.reco); if (!m) return;
     if (m.encargo && m.agente) { try { await encargar(m.agente, m.encargo, 'panel'); await tramo.from('cos_mejoras').update({ estado: 'en_curso', updated_at: new Date().toISOString() }).eq('id', m.id); m.estado = 'en_curso'; ponerATrabajar(m.agente); } catch (err) { toast('No se pudo: ' + errMsg(err), true); } return render(); }
@@ -4248,7 +4254,7 @@ function render() {
   // (3-12-2026) Los números del menú cuentan solo lo NUEVO que aún no has visto: al entrar en el apartado se quitan.
   // (paso 4, R12) Los globos cuentan lo PENDIENTE: bajan solo cuando lo resuelves
   globo('bSol', D.requests.filter((r) => !r.reviewed_at).length, 'Solicitudes sin contestar');
-  globo('bAge', porDecidir() + sinLeerInf(), 'Propuestas por decidir y avisos sin leer');
+  globo('bAge', pendAg().length, 'Cosas nuevas de tus agentes y propuestas por decidir');
   globo('bTra', D.jobs.filter((j) => j.job_date >= HOYS && j.job_date <= dAdd(HOYS, 6) && ['confirmado', 'en_curso', 'pendiente_revision'].includes(j.status) && sinEncargado(j)).length, 'Trabajos sin encargado esta semana');
   globo('bCal', D.jobs.filter((j) => j.job_date >= HOYS && j.status === 'pendiente_revision').length, 'Trabajos por confirmar');
   globo('bBan', (D.banco?.movs || []).filter((x) => x.clasif === 'pendiente').length, 'Movimientos por clasificar');
@@ -4260,7 +4266,9 @@ function render() {
   if (D.cargando) { $('main').innerHTML = esqueleto(); return; }
   try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); } catch (e) { console.error(e); $('main').innerHTML = errorCaja('Esta sección no se ha podido mostrar.', e.message, 'redibujar'); }
 }
-function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else ageTab = tab; v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') ageTab = 'mejorar'; view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); leerAvisosRuta(); }
+function ruta() {
+  let [v, q] = location.hash.slice(1).split('?');
+  if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else { ageTab = tab; agFiltro = { mejorar: 'prop', respuestas: 'resp' }[tab] || 'todo'; } v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') { ageTab = 'mejorar'; agFiltro = FILTRO_AG[new URLSearchParams(q || '').get('f')] || 'todo'; } view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); leerAvisosRuta(); }
 addEventListener('hashchange', ruta);
 // Tema claro / oscuro (claro por defecto, se recuerda en este navegador)
 function ponerTema(oscuro) {

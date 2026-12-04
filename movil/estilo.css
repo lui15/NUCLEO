@@ -172,3 +172,11 @@ html.dark .tabs button b { background: var(--acc); color: #131418; }
 html.dark .toast button { color: #c2410c; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 html.dark .toast.bad { color: #131418; }
+
+/* Bandeja de agentes (4-12-2026) */
+.ag-chips { flex-wrap: wrap; }
+.ag-chips button { min-height: 40px; }
+.ag-nuevo { color: var(--acc-txt); }
+.card.ag-hecho { opacity: .72; }
+.ag-hechos { margin-top: 18px; }
+.ag-hechos summary { cursor: pointer; font-weight: 700; color: var(--mut); padding: 10px 2px; min-height: 44px; }

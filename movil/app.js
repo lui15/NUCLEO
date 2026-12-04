@@ -5,6 +5,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
+import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -198,42 +199,66 @@ function vHablar() {
     </div>
   </section>`;
 }
-const D = { informes: [], avisos: [], opps: [], notas: [], tareas: [] };
-let abierto = null, avTab = 'informan', infFiltro = 'nuevos';
-// Mismos textos y colores de estado que en el ordenador (app.js EST_OPP)
-const EST_OPP = { nueva: ['Por decidir', 'est-atencion'], para_subir: ['Lista para subir', 'est-atencion'] };
-const NIVEL = { urgente: ['Urgente', 'est-mal'], atencion: ['Atención', 'est-atencion'] };
+const D = { informes: [], avisos: [], opps: [], notas: [], tareas: [], encargos: [], campana: [] };
+// Agentes en el móvil: la misma bandeja que en el ordenador (comun/pendientes.js, 4-12-2026)
+let abierto = null, agF = 'todo';
 const WEB_OPP = { armamuebles: 'ArmaMuebles', obralocal: 'ObraLocal Madrid', mudanzas360: 'Mudanzas360', todas: 'Las 3 webs' };
-const HACE30 = () => new Date(Date.now() - 30 * 864e5).toISOString();
-const sinLeer = () => D.avisos.filter((x) => !x.leido && !x.archivado).length + D.informes.filter((x) => !x.leido && !x.archivado).length;
-const porDecidir = () => D.opps.length;
+const PILL = { 'p-prop': 'est-atencion', 'p-av': 'est-info', 'p-urg': 'est-mal', 'p-inf': 'est-neutro', 'p-esp': 'est-neutro', 'p-resp': 'est-bien' };
+const datosAg = () => ({ opps: D.opps, avisos: D.avisos, informes: D.informes, encargos: D.encargos });
+const pendientes = () => pendientesAgentes(datosAg()).length;
 const vacio = (t, l) => `<div class="vacio"><b>${esc(t)}</b>${esc(l)}</div>`;
-function vAvisos() {
-  const tabs = `<div class="tabs" role="tablist"><button role="tab" aria-selected="${avTab === 'informan'}" class="${avTab === 'informan' ? 'on' : ''}" data-avtab="informan">Te informan${sinLeer() ? ` <b>${sinLeer()}</b>` : ''}</button><button role="tab" aria-selected="${avTab === 'decides'}" class="${avTab === 'decides' ? 'on' : ''}" data-avtab="decides">Decides tú${porDecidir() ? ` <b>${porDecidir()}</b>` : ''}</button></div>`;
-  if (avTab === 'decides') {
-    const opps = D.opps.map((o) => { const [et, cls] = EST_OPP[o.estado] || [o.estado, 'est-neutro'];
-      return `<article class="card"><div class="meta"><span>${esc(o.web ? 'Desarrollo' : o.agente || '')}${o.web && WEB_OPP[o.web] ? ' · ' + esc(WEB_OPP[o.web]) : ''} · ${fechaCorta(o.created_at)}</span><span class="pill ${cls}">${esc(et)}</span></div><h3>${esc(o.titulo)}</h3><div class="sm mut">${esc(o.beneficio || o.descripcion || '')}</div>
-      ${abierto === o.id ? `<div class="det">${o.descripcion ? esc(o.descripcion) + '\n' : ''}${o.accion ? `<b>Qué haría:</b> ${esc(o.accion)}\n` : ''}${o.coste ? `<b>Coste:</b> ${esc(o.coste)}\n` : ''}${o.riesgo ? `<b>Riesgo:</b> ${esc(o.riesgo)}` : ''}${o.preparado ? `\n<b>Preparado por Desarrollo:</b> ${esc(o.preparado)}` : ''}</div><button class="lnk" data-abrir="${o.id}">Cerrar</button>` : `<button class="lnk" data-abrir="${o.id}">Ver detalle</button>`}
-      <div class="acc">${o.estado === 'para_subir' ? `<button class="ok" data-opp="${o.id}" data-dec="publicando">Subir a la web</button>` : `<button class="no" data-opp="${o.id}" data-dec="rechazada">Rechazar</button><button class="ok" data-opp="${o.id}" data-dec="aprobada">Aprobar</button>`}</div></article>`; }).join('');
-    return `<section class="pag">${tabs}${opps || vacio('Nada por decidir', 'Las propuestas de los agentes aparecerán aquí.')}</section>`;
+function tarjeta(i) {
+  const a = agenteDe(i.agente), [et, cls] = TIPO_AG[i.tipo], ab = abierto === i.k, x = i.x, hecho = i.estado === 'hecho';
+  let det = '', acc = '';
+  if (i.tabla === 'cos_oportunidades') {
+    det = `${x.descripcion ? esc(x.descripcion) + '\n' : ''}${x.accion ? `<b>Qué haría:</b> ${esc(x.accion)}\n` : ''}${x.coste ? `<b>Coste:</b> ${esc(x.coste)}\n` : ''}${x.riesgo ? `<b>Riesgo:</b> ${esc(x.riesgo)}` : ''}${x.preparado ? `\n<b>Preparado por Desarrollo:</b> ${esc(x.preparado)}` : ''}`;
+    acc = i.tipo === 'subir' ? `<button class="ok" data-opp="${x.id}" data-dec="publicando">Subir a la web</button>` : i.tipo === 'prop' && !hecho ? `<button class="no" data-opp="${x.id}" data-dec="rechazada">No</button><button class="ok" data-opp="${x.id}" data-dec="aprobada">Sí, adelante</button>` : '';
+  } else if (i.tabla === 'cos_encargos') {
+    det = `<b>Lo que pediste:</b> ${esc(String(i.texto).slice(0, 1200))}\n\n${i.respuesta ? `<b>Lo que te contestó:</b>\n${md(i.respuesta)}` : 'Aún no ha contestado. Ábrele su chat en Claude y pídeselo.'}`;
+    acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : i.tipo === 'resp' ? `<button class="ok" data-aghecho="${i.k}">Hecho</button>` : '';
+  } else {
+    det = i.tipo === 'inf' ? md(x.contenido || x.resumen || '') : esc(x.texto || '');
+    acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : `<button class="ok" data-aghecho="${i.k}">${i.tipo === 'inf' ? 'Hecho' : 'Entendido'}</button>`;
   }
-  const arch = infFiltro === 'archivados', d30 = HACE30();
-  const L = [...D.avisos.map((x) => ({ tipo: 'info', x, tabla: 'cos_avisos' })), ...D.informes.map((x) => ({ tipo: 'informe', x, tabla: 'cos_informes' }))]
-    .filter((i) => (arch ? i.x.archivado && i.x.created_at >= d30 : !i.x.archivado)).sort((a, b) => b.x.created_at.localeCompare(a.x.created_at));
-  const fila = (i) => { const x = i.x, [nv, cls] = i.tipo === 'informe' ? ['Informe', 'est-neutro'] : NIVEL[x.nivel] || ['Información', 'est-info'], ab = abierto === x.id;
-    const cuerpo = i.tipo === 'informe' ? (ab ? md(x.contenido || x.resumen || '') : esc(x.resumen || '')) : (ab ? esc(x.texto || '') : '');
-    return `<article class="card${x.leido ? '' : ' sin-leer'}"><div class="meta"><span>${esc(x.agente || 'Director')} · ${fechaCorta(x.created_at)}</span><span class="pill ${cls}">${nv}</span></div><h3>${esc(x.titulo)}</h3>${cuerpo ? `<div class="${ab ? 'det' : 'sm mut'}">${cuerpo}</div>` : ''}
-      <div class="acc" style="align-items:center"><button class="lnk" style="flex:none" data-abrir="${x.id}" data-tabla="${i.tabla}">${ab ? 'Cerrar' : i.tipo === 'informe' ? 'Leer entero' : 'Ver aviso'}</button><span style="flex:1"></span>${arch ? `<button class="no" style="flex:none" data-recuperar="${i.tabla}:${x.id}">Recuperar</button>` : `<button class="no" style="flex:none" data-archivar="${i.tabla}:${x.id}">Archivar</button>`}</div></article>`; };
-  const chips = `<div class="chips"><button class="${arch ? '' : 'on'}" data-inff="nuevos">Nuevos</button><button class="${arch ? 'on' : ''}" data-inff="archivados">Archivados (30 días)</button></div>`;
-  const hechas = !arch && D.tareas.length ? `<div class="sec">Tu equipo ha terminado</div>${D.tareas.map((t) => `<div class="card"><div class="meta"><span>Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</div>`).join('')}` : '';
-  return `<section class="pag">${tabs}${chips}${L.length ? L.map(fila).join('') : arch ? vacio('Nada archivado', 'Lo que archives en los últimos 30 días saldrá aquí.') : vacio('Nada nuevo', 'Cuando un agente te deje un aviso o un informe, saldrá aquí.')}${hechas}</section>`;
+  const resumen = i.tabla === 'cos_informes' ? esc(x.resumen || '') : i.tabla === 'cos_oportunidades' ? esc(x.beneficio || '') : '';
+  return `<article class="card${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}"><div class="meta"><span>${a.i} ${esc(a.n)}${x.web && WEB_OPP[x.web] ? ' · ' + esc(WEB_OPP[x.web]) : ''} · ${fechaCorta(i.fecha)}${i.estado === 'nuevo' && !['prop', 'subir'].includes(i.tipo) ? ' · <b class="ag-nuevo">Nuevo</b>' : ''}</span><span class="pill ${PILL[cls] || 'est-neutro'}">${et}</span></div><h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="sm mut">${resumen}</div>` : ''}
+    <div class="acc" style="align-items:center"><button class="lnk" style="flex:none" data-abrir="${i.k}">${ab ? 'Cerrar' : i.tipo === 'inf' ? 'Leer entero' : 'Ver'}</button><span style="flex:1"></span>${acc}</div></article>`;
 }
-async function archivar(tabla, id, si = true) {
-  const cambio = si ? { archivado: true, leido: true } : { archivado: false };
-  const { error } = await sb.from(tabla).update(cambio).eq('id', id); if (error) return toast('No se ha guardado: ' + errMsg(error), true);
-  const x = (tabla === 'cos_avisos' ? D.avisos : D.informes).find((y) => y.id === id); if (x) Object.assign(x, cambio);
+function vAvisos() {
+  const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const L = vivos.filter((i) => enFiltro(agF, i)).sort(ordenAg);
+  let lista = '', g = -1;
+  for (const i of L) { if (grupoAg(i) !== g) { g = grupoAg(i); lista += `<div class="sec">${GRUPOS_AG[g]}</div>`; } lista += tarjeta(i); }
+  const chips = `<div class="chips ag-chips">${FILTROS_AG.map(([k, l]) => `<button class="${agF === k ? 'on' : ''}" data-agf="${k}">${l} ${vivos.filter((i) => enFiltro(k, i)).length}</button>`).join('')}</div>`;
+  const hechas = D.tareas.length ? `<div class="sec">Tu equipo ha terminado</div>${D.tareas.map((t) => `<div class="card"><div class="meta"><span>Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</div>`).join('')}` : '';
+  return `<section class="pag">${chips}${lista || vacio('Todo al día ✓', `No tienes nada pendiente de tus agentes${agF === 'todo' ? '' : ' en este apartado'}.`)}
+    <details class="ag-hechos"><summary>Hecho y archivado (30 días) · ${hechos.length}</summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
+}
+// Campana: los avisos con data.id se quitan al abrir su elemento; los viejos (sin id), al entrar en Avisos.
+function marcarCampana(ids) {
+  if (!ids.length) return;
+  sb.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => { if (!error) { const ya = new Date().toISOString(); D.campana.forEach((a) => { if (ids.includes(a.id)) a.read_at = ya; }); } });
+}
+const leerCampanaPagina = () => marcarCampana(D.campana.filter((a) => !a.read_at && !a.data?.id && RUTAS_AG.includes(String(a.data?.ruta || '').split('?')[0])).map((a) => a.id));
+const leerCampanaDe = (id) => marcarCampana(D.campana.filter((a) => !a.read_at && a.data?.id === id).map((a) => a.id));
+async function verAg(i) {
+  leerCampanaDe(i.id);
+  if (i.estado !== 'nuevo' || !i.ids?.length) return;
+  const filas = i.tabla === 'cos_encargos' ? i.items.filter((x) => i.ids.includes(x.id)) : [i.x];
+  filas.forEach((x) => { x.leido = true; });
+  const { error } = await sb.from(i.tabla).update({ leido: true }).in('id', i.ids);
+  if (error) { filas.forEach((x) => { x.leido = false; }); toast('No se ha guardado: ' + errMsg(error), true); }
   pintar();
-  if (si) toast('Archivado.', false, { texto: 'Deshacer', hacer: () => archivar(tabla, id, false) }); else toast('Recuperado.');
+}
+async function hechoAg(i, si = true) {
+  const cambio = i.tabla === 'cos_encargos' ? { cerrada: si } : (si ? { archivado: true, leido: true } : { archivado: false });
+  const { error } = await sb.from(i.tabla).update(cambio).eq('id', i.id); if (error) return toast('No se ha guardado: ' + errMsg(error), true);
+  Object.assign(i.x, cambio);
+  if (si && i.tabla === 'cos_encargos' && i.ids?.length) { i.items.forEach((x) => { x.leido = true; }); sb.from('cos_encargos').update({ leido: true }).in('id', i.ids).then(() => {}); }
+  if (si) leerCampanaDe(i.id);
+  if (abierto === i.k) abierto = null;
+  pintar();
+  if (si) toast(i.tipo === 'av' || i.tipo === 'urg' ? 'Entendido.' : 'Hecho.', false, { texto: 'Deshacer', hacer: () => hechoAg(i, false) }); else toast('Ha vuelto a la lista.');
 }
 function vNotas() {
   return `<section class="pag"><form class="nueva-nota" id="fNota"><input id="tNota" maxlength="2000" placeholder="Apunta algo rápido…" autocomplete="off"><button class="btn">+</button></form>
@@ -245,7 +270,7 @@ function vAjustes() {
   return `<section class="pag">
     <div class="card"><b>Voz de Nova</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
     <div class="card"><button class="sw-fila" role="switch" aria-checked="${document.documentElement.classList.contains('dark')}" data-act="tema"><span><b>Tema oscuro</b><span class="sm mut" style="display:block">Por defecto la app va en claro, como Núcleo en el ordenador.</span></span><span class="sw" aria-hidden="true"></span></button></div>
-    <div class="card"><b>Avisos</b><p class="sm mut">Lo que te cuentan los agentes está en Avisos › Te informan; lo que tienes que aprobar, en Decides tú.</p></div>
+    <div class="card"><b>Avisos</b><p class="sm mut">Todo lo de tus agentes (propuestas, avisos, informes y respuestas) está en Avisos, en una sola lista, igual que en Núcleo del ordenador.</p></div>
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     <p class="sm mut">Trabajos nuevos, solicitudes de las webs y documentos: en Núcleo del ordenador.</p></section>`;
 }
@@ -258,22 +283,26 @@ function pintar() {
   if (view === 'hablar') { pintarEstado(); principal(); }
   if (view === 'ajustes') sb.auth.getUser().then(({ data }) => { const q = $('quien'); if (q) q.textContent = data.user?.email || ''; });
 }
-const globoAv = () => { const n = porDecidir() + sinLeer(); $('bAv').hidden = !n; $('bAv').textContent = n > 99 ? '99+' : n; };
-// Los avisos al móvil abren #observaciones (Te informan) o #propuestas (Decides tú), como en el ordenador
-const ALIAS = { observaciones: ['avisos', 'informan'], 'te-informan': ['avisos', 'informan'], propuestas: ['avisos', 'decides'], 'por-mejorar': ['avisos', 'decides'], decides: ['avisos', 'decides'] };
-function ruta() { let v = location.hash.slice(1); if (ALIAS[v]) { avTab = ALIAS[v][1]; v = ALIAS[v][0]; } view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); }
+const globoAv = () => { const n = pendientes(); $('bAv').hidden = !n; $('bAv').textContent = n > 99 ? '99+' : n; };
+// Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
+const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
+const FILTRO = { todo: 'todo', prop: 'prop', av: 'av', inf: 'inf', resp: 'resp', propuestas: 'prop', avisos: 'av', informes: 'inf', respuestas: 'resp' };
+function ruta() { let [v, q] = location.hash.slice(1).split('?'); if (ALIAS[v]) { agF = FILTRO[new URLSearchParams(q || '').get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; } view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); if (view === 'avisos') leerCampanaPagina(); }
 
 async function cargarAvisos() {
   const hace7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const [i, o, n, t, a] = await Promise.all([
+  const [i, o, n, t, a, e, c] = await Promise.all([
     sb.from('cos_informes').select('id,tipo,agente,titulo,resumen,contenido,leido,archivado,created_at').order('created_at', { ascending: false }).limit(40),
     sb.from('cos_oportunidades').select('id,titulo,agente,descripcion,beneficio,coste,riesgo,accion,web,rama,preparado,estado,created_at').in('estado', ['nueva', 'para_subir']).order('created_at', { ascending: false }).limit(30),
     sb.from('cos_notas').select('id,texto,tipo,prioridad,fijada,created_at').eq('hecha', false).order('fijada', { ascending: false }).order('created_at', { ascending: false }).limit(60),
     sb.from('tareas').select('id,titulo,respuesta,hecha_at,updated_at').eq('estado', 'hecha').gte('updated_at', hace7).order('updated_at', { ascending: false }).limit(10),
     sb.from('cos_avisos').select('id,agente,titulo,texto,nivel,fuente,leido,archivado,created_at').order('created_at', { ascending: false }).limit(150),
+    sb.from('cos_encargos').select('id,agente,titulo,texto,origen,estado,respuesta,leido,padre_id,cerrada,created_at,updated_at,terminado_at').order('created_at', { ascending: false }).limit(150),
+    sb.from('notifications').select('id,data,read_at').is('read_at', null).order('created_at', { ascending: false }).limit(100),
   ]);
   if (i.error || o.error || n.error || t.error) { if (view === 'avisos' && !D.cargado) toast('No he podido cargar los avisos. Revisa internet.', true); return; }
-  D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data; D.avisos = a.error ? [] : a.data; D.cargado = true;
+  D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data; D.avisos = a.error ? [] : a.data; D.encargos = e.error ? [] : e.data; D.campana = c.error ? [] : c.data; D.cargado = true;
+  if (view === 'avisos') leerCampanaPagina();
   if (view !== 'hablar') pintar(); else globoAv();
 }
 
@@ -295,15 +324,12 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.act === 'nueva') { directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
   if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut(); location.reload(); return; }
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
-  if (el.dataset.avtab) { avTab = el.dataset.avtab; abierto = null; return pintar(); }
-  if (el.dataset.inff) { infFiltro = el.dataset.inff; abierto = null; return pintar(); }
-  if (el.dataset.archivar) { const [tb, id] = el.dataset.archivar.split(':'); return archivar(tb, id, true); }
-  if (el.dataset.recuperar) { const [tb, id] = el.dataset.recuperar.split(':'); return archivar(tb, id, false); }
+  if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
+  if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
   if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0c0c0f' : '#ebebee'); return pintar(); }
   if (el.dataset.abrir) {
     abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir;
-    const tabla = el.dataset.tabla, x = tabla ? (tabla === 'cos_avisos' ? D.avisos : D.informes).find((y) => y.id === el.dataset.abrir) : null;
-    if (x && !x.leido) { x.leido = true; sb.from(tabla).update({ leido: true }).eq('id', x.id).then(() => {}); }
+    const i = abierto && bandejaAgentes(datosAg()).find((x) => x.k === abierto); if (i) verAg(i);
     return pintar();
   }
   if (el.dataset.opp) {
