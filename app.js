@@ -758,14 +758,14 @@ function vTrabajos() {
   return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · lo facturado por tipo y la meta están en <a href="#empresa-dinero">Empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
   <section class="card"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
-  ${js.map((j) => `<tr><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
+  ${js.map((j) => `<tr><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${j.status === 'pendiente_revision' ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ''}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
   </tbody></table></div>
   <div class="tcards">${js.map((j) => { const x = j.job_date ? dParse(j.job_date) : null; const tel = String(j.client_phone || '').replace(/[^\d+]/g, '');
     return `<div class="tc-job" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><div class="tc-l1"><span>${x ? esc(cap(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))) + ' ' + x.getDate() : '—'}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''}</span>${pill(j.status)}</div>
       <b class="tc-t">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b>${lugar(j) ? `<span class="sm mut">${esc(lugar(j))}</span>` : ''}
       <div class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></div>
-      ${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}</div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
-  <p class="mut sm">Para cerrar, aprobar o cancelar un trabajo usa la app de Tramo: ahí están los botones con sus reglas.</p>`;
+      ${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ''}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}</div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
+  <p class="mut sm">Los trabajos «En revisión» los puedes revisar y cerrar aquí. Para cancelar o cambiar un trabajo usa la app de Tramo.</p>`;
 }
 
 // Botones para contestar al cliente: abren WhatsApp, el teléfono o el correo con el mensaje ya escrito (lo envías tú)
@@ -3234,7 +3234,31 @@ function vCalendario() {
 function verTrabajo(j) {
   abrirModal(`<h2>${ICO_JOB[j.job_type]} ${esc(TIPO[j.job_type])} · ${esc(j.client_name)}</h2>
   <dl class="ficha"><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))} a las ${esc(hora(j.start_time))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd><dt>Lugar</dt><dd>${esc(lugar(j)) || '—'}</dd><dt>Teléfono</dt><dd>${esc(j.client_phone) || '—'}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '—'}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  <p class="mut sm">Para cambiarlo usa la app de Tramo.</p><div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : '<p class="mut sm">Para cambiarlo usa la app de Tramo.</p>'}<div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  if (j.status === 'pendiente_revision') cargarRevision(j);
+}
+// Revisar y aprobar un trabajo «En revisión» desde Núcleo (misma función del servidor que Tramo: aprobar_trabajo)
+let REV = null;
+async function cargarRevision(j) {
+  const box = () => $('revJob');
+  try {
+    const { data, error } = await tramo.rpc('revision_trabajo', { p_job: j.id });
+    if (error) throw error;
+    const job = data.job || {}, ps = data.participants || [], dias = job.duration_unit === 'dias', u = dias ? 'días' : 'h';
+    const tarifa = (p) => (p.is_fixed ? null : p.auto_rate != null ? n(p.auto_rate) : p.day_rate != null ? n(p.day_rate) : null);
+    const falta = ps.find((p) => !p.is_fixed && tarifa(p) === null);
+    const paga = ps.reduce((a, p) => a + (p.is_fixed ? 0 : (tarifa(p) || 0) * n(p.hours_or_days)), 0);
+    const cobro = job.total_cost ?? job.closed_price ?? job.price_amount ?? '';
+    REV = { id: j.id, parts: ps.map((p) => ({ employee_id: p.employee_id, hours_or_days: n(p.hours_or_days), day_rate: !p.is_fixed && p.auto_rate == null ? (p.day_rate == null ? null : n(p.day_rate)) : null })) };
+    if (!box()) return;
+    box().innerHTML = `<h3 class="sm" style="margin:14px 0 6px">Revisión${job.closed_by_name ? ` · lo cerró ${esc(job.closed_by_name)}` : ''}</h3>
+      ${job.close_note ? `<p class="sm" style="margin:0 0 8px"><b>Nota:</b> ${esc(job.close_note)}</p>` : ''}
+      <div class="list">${ps.map((p) => `<div class="item"><span class="px-ini">${esc((p.full_name || '?').charAt(0))}</span><div class="grow"><b class="sm">${esc(p.full_name)}</b><div class="xs mut">${r2(n(p.hours_or_days))} ${u}${p.is_fixed ? ' · sueldo fijo' : tarifa(p) !== null ? ` × ${eur(tarifa(p))}` : ' · falta su precio'}</div></div><b class="num sm">${p.is_fixed ? 'Fijo' : tarifa(p) !== null ? eur(r2(tarifa(p) * n(p.hours_or_days))) : '—'}</b></div>`).join('') || '<div class="empty">Sin participantes.</div>'}</div>
+      <label class="rev-cobro">Cobrado al cliente (€)<input id="revCobro" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(cobro)}"></label>
+      <div class="xs mut">A pagar a los trabajadores: <b class="num">${eur(r2(paga))}</b></div>
+      ${!ps.length || falta ? `<div class="alert" style="margin-top:10px"><span class="ic">⚠️</span><span>${!ps.length ? 'No tiene participantes.' : `Falta el precio por ${dias ? 'día' : 'hora'} de ${esc(falta.full_name)}.`} Apruébalo desde Tramo, donde puedes corregirlo.</span></div>`
+        : `<div class="row" style="margin-top:12px"><button class="btn" data-aprobjob="${esc(j.id)}">✓ Aprobar y cerrar el trabajo</button></div>`}`;
+  } catch (e) { if (box()) box().innerHTML = `<p class="sm" style="color:var(--bad)">No se pudo cargar la revisión: ${esc(errMsg(e))}</p>`; }
 }
 function formEvento(ev = null, dia = calDia, pre = null) {
   const b = ev || pre || { titulo: '', categoria: 'personal', fecha: dia, todo_el_dia: false, hora_ini: '', hora_fin: '', repite: 'no', dias_semana: [], hasta: '', notas: '' };
@@ -3488,6 +3512,14 @@ document.addEventListener('click', async (e) => {
     else if (calVista === 'mes') { calMes = shiftMes(calMes, k); calDia = calMes === MES_ACT ? HOYS : calMes + '-01'; }
     else { calDia = dAdd(calDia, k * (calVista === 'semana' ? 7 : 1)); calMes = calDia.slice(0, 7); }
     return render();
+  }
+  if (ds.aprobjob) {
+    const t = e.target.closest('[data-aprobjob]'), c = $('revCobro')?.value;
+    if (c === '' || c == null || !(Number(c) >= 0)) return toast('Indica cuánto se cobró al cliente.', true);
+    if (!t.dataset.seguro) { t.dataset.seguro = '1'; t.textContent = '¿Seguro? Pulsa otra vez para cerrarlo'; return; }
+    if (!REV || REV.id !== ds.aprobjob) return toast('Vuelve a abrir el trabajo.', true);
+    t.disabled = true; t.textContent = 'Cerrando…';
+    return accion(async () => { const { error } = await tramo.rpc('aprobar_trabajo', { p_job: REV.id, p_participants: REV.parts, p_total_cost: r2(Number(c)) }); if (error) throw error; cerrarModal(); }, 'Trabajo cerrado y aprobado. Ya se ha avisado al equipo.', cargarTramo);
   }
   if (ds.cjob) { const j = D.jobs.find((x) => x.id === ds.cjob); if (j) verTrabajo(j); return; }
   if (ds.evedit) { const ev = D.eventos.find((x) => x.id === ds.evedit); if (ev) formEvento(ev, ds.evdia); return; }

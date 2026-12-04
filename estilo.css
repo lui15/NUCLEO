@@ -1935,3 +1935,7 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 @media(max-width:1100px){.an-webs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.an-top{grid-template-columns:1fr}.an-kpis4{grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr))}.an-kpi{flex-direction:column;align-items:flex-start;gap:8px}}
 @media(max-width:640px){.an-webs{grid-template-columns:1fr}.an-kpis4{grid-template-columns:1fr}.an-kpi{flex-direction:row;align-items:center}.an-hero>b{font-size:34px}}
+
+/* Aprobar trabajo desde Núcleo */
+.rev-job{border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+.rev-cobro{display:flex;flex-direction:column;gap:4px;margin:12px 0 6px;font-size:13px;font-weight:600;max-width:220px}
