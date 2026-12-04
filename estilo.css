@@ -2107,3 +2107,69 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 /* Menú lateral en MAYÚSCULAS */
 #nav a .lb,.mas .lb,.side-foot a{text-transform:uppercase;letter-spacing:.05em;font-weight:700}
 @media (max-width:760px){#nav a.mb .lb,.mas .lb{font-size:9.5px;letter-spacing:0}}
+/* ===== Mi dinero v3 (Diseño, 4-12-2026) ===== */
+:root{--tu:#2a78d6;--herm:#eda100;--mama:#e87ba4}
+.hub-frase{margin:-8px 0 18px;font-size:13.5px;color:var(--mut)}
+.md-kpi.dest,.md-kpi.amar{position:relative;overflow:hidden;color:#fff}
+.md-kpi.dest::after,.md-kpi.amar::after{content:"";position:absolute;right:-50px;top:-50px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
+.md-kpi.dest{background:linear-gradient(135deg,#1f2230,#050608)}.md-kpi.dest .et,.md-kpi.dest .d{color:#aeb1bf}
+.md-kpi.amar{background:linear-gradient(135deg,#f59e0b,#b45309)}.md-kpi.amar .et,.md-kpi.amar .d{color:#fff3d6}
+.md-kpi .entra,.cuadro .entra,.fp-imp.entra,td.entra{color:var(--ok-t)}.md-kpi .sale,.cuadro .sale,td.sale,.persona .sale{color:var(--mal-t)}
+.seccion{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:30px 0 12px;flex-wrap:wrap}
+.seccion h2{font-size:20px;margin:0}.seccion .sub{color:var(--mut);font-size:13.5px}
+.bloque>.seccion{margin:14px 0 0}
+/* tarjetas: pie con dos cajitas */
+.tarjeta .pie-t{display:grid;gap:6px;position:relative;z-index:1}
+.tarjeta .mes2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tarjeta .mes2 div{background:rgba(255,255,255,.14);border-radius:10px;padding:6px 10px}
+.tarjeta .mes2 small{display:block;font-size:11px;opacity:.8}.tarjeta .mes2 b{font-size:14px}
+.tarjeta .pie-t .extracto-viejo{justify-self:start}
+/* pagos y cobros */
+.resumen3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.resumen3 .cuadro .et{justify-content:space-between}.resumen3 .cuadro .v{font-size:24px;font-weight:700}
+.etq{font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:6px;padding:2px 7px}
+.etq.s{background:var(--mal-b);color:var(--mal-t)}.etq.e{background:var(--ok-b);color:var(--ok-t)}
+.pc2{align-items:start}
+.columna-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:4px;flex-wrap:wrap}
+.columna-h h2{margin:0}
+.pc2 .grupo{background:none;padding:0;margin-top:12px}
+.pc2 .grupo-cab{text-transform:uppercase;letter-spacing:.05em;font-size:12px;font-weight:700;padding:4px 0 6px}
+.fila-pago.fp{grid-template-columns:44px minmax(0,1fr) 92px 126px;gap:4px 12px}
+.fp .fp-n{min-width:0}.fp .nombre{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp .fp-imp{text-align:right;font-weight:700}.fp .fp-est{justify-self:end}
+.fila-pago.fp.pagado .fp-imp{color:var(--mut)}
+.porcuenta2{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:12px;background:var(--soft);border-radius:var(--r-s);font-size:13px}
+.porcuenta2 .pc-c{display:inline-flex;align-items:center;gap:6px}
+/* dinero con otras personas */
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.persona{display:flex;flex-direction:column;gap:12px}
+.persona .cab{display:flex;align-items:center;gap:12px}
+.persona .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex-shrink:0;color:#9d174d}
+.persona h3{font-size:16px;margin:0}.persona .que{font-size:13px;color:var(--mut)}
+.persona .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.persona .tres div{background:var(--soft);border-radius:10px;padding:8px 10px;min-width:0}
+.persona .tres small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut)}
+.persona .tres small i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.persona .tres b{font-size:16px;display:block}
+.barra.tri{height:14px;display:flex}.barra.tri span{border-radius:0}
+.barra .rayas{background:repeating-linear-gradient(45deg,#e7e7ec 0 6px,#f4f4f6 6px 12px)}
+.flujo{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:6px;font-size:12.5px;text-align:center}
+.flujo>div{background:var(--soft);border-radius:10px;padding:8px 6px}
+.flujo b{display:block;font-size:15px}.flujo .fl{color:var(--mut);font-size:16px}
+.persona .pie{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:1100px){.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:699px){
+  .resumen3{grid-template-columns:minmax(0,1fr);gap:10px}
+  .fila-pago.fp{grid-template-columns:44px minmax(0,1fr) auto;row-gap:2px}
+  .fp .fp-est{grid-column:2/4;justify-self:start}
+  .flujo{grid-template-columns:minmax(0,1fr)}.flujo .fl{transform:rotate(90deg)}
+  .hub-frase{margin-top:-6px}
+}
+/* flujo en filas: se lee bien también en tarjetas estrechas */
+.flujo{grid-template-columns:minmax(0,1fr)!important;text-align:left;gap:6px}
+.flujo>div{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.flujo>div small{flex:1}.flujo>div b{font-size:15px}.flujo>div .xs{display:none}
+.flujo .fl{display:none}
+.persona .tres b{font-size:15px}
+@media(min-width:1101px){.meses-p{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.meses-p th,.meses-p td{white-space:nowrap}
