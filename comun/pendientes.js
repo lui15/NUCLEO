@@ -83,7 +83,8 @@ export function bandejaAgentes({ opps = [], avisos = [], informes = [], encargos
   }
   return L;
 }
-export const pendienteAg = (i) => i.estado === 'nuevo' && i.tipo !== 'marcha';
+// Los avisos ya no cuentan aquí: van solo a la campana (Luis, 4-12)
+export const pendienteAg = (i) => i.estado === 'nuevo' && !['marcha', 'av', 'urg'].includes(i.tipo);
 // Grupo de la lista: 0 espera tu sí · 1 nuevo · 2 visto sin terminar
 export const grupoAg = (i) => (['prop', 'subir'].includes(i.tipo) && i.estado !== 'hecho' ? 0 : i.estado === 'nuevo' ? 1 : 2);
 export const GRUPOS_AG = ['Espera tu sí', 'Nuevo', 'Visto, sin terminar'];

@@ -21,7 +21,7 @@ export async function aprobarPropuesta(sb, o) {
     if (r.error) throw r.error;
     encargo = r.data;
   }
-  const estado = web ? 'en_ejecucion' : 'aprobada';
+  const estado = 'aprobada'; // (4-12) pasa a «Aceptada»; el agente la pone en en_ejecucion al empezar
   const { error } = await sb.from('cos_oportunidades').update({ estado, decidida_at: ahora, updated_at: ahora }).eq('id', o.id);
   if (error) throw error;
   return { encargo, quien, estado };

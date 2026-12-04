@@ -2079,3 +2079,12 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
   .ini-cifra span:last-child{font-size:12px}
   .ini-sol{grid-template-columns:1fr}
 }
+
+/* ===== Agentes: 5 pestañas ===== */
+.agb-tabs{display:flex;gap:4px;padding:4px;border-radius:var(--r);background:var(--soft);overflow-x:auto;scrollbar-width:none;margin:0 0 8px}
+.agb-tabs::-webkit-scrollbar{display:none}
+.agb-tab{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 14px;border:0;border-radius:calc(var(--r) - 4px);background:none;color:var(--mut);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.agb-tab:hover{color:var(--ink)}
+.agb-tab[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.agb-tab .c{font-size:12px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;background:var(--ink);color:var(--bg)}
+.agb-ayuda{font-size:13px;color:var(--mut);margin:4px 2px 12px}
