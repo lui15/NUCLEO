@@ -1001,18 +1001,18 @@ async function pedirWeb(k, quien) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-webpide]'); if (b) { const [k, q] = b.dataset.webpide.split(':'); return pedirWeb(k, q); }
-  const r = e.target.closest('[data-webinf]'); if (r) { const x = (D.webInf || []).find((y) => y.id === r.dataset.webinf); if (x) abrirModal(`<h2>Informe de ${esc(nomAg(x.agente))}</h2><div class="xs mut" style="margin:-4px 0 12px">${esc(fechaHora(x.created_at))}${x.periodo ? ' · ' + esc(x.periodo) : ''}</div><div class="sm" style="max-height:62vh;overflow:auto;line-height:1.6">${mdLite(x.informe)}</div>`); }
+  const r = e.target.closest('[data-webinf]'); if (r) { const x = (D.webInf || []).find((y) => y.id === r.dataset.webinf); if (x && !x.leido) marcarWebInf([x.id]); if (x) abrirModal(`<h2>Informe de ${esc(nomAg(x.agente))}</h2><div class="xs mut" style="margin:-4px 0 12px">${esc(fechaHora(x.created_at))}${x.periodo ? ' · ' + esc(x.periodo) : ''}</div><div class="sm" style="max-height:62vh;overflow:auto;line-height:1.6">${mdLite(x.informe)}</div>`); }
 });
 let webPeriodo = 28;
-// Informes de cada web ya abiertos (cos_web_informes no tiene «leído»: se guarda aquí hasta que Luis dé el sí a la columna)
-const webInfVistos = () => { try { return new Set(JSON.parse(localStorage.getItem('webinf-vistos') || '[]')); } catch { return new Set(); } };
+// Informes de cada web: al abrirlos se marcan leídos en la base (cos_web_informes.leido) y se quita su aviso de la campana
 function marcarWebInf(ids) {
-  const v = webInfVistos(); ids.forEach((i) => v.add(String(i)));
-  try { localStorage.setItem('webinf-vistos', JSON.stringify([...v].slice(-300))); } catch { /* sin almacenamiento */ }
+  (D.webInf || []).forEach((x) => { if (ids.includes(x.id)) x.leido = true; });
+  ids.forEach((id) => leerCampanaDe(id));
+  tramo.from('cos_web_informes').update({ leido: true }).in('id', ids).then(({ error }) => { if (error) console.warn('No se pudo marcar el informe como leído', error); });
 }
 function avisosWeb(k) {
   const ops = (D.opps || []).filter((o) => (o.web === k || o.web === 'todas') && ['nueva', 'para_subir'].includes(o.estado));
-  const vistos = webInfVistos(), inf = (D.webInf || []).filter((x) => x.web === k && !vistos.has(String(x.id)) && Date.now() - new Date(x.created_at) < 7 * 864e5);
+  const inf = (D.webInf || []).filter((x) => x.web === k && !x.leido && Date.now() - new Date(x.created_at) < 30 * 864e5);
   const avs = (D.avisosAg || []).filter((a) => !a.leido && norm(`${a.titulo} ${a.texto}`).includes(k.replace('obralocal', 'obralocal')));
   return { ops, inf, avs, total: ops.length + inf.length + avs.length };
 }
