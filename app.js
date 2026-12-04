@@ -1231,7 +1231,8 @@ function casaMes(m = MES_ACT) {
   const pagado = r2(movs.filter((x) => x.importe < 0).reduce((a, x) => a - n(x.importe), 0));
   const internet = n(D.fin.config?.casa_internet);
   // tus hermanos te pasan su parte de la casa más el internet
-  return { total, parte, herm, pagado, debenHerm: r2(total - parte + internet), faltan: r2(Math.max(0, total - parte + internet - herm)), n: movs.filter((x) => x.importe > 0).length, real: pagado ? r2(Math.max(0, pagado - herm)) : null, internet };
+  const trans = movs.filter((x) => x.importe > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return { total, parte, herm, pagado, debenHerm: r2(total - parte + internet), faltan: r2(Math.max(0, total - parte + internet - herm)), n: trans.length, trans, real: pagado ? r2(Math.max(0, pagado - herm)) : null, internet };
 }
 function casaCard(m = MES_ACT) {
   const c = casaMes(m); if (!c) return '';
@@ -1260,13 +1261,22 @@ function pagosMesDatos(m = MES_ACT) {
     // si el banco ya apuntó el pago, la cuenta es la del banco por el que salió de verdad
     return { f, pagado, mv, dia: diaDe(f), imp: r2(pagado ? pm.pag[f.id] : n(f.monto)), cta: mv ? bkDe(mv.banco) : f.banco ? bkDe(f.banco) : null };
   });
+  // (Director por Luis, 4-12) Gastos e ingresos variables: se apuntan una vez; lo pendiente sigue saliendo hasta que se paga o se cobra
+  const enMes = (x) => (x.hecho ? x.mes === m : x.mes === m || (esHoy && x.mes < m));
+  const VAR = (D.fin.movs || []).filter((x) => enMes(x) && ((x.tipo === 'extra' && x.sub === 'Gasto variable') || (x.tipo === 'variable' && !x.hecho)));
+  VAR.filter((x) => x.tipo === 'extra').forEach((x) => sale.push({ v: x, f: { id: 'v:' + x.id, nombre: x.concepto || 'Gasto variable' }, pagado: x.hecho, dia: null, imp: n(x.monto), cta: x.banco ? bkDe(x.banco) : null }));
   const dn = n(D.fin.config?.dia_nomina) || 29, casa = casaMes(m);
   const entra = [{ k: 'nomina', ini: 'N', nombre: 'Nómina', sub: pm.nomina !== null ? 'Cobrada este mes' : `Suele llegar el ${dn}–30`, imp: pm.nomina ?? pm.ref, cobrado: pm.nomina !== null, atraso: esHoy && diaHoy > dn + 1 }];
-  if (casa) entra.push({ k: 'casa', ini: 'C', nombre: 'Casa · lo de tus hermanos', sub: `${eur(casa.herm)} de ${eur(casa.debenHerm)}`, mini: casa.debenHerm ? Math.min(100, (casa.herm / casa.debenHerm) * 100) : 0, imp: casa.faltan || casa.herm, cobrado: !casa.faltan, falta: casa.faltan });
+  if (casa) entra.push({ k: 'casa', ini: 'C', nombre: 'Casa', sub: casa.faltan ? `Tus hermanos: ${eur(casa.herm)} de ${eur(casa.debenHerm)}` : `Completa · ${casa.n} transferencia${casa.n === 1 ? '' : 's'} de tus hermanos`, mini: casa.debenHerm ? Math.min(100, (casa.herm / casa.debenHerm) * 100) : 0, imp: casa.faltan || casa.herm, cobrado: !casa.faltan, falta: casa.faltan });
   adelantos().filter((a) => a.debe > 0.009).forEach((a) => entra.push({ k: 'adelanto', ini: (a.quien[0] || '?').toUpperCase(), nombre: a.quien, sub: 'Te tiene que devolver', imp: a.debe, cobrado: false, falta: a.debe }));
-  pm.deudas.forEach((d) => { const hoyCob = (D.fin.movs || []).some((x) => x.tipo === 'cobro' && x.deuda_id === d.id && x.mes === m);
-    if (d.pend > 0) entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: 'Te debe', imp: d.pend, cobrado: false, falta: d.pend });
-    else if (hoyCob) entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: 'Te ha pagado todo', imp: n(d.total), cobrado: true }); });
+  pm.deudas.filter((d) => d.pend > 0).forEach((d) => entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: d.cob ? `Te debe · ya te ha pagado ${eur(d.cob)}` : 'Te debe', imp: d.pend, cobrado: false, falta: d.pend }));
+  VAR.filter((x) => x.tipo === 'variable').forEach((x) => entra.push({ k: 'var', v: x, ini: (x.concepto || '?')[0].toUpperCase(), nombre: x.concepto || 'Ingreso variable', sub: 'Ingreso variable · pendiente', imp: n(x.monto), cobrado: false, falta: n(x.monto) }));
+  // Ya cobrado: todo lo que ha entrado este mes (cobros de deudas e ingresos sueltos), cada uno en su fila
+  const enMano = (x) => (bkDe(x.banco) === 'Efectivo' ? ' · en efectivo' : x.banco ? ' · ' + bkDe(x.banco) : '');
+  (D.fin.movs || []).filter((x) => x.mes === m && x.hecho && (x.tipo === 'cobro' || x.tipo === 'variable')).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => {
+    const deu = x.tipo === 'cobro' ? D.fin.deudas.find((d) => d.id === x.deuda_id) : null, nom = deu ? deu.nombre : x.concepto || x.sub || 'Ingreso';
+    entra.push({ k: x.tipo === 'cobro' ? 'cobro' : 'var', v: x.tipo === 'variable' && x.sub === 'Ingreso variable' ? x : null, ini: (nom[0] || '?').toUpperCase(), nombre: nom, sub: `${deu ? 'Te ha pagado' : x.sub || 'Ingreso'} · ${fechaC(x.fecha).replace(/ de \d{4}$| \d{4}$/, '')}${enMano(x)}`, imp: n(x.monto), cobrado: true });
+  });
   return { pm, esHoy, diaHoy, sale, entra };
 }
 const AVA_COL = [['#ffedd5', '#9a3412'], ['#e0e7ff', '#3730a3'], ['#fce7f3', '#9d174d'], ['#cffafe', '#155e75'], ['#fef9c3', '#854d0e']];
@@ -1283,14 +1293,14 @@ function pagosMesCard(m = MES_ACT) {
     : esHoy && x.dia && x.dia - diaHoy <= 1 ? `<span class="pill est-atencion">${x.dia === diaHoy ? 'Vence hoy' : 'Vence mañana'}</span>` : '<span class="pill est-neutro">Pendiente</span>';
   const cta = (x) => x.mv ? cuentaChip(x.mv.banco) : x.cta ? `<button class="cuenta-b" data-fcuenta="${esc(x.f.id)}" aria-label="Cambiar la cuenta de ${esc(x.f.nombre)}">${cuentaChip(x.cta)}</button>` : `<button class="cuenta sin" data-fcuenta="${esc(x.f.id)}">Elegir cuenta</button>`;
   // (Mi dinero v3) cada fila: casilla · nombre · importe · estado, en columnas fijas y sin «−»
-  const filaS = (x) => `<div class="fila-pago fp${x.pagado ? ' pagado' : ''}"><button class="check" data-fijo="${esc(x.f.id)}" aria-pressed="${x.pagado}" aria-label="${x.pagado ? 'Desmarcar' : 'Marcar como pagado'} ${esc(x.f.nombre)}"><span></span></button>
-    <div class="fp-n"><div class="nombre">${esc(x.f.nombre)}${x.f.periodicidad === 'anual' ? ' <span class="pill est-neutro">anual</span>' : ''}</div><div class="sub">${cta(x)}${x.dia ? `<span class="dia">día ${x.dia}</span>` : ''}</div></div>
+  const filaS = (x) => `<div class="fila-pago fp${x.pagado ? ' pagado' : ''}"><button class="check" ${x.v ? `data-varmov="${esc(x.v.id)}"` : `data-fijo="${esc(x.f.id)}"`} aria-pressed="${x.pagado}" aria-label="${x.pagado ? 'Desmarcar' : 'Marcar como pagado'} ${esc(x.f.nombre)}"><span></span></button>
+    <div class="fp-n"><button class="nombre enlace-fila" ${x.v ? `data-vedit="${esc(x.v.id)}"` : `data-fedit="${esc(x.f.id)}"`} aria-label="Cambiar ${esc(x.f.nombre)}">${esc(x.f.nombre)}</button>${x.f.periodicidad === 'anual' ? ' <span class="pill est-neutro">anual</span>' : ''}${x.v ? ' <span class="pill est-neutro">variable</span>' : ''}<div class="sub">${x.v ? (x.cta ? cuentaChip(x.cta) : '') : cta(x)}${x.dia ? `<span class="dia">día ${x.dia}</span>` : ''}</div></div>
     <span class="fp-imp num">${eur(x.imp)}</span><span class="fp-est">${estado(x)}</span></div>`;
   const filaE = (x, i) => { const [bg, tx] = x.cobrado ? ['var(--ok-b)', 'var(--ok-t)'] : AVA_COL[i % AVA_COL.length];
-    const quien = x.k === 'nomina' || x.k === 'deuda' ? ` data-entra="${x.k}:${esc(x.id || '')}"` : '';
+    const quien = x.k === 'nomina' || x.k === 'deuda' ? ` data-entra="${x.k}:${esc(x.id || '')}"` : x.v ? ` data-vedit="${esc(x.v.id)}"` : '';
     return `<div class="fila-pago fp${x.cobrado ? ' pagado' : ''}"><span class="avatar" style="background:${bg};color:${tx}" aria-hidden="true">${esc(x.ini)}</span>
     <div class="fp-n">${quien ? `<button class="nombre enlace-fila"${quien}>${esc(x.nombre)}</button>` : `<div class="nombre">${esc(x.nombre)}</div>`}<div class="sub">${x.mini !== undefined ? `<span class="mini" aria-hidden="true"><span style="width:${x.mini}%"></span></span>` : ''}${esc(x.sub)}</div></div>
-    <span class="fp-imp num${x.cobrado ? '' : ' entra'}">${eur(x.imp)}</span><span class="fp-est">${x.cobrado ? '<span class="pill est-bien">✓ Cobrado</span>' : x.k === 'nomina' ? `<span class="pill ${x.atraso ? 'est-mal' : 'est-neutro'}">Pendiente</span>` : `<span class="pill est-atencion">Falta ${eur(x.falta)}</span>`}</span></div>`; };
+    <span class="fp-imp num${x.cobrado ? '' : ' entra'}">${eur(x.imp)}</span><span class="fp-est">${x.cobrado ? '<span class="pill est-bien">✓ Cobrado</span>' : x.k === 'var' ? `<button class="btn2 sm" data-varmov="${esc(x.v.id)}">Me lo han dado</button>` : x.k === 'nomina' ? `<span class="pill ${x.atraso ? 'est-mal' : 'est-neutro'}">Pendiente</span>` : `<span class="pill est-atencion">Falta ${eur(x.falta)}</span>`}</span></div>`; };
   const grupo = (tit, L, tot, fila) => L.length ? `<div class="grupo"><div class="grupo-cab"><span>${tit}</span><span class="num">${eur(tot)}</span></div>${L.map(fila).join('')}</div>` : '';
   // lo que falta por pagar en cada cuenta: para saber cuánto dejar en cada banco
   const ctas = ['Santander', 'Imagin', 'Efectivo'].map((k) => ({ k, v: sum(porPagar.filter((x) => x.cta === k)) })).filter((c) => c.v);
@@ -1299,7 +1309,7 @@ function pagosMesCard(m = MES_ACT) {
   const pct = tTot ? Math.round((tPag / tTot) * 100) : 0;
   const pl = (k, a, b) => `${k} ${k === 1 ? a : b}`;
   return `<section class="bloque" aria-labelledby="tPagos">
-    <div class="seccion"><div><h2 id="tPagos">Pagos y cobros de ${esc(mesLabel(m).toLowerCase())}</h2><div class="sub">Marca cada recibo cuando lo pagues. Lo que llega del banco se marca solo.</div></div><button class="btn2 sm" data-act="nuevoFijo">${SVGI('i-plus')}Añadir pago fijo</button></div>
+    <div class="seccion"><div><h2 id="tPagos">Pagos y cobros de ${esc(mesLabel(m).toLowerCase())}</h2><div class="sub">Marca cada recibo cuando lo pagues. Toca un nombre para cambiarlo.</div></div><div class="row" style="gap:8px"><button class="btn2 sm" data-act="nuevoFijo">${SVGI('i-plus')}Gasto fijo</button><button class="btn2 sm" data-vnuevo="extra">${SVGI('i-plus')}Gasto variable</button><button class="btn2 sm" data-vnuevo="variable">${SVGI('i-plus')}Ingreso variable</button></div></div>
     <div class="resumen3">
       <div class="cuadro"><span class="et">Recibos pagados <span class="etq s">SALE</span></span><span class="v num">${eur(tPag)}</span><div class="progreso" role="img" aria-label="${pct} % pagado"><span style="width:${pct}%"></span></div><span class="xs mut">${pagados.length} de ${sale.length} recibos · de ${eur(tTot)}</span></div>
       <div class="cuadro"><span class="et">Recibos que faltan <span class="etq s">SALE</span></span><span class="v num${tPend ? ' sale' : ''}">${eur(tPend)}</span><span class="xs mut">${porPagar.length ? `${pl(porPagar.length, 'recibo', 'recibos')}: ${esc(porPagar.map((x) => x.f.nombre).join(', '))}` : 'Ninguno: todo pagado'}</span></div>
@@ -1327,7 +1337,7 @@ function personasHTML(m = MES_ACT) {
     L.push(`<section class="card persona"><div class="cab"><span class="ico" style="background:#fef9c3" aria-hidden="true">🏠</span><div><h3>Casa</h3><div class="que">${eur(c.total)} al mes${c.internet ? ` + internet ${eur(c.internet)}` : ''}. Tú pagas el recibo y tus hermanos te pasan su parte.</div></div></div>
       <div class="barra tri" role="img" aria-label="Tú ${eur(tu)}, hermanos ${eur(c.herm)}, falta ${eur(c.faltan)}"><span style="width:${w(tu)};background:var(--tu)"></span><span style="width:${w(c.herm)};background:var(--herm)"></span><span class="rayas" style="width:${w(c.faltan)}"></span></div>
       ${tres([['Pones tú', tu, 'var(--tu)', c.real === null ? 'aprox., hasta que pagues' : ''], ['Te han pasado', c.herm, 'var(--herm)', `${c.n} transferencia${c.n === 1 ? '' : 's'}`], ['Falta', c.faltan, '#d4d4dc', '', c.faltan ? 'sale' : '']])}
-      <div class="pie"><span class="xs mut">${ult ? `Último pago de un hermano: ${esc(fechaC(ult.fecha))}, ${eur(ult.importe)}` : 'Aún no ha llegado nada de tus hermanos'}</span></div></section>`);
+      <div class="pie"><span class="xs mut">${c.trans.length ? `Transferencias: ${c.trans.map((t) => `${esc(fechaC(t.fecha).replace(/ de \d{4}$| \d{4}$/, ''))} ${eur(t.importe)}`).join(' · ')}` : ult ? `Último pago de un hermano: ${esc(fechaC(ult.fecha))}, ${eur(ult.importe)}` : 'Aún no ha llegado nada de tus hermanos'}</span>${c.faltan ? '' : '<span class="pill est-bien">✓ Completa</span>'}</div></section>`);
   }
   for (const a of adelantos()) {
     const mama = /mam/i.test(a.quien);
@@ -1356,6 +1366,74 @@ function mesesPersHTML() {
     <section class="card"><h2>Mes a mes</h2><div class="tw" style="margin-top:8px"><table><thead><tr><th>Mes</th><th class="r">Ingresos</th><th class="r">Gastos</th><th class="r">Te queda</th></tr></thead><tbody>${E.slice().reverse().map((x) => `<tr><td>${esc(cap(mesLabel(x.m).split(' ')[0]))}</td><td class="r num entra">${eur(x.ing)}</td><td class="r num sale">${eur(x.gas)}</td><td class="r">${sgn(x.margen)}</td></tr>`).join('')}</tbody></table></div></section>
   </div>`;
 }
+// (Director por Luis, 4-12) Gastos fijos: añadir, cambiar y quitar (quitar = deja de salir; no se borra)
+const ctaOpc = (sel) => `<option value="">Sin elegir</option>${['Santander', 'Imagin', 'Efectivo'].map((k) => `<option${bkDe(sel) === k && sel ? ' selected' : ''}>${k}</option>`).join('')}`;
+function ventanaFijo(id) {
+  const f = id ? D.fin.fijos.find((x) => x.id === id) : null; if (id && !f) return;
+  abrirModal(`<h2>${f ? 'Cambiar ' + esc(f.nombre) : 'Nuevo gasto fijo'}</h2><p class="sm mut" style="margin:0 0 12px">Un recibo que pagas cada mes (o cada año). Sale en «Lo que pagas».</p>
+    <form id="fijoForm" data-id="${esc(id || '')}" class="form">
+      <label class="full">Nombre<input id="fjNom" maxlength="60" required value="${esc(f?.nombre || '')}" placeholder="Ej. Seguro del coche"></label>
+      <label>Importe (€)<input id="fjMon" type="number" step="0.01" min="0.01" inputmode="decimal" required value="${f ? n(f.monto) : ''}"></label>
+      <label>Día del mes<input id="fjDia" type="number" min="1" max="31" inputmode="numeric" value="${f?.dia || ''}" placeholder="—"></label>
+      <label>Cuenta<select id="fjCta">${ctaOpc(f?.banco)}</select></label>
+      <label>Cada cuánto<select id="fjPer"><option value="mensual">Cada mes</option><option value="anual"${f?.periodicidad === 'anual' ? ' selected' : ''}>Cada año</option></select></label>
+      <label class="full">Si es anual, próximo cobro<input id="fjProx" type="date" value="${esc(f?.proxima_fecha || '')}"></label>
+      <div class="full row" style="justify-content:space-between;gap:8px;margin-top:6px">${f ? `<button type="button" class="btn2 neg" data-fquitar="${esc(f.id)}">Quitar este gasto</button>` : '<span></span>'}<span class="row" style="gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">${f ? 'Guardar' : 'Añadir'}</button></span></div>
+    </form>`);
+}
+// Gastos e ingresos variables: una sola vez, en fin_movs (gasto = extra, ingreso = variable)
+function ventanaVar(tipo, id) {
+  const x = id ? (D.fin.movs || []).find((m) => m.id === id) : null; if (id && !x) return;
+  const t = x ? x.tipo : tipo, gasto = t === 'extra';
+  abrirModal(`<h2>${x ? 'Cambiar ' + esc(x.concepto || '') : gasto ? 'Nuevo gasto variable' : 'Nuevo ingreso variable'}</h2><p class="sm mut" style="margin:0 0 12px">${gasto ? 'Un pago de una sola vez. Sale en «Lo que pagas» hasta que lo marques pagado.' : 'Un dinero que te entra una sola vez. Sale en «Lo que cobras» hasta que te lo den.'}</p>
+    <form id="varForm" data-id="${esc(id || '')}" data-tipo="${t}" class="form">
+      <label class="full">Concepto<input id="vrCon" maxlength="80" required value="${esc(x?.concepto || '')}" placeholder="${gasto ? 'Ej. Reparar el móvil' : 'Ej. Venta de la bici'}"></label>
+      <label>Importe (€)<input id="vrMon" type="number" step="0.01" min="0.01" inputmode="decimal" required value="${x ? n(x.monto) : ''}"></label>
+      <label>Fecha<input id="vrFec" type="date" required value="${esc(x?.fecha || fechaMov())}"></label>
+      <label>Cuenta<select id="vrCta">${ctaOpc(x?.banco)}</select></label>
+      <label style="display:flex;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="vrHecho"${x?.hecho ? ' checked' : ''} style="width:20px;height:20px"> ${gasto ? 'Ya está pagado' : 'Ya me lo han dado'}</label>
+      <div class="full row" style="justify-content:space-between;gap:8px;margin-top:6px">${x ? `<button type="button" class="btn2 neg" data-vquitar="${esc(x.id)}">Quitar</button>` : '<span></span>'}<span class="row" style="gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">${x ? 'Guardar' : 'Apuntar'}</button></span></div>
+    </form>`);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-act="nuevoFijo"]')) return ventanaFijo();
+  const fe = e.target.closest('[data-fedit]'); if (fe) return ventanaFijo(fe.dataset.fedit);
+  const vn = e.target.closest('[data-vnuevo]'); if (vn) return ventanaVar(vn.dataset.vnuevo);
+  const ve = e.target.closest('[data-vedit]'); if (ve) return ventanaVar(null, ve.dataset.vedit);
+  const fq = e.target.closest('[data-fquitar]');
+  if (fq) { const f = D.fin.fijos.find((x) => x.id === fq.dataset.fquitar); if (!f || !confirm(`¿Quitar «${f.nombre}» de tus gastos fijos? Dejará de salir cada mes (lo ya pagado se queda).`)) return; cerrarModal();
+    return accion(async () => { const { error } = await tramo.from('fin_fijos').update({ activo: false }).eq('id', f.id); if (error) throw error; }, `${f.nombre}: quitado de los gastos fijos`); }
+  const vq = e.target.closest('[data-vquitar]');
+  if (vq) { const x = (D.fin.movs || []).find((m) => m.id === vq.dataset.vquitar); if (!x || !confirm(`¿Quitar «${x.concepto}» (${eur(x.monto)})?`)) return; cerrarModal();
+    return accion(async () => { const { error } = await tramo.from('fin_movs').delete().eq('id', x.id); if (error) throw error; }, 'Quitado'); }
+  const vm = e.target.closest('[data-varmov]');
+  if (vm) { const x = (D.fin.movs || []).find((m) => m.id === vm.dataset.varmov); if (!x) return;
+    const on = !x.hecho, cambio = on ? { hecho: true, fecha: mesFin === MES_ACT ? HOYS : x.fecha, mes: mesFin === MES_ACT ? MES_ACT : x.mes } : { hecho: false };
+    return accion(async () => { const { error } = await tramo.from('fin_movs').update(cambio).eq('id', x.id); if (error) throw error; }, on ? `${x.concepto}: ${x.tipo === 'extra' ? 'pagado' : 'cobrado'} ✓` : `${x.concepto}: vuelve a pendiente`); }
+});
+document.addEventListener('submit', (e) => {
+  const fm = e.target;
+  if (fm.id === 'fijoForm') {
+    e.preventDefault();
+    const id = fm.dataset.id, per = $('fjPer').value, dia = parseInt($('fjDia').value, 10);
+    const v = { nombre: $('fjNom').value.trim(), monto: r2(parseFloat($('fjMon').value)), banco: $('fjCta').value || null, dia: dia >= 1 && dia <= 31 ? dia : null, periodicidad: per, proxima_fecha: per === 'anual' ? $('fjProx').value || null : null };
+    if (!v.nombre || !(v.monto > 0)) return toast('Pon nombre e importe.', true);
+    cerrarModal();
+    if (id) return accion(async () => { const { error } = await tramo.from('fin_fijos').update(v).eq('id', id); if (error) throw error; }, `${v.nombre}: guardado`);
+    const slug = norm(v.nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'gasto';
+    const nuevoId = D.fin.fijos.some((x) => x.id === slug) ? `${slug}-${Date.now().toString(36).slice(-4)}` : slug;
+    return accion(async () => { const { error } = await tramo.from('fin_fijos').insert({ id: nuevoId, ...v, activo: true, orden: 99 }); if (error) throw error; }, `${v.nombre}: añadido a tus gastos fijos`);
+  }
+  if (fm.id === 'varForm') {
+    e.preventDefault();
+    const id = fm.dataset.id, tipo = fm.dataset.tipo, fecha = $('vrFec').value;
+    const v = { concepto: $('vrCon').value.trim(), monto: r2(parseFloat($('vrMon').value)), fecha, mes: (fecha || '').slice(0, 7), banco: $('vrCta').value || null, hecho: $('vrHecho').checked };
+    if (!v.concepto || !(v.monto > 0) || !fecha) return toast('Revisa concepto, importe y fecha.', true);
+    cerrarModal();
+    if (id) return accion(async () => { const { error } = await tramo.from('fin_movs').update(v).eq('id', id); if (error) throw error; }, `${v.concepto}: guardado`);
+    return accion(() => nuevoMov({ ...v, tipo, sub: tipo === 'extra' ? 'Gasto variable' : 'Ingreso variable' }), v.hecho ? 'Apuntado ✓' : `Apuntado: sale como pendiente hasta que ${tipo === 'extra' ? 'lo pagues' : 'te lo den'}`);
+  }
+});
 // Ventanas de Pagos y cobros: elegir cuenta, poner días y cobros
 function elegirCuenta(id) {
   const f = D.fin.fijos.find((x) => x.id === id); if (!f) return;
@@ -1902,8 +1980,8 @@ function vFinanzas() {
   const propone = p.trasPend > 0 && p.ahoMes < p.obj ? Math.max(0, Math.round(Math.min(p.obj - p.ahoMes, p.trasPend - 50))) : 0;
   // Las 4 cifras de arriba (Mi dinero v3): total · fijos que faltan · ingresos · gastos
   const C = cuentasDatos(), PD = pagosMesDatos(mesFin);
-  const faltan = PD ? PD.sale.filter((x) => !x.pagado) : [], tFal = r2(faltan.reduce((a, x) => a + x.imp, 0));
-  const recibos = PD ? r2(PD.sale.filter((x) => x.pagado).reduce((a, x) => a + x.imp, 0)) : 0;
+  const faltan = PD ? PD.sale.filter((x) => !x.pagado && !x.v) : [], tFal = r2(faltan.reduce((a, x) => a + x.imp, 0));
+  const recibos = PD ? r2(PD.sale.filter((x) => x.pagado && !x.v).reduce((a, x) => a + x.imp, 0)) : 0;
   const usado = (id) => budget.find((b) => b.id === id)?.usado || 0, com = usado('comida'), oci = usado('ocio');
   const otrosG = r2(Math.max(0, p.gas - recibos - com - oci)), otrosI = r2(Math.max(0, p.rec - (p.nomina || 0)));
   const lista = (a) => a.filter(([, v]) => v > 0.009).map(([l, v]) => `${l} ${eur(v)}`).join(', ').replace(/, ([^,]*)$/, ' y $1');
