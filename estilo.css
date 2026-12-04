@@ -1889,3 +1889,11 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 /* Comida y ocio: barras de presupuesto arriba */
 .presup-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 24px}
 .presup .sobre .l span{font-weight:600}
+
+/* Anuncios con datos reales */
+.an-cab{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.an-cab{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.an-neg{padding:12px 0;border-top:1px solid var(--line)}.an-neg:first-of-type{border-top:0;padding-top:0}
+.an-neg-cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.an-kpis{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);margin-bottom:6px}.an-kpis b{color:var(--ink)}
+.an-camp{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg2,rgba(0,0,0,.03));margin-top:6px}
+.an-vacio{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

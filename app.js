@@ -170,8 +170,15 @@ async function cargarSolicitudes() {
   if (error) throw error;
   D.requests = data; D.solOk = true;
 }
+async function cargarAnuncios() {
+  const [f, c] = await Promise.all([
+    tramo.from('cos_anuncios').select('*').gte('fecha', shiftMes(MES_ACT, -1) + '-01').order('fecha'),
+    tramo.from('cos_anuncios_cuentas').select('*'),
+  ]);
+  D.anun = f.error || c.error ? { ok: false, filas: [], cuentas: [] } : { ok: true, filas: f.data, cuentas: c.data };
+}
 async function cargarTodo() {
-  const fuentes = { tramo: cargarTramo, webby: cargarWebby, finanzas: cargarFinanzas, central: cargarCentral, cerebro: cargarCerebro, banco: cargarBanco, solicitudes: cargarSolicitudes, avisos: cargarAvisos };
+  const fuentes = { anuncios: cargarAnuncios, tramo: cargarTramo, webby: cargarWebby, finanzas: cargarFinanzas, central: cargarCentral, cerebro: cargarCerebro, banco: cargarBanco, solicitudes: cargarSolicitudes, avisos: cargarAvisos };
   const res = await Promise.allSettled(Object.values(fuentes).map((f) => f()));
   D.errors = {}; D.cargando = false;
   Object.keys(fuentes).forEach((k, i) => { if (res[i].status === 'rejected') D.errors[k] = errMsg(res[i].reason); });
@@ -954,18 +961,53 @@ function abrirAvisosWeb(k, nombre) {
 }
 
 // ================= ANUNCIOS: lo que lleva Marketing y Anuncios (campañas, propuestas y su trabajo) =================
+const NEG_AN = { armamuebles: 'ArmaMuebles', mudanzas360: 'Mudanzas360', obralocal: 'ObraLocal Madrid' };
+// Estado de campaña en palabras de Luis
+const estadoAn = (e) => (/^(ENABLED|ACTIVE)$/.test(e || '') ? ['Activa', 'est-bien'] : /PAUSED/.test(e || '') ? ['En pausa', 'est-atencion'] : /REMOVED|DELETED|ARCHIVED/.test(e || '') ? ['Eliminada', 'est-neutro'] : [e ? e.toLowerCase() : 'Sin estado', 'est-neutro']);
+function anunciosDatos() {
+  const A = D.anun || { ok: false, filas: [], cuentas: [] };
+  if (!A.ok) return { ok: false };
+  const mes = A.filas.filter((x) => x.fecha.startsWith(MES_ACT)), ant = A.filas.filter((x) => x.fecha.startsWith(shiftMes(MES_ACT, -1)));
+  const suma = (L) => L.reduce((a, x) => ({ gasto: a.gasto + n(x.gasto), clics: a.clics + n(x.clics), impr: a.impr + n(x.impresiones), cont: a.cont + n(x.contactos) }), { gasto: 0, clics: 0, impr: 0, cont: 0 });
+  // campañas: la cifra del mes y el estado del último día que llegó
+  const camp = {};
+  for (const x of A.filas) { const k = x.plataforma + '|' + x.campana_id; const c = (camp[k] ||= { plataforma: x.plataforma, negocio: x.negocio, cuenta_id: x.cuenta_id, nombre: x.campana, estado: x.estado, ult: x.fecha, filas: [] }); if (x.fecha >= c.ult) { c.ult = x.fecha; c.estado = x.estado; c.nombre = x.campana; } if (x.fecha.startsWith(MES_ACT)) c.filas.push(x); }
+  const campanas = Object.values(camp).map((c) => ({ ...c, t: suma(c.filas) })).filter((c) => c.filas.length || !/REMOVED|DELETED|ARCHIVED/.test(c.estado || ''));
+  const ult = A.cuentas.map((c) => c.ultima_sync).filter(Boolean).sort().pop() || null;
+  return { ok: true, cuentas: A.cuentas, campanas, tot: suma(mes), totAnt: suma(ant), ult, errores: A.cuentas.filter((c) => c.ultimo_error) };
+}
+function anunciosHTML(A) {
+  const cpc = (t) => (t.cont ? eur(r2(t.gasto / t.cont)) : '—');
+  const activas = A.campanas.filter((c) => estadoAn(c.estado)[0] === 'Activa').length;
+  const vsAnt = A.totAnt.gasto ? `el mes pasado ${eur(r2(A.totAnt.gasto))}` : 'el mes pasado 0 €';
+  const errs = [...new Set(A.errores.map((c) => c.ultimo_error))];
+  const fila = (c) => { const [et, cl] = estadoAn(c.estado);
+    return `<div class="an-camp"><div class="grow" style="min-width:0"><b class="sm">${esc(c.nombre)}</b><div class="xs mut">${eur(r2(c.t.gasto))} · ${c.t.clics} ${c.t.clics === 1 ? 'clic' : 'clics'} · ${c.t.impr} impr. · ${r2(c.t.cont)} ${c.t.cont === 1 ? 'contacto' : 'contactos'} · coste por contacto ${cpc(c.t)}</div></div><span class="pill ${cl}">${et}</span></div>`; };
+  const bloque = (plat, titulo, cuentas) => {
+    const filas = cuentas.map((cu) => { const L = A.campanas.filter((c) => c.plataforma === plat && c.cuenta_id === cu.cuenta_id), t = L.reduce((a, c) => ({ gasto: a.gasto + c.t.gasto, clics: a.clics + c.t.clics, impr: a.impr + c.t.impr, cont: a.cont + c.t.cont }), { gasto: 0, clics: 0, impr: 0, cont: 0 });
+      return `<div class="an-neg"><div class="an-neg-cab"><b>${esc(NEG_AN[cu.negocio] || (plat === 'meta' ? 'Tu cuenta de Meta (vale para las 3 webs)' : cu.nombre))}</b>${L.length ? `<span class="num sm">${eur(r2(t.gasto))}</span>` : ''}</div>
+        ${L.length ? `<div class="an-kpis xs"><span><b class="num">${t.clics}</b> ${t.clics === 1 ? 'clic' : 'clics'}</span><span><b class="num">${t.impr}</b> ${t.impr === 1 ? 'impresión' : 'impresiones'}</span><span><b class="num">${r2(t.cont)}</b> ${t.cont === 1 ? 'contacto' : 'contactos'}</span><span>Coste por contacto <b class="num">${cpc(t)}</b></span></div>${L.map(fila).join('')}`
+          : `<div class="an-vacio"><span class="pill est-bien">Conectado</span><span class="sm mut">Sin campañas todavía</span></div>`}</div>`; }).join('');
+    return `<section class="card"><div class="card-h"><div><h2>${titulo}</h2><div class="sub">${esc(cap(mesLabel(MES_ACT)))}</div></div></div>${filas || '<div class="empty">Sin cuentas conectadas.</div>'}</section>`; };
+  const cu = (p) => A.cuentas.filter((c) => c.plataforma === p).sort((a, b) => (NEG_AN[a.negocio] || a.nombre).localeCompare(NEG_AN[b.negocio] || b.nombre));
+  return `${errs.length ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">No se pudieron traer algunos datos: ${esc(errs.join(' · '))}</div></div>` : ''}
+  <section class="an-cab"><div><span class="xs">Campañas activas</span><b class="num">${activas}</b><span class="xs">${A.campanas.length} en total</span></div><div><span class="xs">Gastado este mes</span><b class="num">${eur(r2(A.tot.gasto))}</b><span class="xs">${vsAnt}</span></div><div><span class="xs">Contactos por anuncios</span><b class="num">${r2(A.tot.cont)}</b><span class="xs">coste por contacto ${cpc(A.tot)}</span></div><div><span class="xs">Clics</span><b class="num">${A.tot.clics}</b><span class="xs">${A.tot.impr} impresiones</span></div></section>
+  <div class="grid g2 mt">${bloque('google', 'Google Ads', cu('google'))}${bloque('meta', 'Meta (Facebook e Instagram)', cu('meta'))}</div>`;
+}
 function vAnuncios() {
   const re = /anunci|ads\b|campa[nñ]|publicidad|meta ads|google ads|servicios locales|presupuesto publicitario|cpc|leads/i;
   const ops = (D.opps || []).filter((o) => re.test(`${o.titulo} ${o.descripcion} ${o.area}`) && !['descartada', 'rechazada'].includes(o.estado));
   const trabajos = (D.encargos || []).filter((e) => e.agente === 'marketing' && e.respuesta && re.test(`${e.titulo} ${e.texto} ${e.respuesta}`)).slice(0, 4);
   const infs = (D.informes || []).filter((r) => /marketing/i.test(r.agente) && !r.archivado).slice(0, 3);
-  return `${head('Anuncios', 'Google Ads, anuncios en Maps, Servicios Locales y Meta. Lo lleva tu agente Marketing y Anuncios: nada se activa ni se paga sin tu sí.', '<button class="btn" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: qué web, qué búsquedas, zona, presupuesto de prueba y cómo medir los contactos. "><svg class="i"><use href="#i-agentes"/></svg>Encargar plan de anuncios a Marketing</button>')}
-  <section class="an-cab"><div><span class="xs">Campañas activas</span><b class="num">0</b><span class="xs">no hay anuncios en marcha</span></div><div><span class="xs">Gastado este mes</span><b class="num">0 €</b><span class="xs">sin gasto publicitario</span></div><div><span class="xs">Contactos por anuncios</span><b class="num">—</b><span class="xs">se medirán al activar alguno</span></div></section>
+  const A = anunciosDatos();
+  const sinc = A.ok ? '<button class="btn2" data-act="anunciosSync">↻ Actualizar</button>' : '';
+  return `${head('Anuncios', `Google Ads y Meta, con datos reales${A.ult ? ` · actualizado ${esc(fechaHora(A.ult))}` : ''}. Solo se leen: nada se activa ni se paga sin tu sí.`, `${sinc}<button class="btn" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: qué web, qué búsquedas, zona, presupuesto de prueba y cómo medir los contactos. "><svg class="i"><use href="#i-agentes"/></svg>Encargar plan a Marketing</button>`)}
+  ${A.ok ? anunciosHTML(A) : `<section class="card">${vacio('i-megafono', 'Anuncios sin conectar todavía', 'Google Ads y Meta ya están en Windsor. Falta tu sí para guardar sus cifras en Núcleo; cuando esté, aquí verás gasto, clics y contactos de cada campaña.')}</section>`}
   <div class="grid g2 mt">
-    ${card('Propuestas de anuncios', ops.length ? `${ops.length} de tus agentes` : 'Ninguna todavía', ops.length ? `<div class="list">${ops.slice(0, 6).map((o) => `<div class="item" style="align-items:flex-start"><span class="ico">📣</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(EST_OPP[o.estado]?.[0] || o.estado)}${o.coste ? ' · coste: ' + esc(o.coste) : ''}</div></div><button class="btn2 sm" data-chat="marketing" data-tema="${esc(`Sobre la propuesta «${o.titulo}»: `)}">Encargar a Marketing</button></div>`).join('')}</div>` : vacio('i-megafono', 'Sin conectar', 'Conecta Google Ads o Meta, o pídele un plan a Marketing.', '<button class="btn2" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: ">Encargar a Marketing</button>'))}
+    ${card('Propuestas de anuncios', ops.length ? `${ops.length} de tus agentes` : 'Ninguna todavía', ops.length ? `<div class="list">${ops.slice(0, 6).map((o) => `<div class="item" style="align-items:flex-start"><span class="ico">📣</span><div class="grow"><b class="sm">${esc(o.titulo)}</b><div class="xs mut">${esc(o.agente)} · ${esc(EST_OPP[o.estado]?.[0] || o.estado)}${o.coste ? ' · coste: ' + esc(o.coste) : ''}</div></div><button class="btn2 sm" data-chat="marketing" data-tema="${esc(`Sobre la propuesta «${o.titulo}»: `)}">Encargar a Marketing</button></div>`).join('')}</div>` : vacio('i-megafono', 'Ninguna todavía', 'Pídele a Marketing un plan o una campaña nueva.', '<button class="btn2" data-chat="marketing" data-tema="Quiero un plan de anuncios para empezar: ">Encargar a Marketing</button>'))}
     ${card('Lo último de Marketing y Anuncios', '', (trabajos.length || infs.length) ? `<div class="list">${trabajos.map((e) => `<button class="item" data-trabajo="${esc(e.id)}" style="width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;align-items:flex-start"><span class="ico">💬</span><div class="grow"><b class="sm">${esc(e.titulo || limpio(e.texto).slice(0, 70))}</b><div class="xs mut">${esc(limpio(e.respuesta).slice(0, 160))}</div></div></button>`).join('')}${infs.map((r) => `<button class="item" data-inf="${esc(r.id)}" style="width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer"><span class="ico">📄</span><div class="grow"><b class="sm">${esc(r.titulo)}</b><div class="xs mut">${esc(r.resumen || '')}</div></div></button>`).join('')}</div>` : '<div class="empty">Aún no ha trabajado en anuncios.</div>', '<a class="sm" href="#agentes" data-chat="marketing">Abrir su chat</a>')}
   </div>
-  <p class="xs mut" style="margin-top:12px">Cuando tengas campañas en Google Ads o Meta, aquí verás cada una con su gasto, clics, contactos y coste por contacto. Para eso hará falta conectar esas cuentas (lo hacemos juntos cuando quieras).</p>`;
+  <p class="xs mut" style="margin-top:12px">Los contactos son las conversiones que cuenta Google Ads (y los leads de Meta). Coste por contacto = gasto ÷ contactos.</p>`;
 }
 function vWebs() {
   const w = websResumen(webPeriodo);
@@ -3361,6 +3403,12 @@ document.addEventListener('click', async (e) => {
     try { const r = await bancoFn('conectar', { aspsp: b }); if (!r?.url) throw new Error(r?.error || 'No llegó el enlace del banco'); location.href = r.url; }
     catch (er) { toast('No se pudo conectar: ' + errMsg(er), true); t.disabled = false; t.textContent = 'Conectar ›'; }
     return;
+  }
+  if (ds.act === 'anunciosSync') {
+    t.disabled = true; t.textContent = 'Actualizando…';
+    try { const { data, error } = await tramo.functions.invoke('anuncios', { body: {} }); if (error) throw error; const er = (data?.resumen || []).find((x) => x.error); toast(er ? `Aviso: ${er.error}` : 'Anuncios actualizados', !!er); }
+    catch (er) { toast('No se pudo actualizar: ' + errMsg(er), true); }
+    await cargarAnuncios().catch(() => {}); return render();
   }
   if (ds.act === 'bancoSync') {
     t.disabled = true; t.textContent = 'Sincronizando…';
