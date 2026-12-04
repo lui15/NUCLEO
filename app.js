@@ -96,6 +96,12 @@ async function all(q, size = 1000) {
 }
 const chk = (...rs) => { for (const r of rs) if (r.error) throw r.error; };
 
+// Lo que se debe a cada trabajador, lo pagado y los adelantos (lo calcula la función payroll de Tramo)
+async function cargarNominas() {
+  const gente = (D.profiles || []).filter((p) => p.is_active && !p.deleted_at && p.role !== 'admin');
+  const res = await Promise.all(gente.map((p) => tramo.functions.invoke('payroll', { body: { action: 'summary', employee_id: p.id } }).then((r) => [p.id, r.error ? null : r.data]).catch(() => [p.id, null])));
+  D.nom = Object.fromEntries(res);
+}
 async function cargarTramo() {
   const [p, j, jp, e, t] = await Promise.all([
     tramo.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at,salary_type,salary_rate,hire_date'),
@@ -106,6 +112,7 @@ async function cargarTramo() {
   ]);
   chk(p, j, jp, e);
   D.profiles = p.data; D.jobs = j.data; D.parts = jp.data; D.expenses = e.data; D.tareas = t.error ? [] : t.data;
+  await cargarNominas().catch(() => {});
 }
 async function cargarWebby() {
   const desde = ymd(new Date(HOY.getTime() - 185 * 86400000));
@@ -765,7 +772,7 @@ function vTrabajos() {
       <b class="tc-t">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b>${lugar(j) ? `<span class="sm mut">${esc(lugar(j))}</span>` : ''}
       <div class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></div>
       ${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? `<button class="btn sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}</div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
-  <p class="mut sm">Los trabajos los cierras tú o la secretaria (aquí o en Tramo): el encargado ya no tiene que mandar nada. Para cancelar o cambiar un trabajo usa la app de Tramo.</p>`;
+  <p class="mut sm">Pulsa un trabajo pendiente para modificarlo o cerrarlo. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
 }
 
 // Botones para contestar al cliente: abren WhatsApp, el teléfono o el correo con el mensaje ya escrito (lo envías tú)
@@ -891,6 +898,55 @@ function pagosSueldoHTML(act, mA, m) {
   });
   return filas.length ? `<div class="ps-lista">${filas.join('')}</div>` : '<div class="empty">Sin pagos apuntados.</div>';
 }
+const sueldoTxt = (p) => (!p.salary_rate ? 'Sin sueldo puesto' : p.salary_type === 'mes' ? `${eur(n(p.salary_rate))} al mes` : `${eur(n(p.salary_rate))} por ${p.salary_type === 'dia' ? 'día' : 'hora'}`);
+function equipoCardsHTML(act) {
+  const gente = act.filter((p) => p.role !== 'admin');
+  if (!gente.length) return '';
+  const m = MES_ACT;
+  const tarjeta = (p, i) => {
+    const s = D.nom?.[p.id], fijo = s ? s.mode === 'fijo' : p.salary_type === 'mes';
+    const mios = D.parts.filter((x) => x.employee_id === p.id);
+    const jobs = new Map(D.jobs.map((j) => [j.id, j]));
+    const fin = mios.filter((x) => jobs.get(x.job_id)?.status === 'finalizado');
+    const finMes = fin.filter((x) => jobs.get(x.job_id)?.job_date?.startsWith(m));
+    const horasMes = finMes.reduce((a, x) => a + n(x.hours_or_days), 0), ganadoMes = finMes.reduce((a, x) => a + n(x.amount_earned), 0);
+    const proximos = D.jobs.filter((j) => ['confirmado', 'en_curso'].includes(j.status) && j.job_date >= HOYS && (j.encargado_id === p.id || mios.some((x) => x.job_id === j.id))).length;
+    const ini = esc(p.full_name.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase());
+    const ult = (s?.settlements || []).slice(0, 3);
+    const grande = s ? eur(s.pending) : '—';
+    return `<section class="card eq-card" style="--eq:var(${PALETA[i % PALETA.length]})">
+      <div class="eq-h"><span class="eq-av">${ini}</span><div class="grow" style="min-width:0"><b>${esc(p.full_name)}</b><span class="xs mut">${esc(ROL[p.role] || p.role)} · ${esc(sueldoTxt(p))}</span></div>${p.account_status !== 'activo' ? `<span class="pill st-cancelado">${esc(p.account_status)}</span>` : ''}</div>
+      <div class="eq-big"><span class="xs">${fijo ? 'Le queda por cobrar este mes' : 'Lleva acumulado sin cobrar'}</span><b class="num">${grande}</b>${s ? `<span class="xs">${fijo ? `de ${eur(s.monthly_salary)} · pagado ${eur(s.paid_this_month)}` : `ganado ${eur(s.generated)} · pagado ${eur(s.paid)}`}</span>` : '<span class="xs">No se pudo leer su nómina</span>'}</div>
+      <div class="an-chips eq-chips"><span><b class="num">${finMes.length}</b>trabajos ${esc(mesCorto(m))}</span><span><b class="num">${r2(horasMes)}</b>horas ${esc(mesCorto(m))}</span><span><b class="num">${fijo ? 'Fijo' : eur(r2(ganadoMes))}</b>ganado ${esc(mesCorto(m))}</span><span><b class="num">${eur(s?.advances_this_month || 0)}</b>adelantos</span></div>
+      <div class="xs mut" style="margin-top:8px">${fin.length} trabajos hechos en total${proximos ? ` · ${proximos} por hacer` : ''}</div>
+      ${ult.length ? `<div class="eq-pagos">${ult.map((x) => `<div class="xs"><span>${esc(fecha(x.settlement_date))} · ${x.kind === 'adelanto' ? 'Adelanto' : x.kind === 'salario' ? 'Sueldo' : 'Pago'}${x.note ? ' · ' + esc(x.note) : ''}</span><b class="num">${eur(x.amount)}</b></div>`).join('')}</div>` : ''}
+      <div class="row" style="margin-top:12px"><button class="btn2 sm" data-adelanto="${esc(p.id)}"${s && s.pending > 0 ? '' : ' disabled title="No tiene nada pendiente"'}>💶 Adelantar</button></div>
+    </section>`; };
+  return `<h3 class="an-sec" style="margin-top:6px">Tu equipo · lo que se le debe a cada uno</h3><div class="eq-grid">${gente.map(tarjeta).join('')}</div>`;
+}
+function formAdelanto(id) {
+  const p = D.profiles.find((x) => x.id === id), s = D.nom?.[id];
+  if (!p || !s) return toast('No se pudo leer su nómina. Pulsa Actualizar y prueba otra vez.', true);
+  abrirModal(`<h2>💶 Adelanto a ${esc(p.full_name)}</h2>
+  <p class="sm">${s.mode === 'fijo' ? 'Le queda por cobrar este mes' : 'Lleva acumulado sin cobrar'}: <b class="num">${eur(s.pending)}</b>. El adelanto se descuenta de eso.</p>
+  <form id="adForm" class="form" style="margin-top:10px">
+    <label>Cuánto (€)<input id="adImp" type="number" inputmode="decimal" min="0.01" step="0.01" max="${esc(s.pending)}" required></label>
+    <label class="full">Nota (opcional)<input id="adNota" maxlength="200" placeholder="Ej. en efectivo, por Bizum…"></label>
+    <div class="full row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn" id="adOk">Apuntar adelanto</button></div>
+  </form>`);
+  $('adForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const imp = r2(Number($('adImp').value));
+    if (!(imp > 0)) return toast('Pon cuánto le adelantas.', true);
+    if (imp > s.pending) return toast(`No puede ser más de lo pendiente (${eur(s.pending)}).`, true);
+    $('adOk').disabled = true;
+    const { data, error } = await tramo.functions.invoke('payroll', { body: { action: 'pay', employee_id: id, kind: 'adelanto', amount: imp, note: $('adNota').value.trim() } });
+    let msg = error ? errMsg(error) : data?.error;
+    if (error) { try { msg = (await error.context?.json?.())?.error || msg; } catch { /* sin JSON */ } }
+    if (msg) { $('adOk').disabled = false; return toast('No se pudo apuntar: ' + msg, true); }
+    D.nom[id] = data; cerrarModal(); toast(`Adelanto de ${eur(imp)} a ${p.full_name} apuntado. Ya le ha llegado el aviso.`); render();
+  };
+}
 function vEquipo() {
   const act = D.profiles.filter((p) => p.is_active && !p.deleted_at).sort((a, b) => (a.role + a.full_name).localeCompare(b.role + b.full_name));
   const m = MES_ACT, mA = shiftMes(m, -1), dos = [mA, m];
@@ -899,22 +955,22 @@ function vEquipo() {
   const roles = Object.keys(ROL).map((k, i) => ({ label: ROL[k], val: act.filter((p) => p.role === k).length, col: PALETA[i] }));
   const otros2 = r2(D.expenses.filter((e) => e.expense_type === 'otros' && dos.some((mm) => e.expense_date?.startsWith(mm))).reduce((a, e) => a + n(e.amount), 0));
   return `${srcErr('tramo')}${head('Equipo', `${act.length} personas activas en Tramo`, '<button class="btn" data-act="nuevaTarea">📌 Mandar tarea</button>')}
+  ${equipoCardsHTML(act)}
   ${tareasHTML()}
   <div class="grid g4">
     ${stat('👥', 'Personas activas', String(act.length))}
     ${stat('🦺', 'Encargados', String(act.filter((p) => p.role === 'encargado').length))}
-    ${stat('💸', `Pagos apuntados ${mesCorto(mA)}–${mesCorto(m)}`, eur(pagos.reduce((a, b) => a + b.val, 0)), 'buscados por nombre en gastos "otros"')}
-    ${stat('🧾', `Gastos "otros" ${mesCorto(mA)}–${mesCorto(m)}`, eur(otros2), 'incluye pagos a gente de fuera del equipo')}
+    ${stat('💸', 'Se les debe ahora', eur(r2(Object.values(D.nom || {}).reduce((a, x) => a + n(x?.pending), 0))), 'lo que falta por pagar a todo el equipo')}
+    ${stat('💶', `Adelantos de ${mesCorto(m)}`, eur(r2(Object.values(D.nom || {}).reduce((a, x) => a + n(x?.advances_this_month), 0))), 'ya descontados de lo que se les debe')}
   </div>
   <div class="grid g2 mt">
-    ${card('Pagos por persona', 'Lo pagado frente a su sueldo de cada mes · aproximado (gastos «otros» con su nombre)', pagosSueldoHTML(act, mA, m))}
     ${card('Roles', 'Personas activas', donut(roles, String(act.length), 'personas', { money: false }))}
   </div>
   <section class="card mt"><div class="tw"><table><thead><tr><th>Nombre</th><th>Rol</th><th>Cuenta</th><th>Sueldo</th><th class="r">Trabajos ${esc(mesCorto(mA))}</th><th class="r">Trabajos ${esc(mesCorto(m))}</th></tr></thead><tbody>
   ${act.map((p) => `<tr><td><div class="row" style="flex-wrap:nowrap"><span class="avatar" style="width:32px;height:32px;border-radius:10px;font-size:13px">${esc(p.full_name.split(' ').map((x) => x[0]).join('').slice(0, 2))}</span><div><b>${esc(p.full_name)}</b>${p.hire_date ? `<div class="mut xs">desde ${esc(fechaC(p.hire_date))}</div>` : ''}</div></div></td><td>${esc(ROL[p.role] || p.role)}</td><td>${p.account_status === 'activo' ? '<span class="pill st-finalizado">Activa</span>' : `<span class="pill st-cancelado">${esc(p.account_status)}</span>`}</td><td class="num">${p.salary_rate ? `${eur(p.salary_rate)}/${esc(p.salary_type)}` : '<span class="mut">—</span>'}</td><td class="r num">${cuenta(p.id, mA)}</td><td class="r num">${cuenta(p.id, m)}</td></tr>`).join('')}
   </tbody></table></div>
   <div class="tcards">${act.map((p) => `<div class="tc-per"><div class="tc-l1"><b>${esc(p.full_name)}</b><span class="sm mut">${esc(ROL[p.role] || p.role)}</span></div><div class="tc-l3"><span class="sm mut">Trabajos ${esc(mesCorto(m))}: <b>${cuenta(p.id, m)}</b> · ${esc(mesCorto(mA))}: ${cuenta(p.id, mA)}</span><b class="num">${p.salary_rate ? `${eur(p.salary_rate)}/${esc(p.salary_type)}` : '—'}</b></div></div>`).join('')}</div></section>
-  <p class="mut sm">Los pagos a trabajadores están apuntados en Tramo como gastos “otros” con el nombre en el texto (por ejemplo “pago a Jostin”). Por eso las cifras por persona son aproximadas.</p>`;
+  <p class="mut sm">Lo que se le debe a cada uno lo calcula Tramo: lo ganado en trabajos (o el sueldo del mes) menos lo pagado y adelantado.</p>`;
 }
 
 // Lo que dicen los agentes (SEO, analista, marketing, diseño) de cada web, con sus propuestas para aprobar ahí mismo
@@ -3236,7 +3292,7 @@ function vCalendario() {
 function verTrabajo(j) {
   abrirModal(`<h2>${ICO_JOB[j.job_type]} ${esc(TIPO[j.job_type])} · ${esc(j.client_name)}</h2>
   <dl class="ficha"><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))} a las ${esc(hora(j.start_time))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd><dt>Lugar</dt><dd>${esc(lugar(j)) || '—'}</dd><dt>Teléfono</dt><dd>${esc(j.client_phone) || '—'}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '—'}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : '<p class="mut sm">Para cambiarlo usa la app de Tramo.</p>'}<div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div class="row" style="margin:10px 0 0"><button class="btn2 sm" data-editjob="' + esc(j.id) + '">✏️ Modificar datos</button></div><div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : '<p class="mut sm">Para cambiarlo usa la app de Tramo.</p>'}<div class="row"><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
   if (j.status === 'pendiente_revision') cargarRevision(j);
   if (['confirmado', 'en_curso'].includes(j.status)) cargarCierre(j);
 }
@@ -3382,10 +3438,11 @@ document.addEventListener('keydown', (e) => {
 let borrador = null;
 function formTrabajo(pre = {}) {
   const encs = encargados();
-  const nuevo = !pre.client_name && !pre._origen && !pre.job_date;
+  const edita = !!pre.id;
+  const nuevo = !edita && !pre.client_name && !pre._origen && !pre.job_date;
   const b = { job_type: 'mudanza', client_name: '', client_phone: '', pickup_point: '', dropoff_point: '', work_point: '', job_date: nuevo ? dAdd(HOYS, 1) : '', start_time: nuevo ? '09:00' : '', encargado_id: encs.length === 1 ? encs[0].id : '', price_type: 'fijo', price_amount: '', details: '', ...pre };
   const campo = (id, lab, input, cls = '') => `<label class="jf${cls ? ' ' + cls : ''}" id="w_${id}"><span class="jf-l">${lab}</span>${input}<span class="jf-err" id="e_${id}" hidden></span></label>`;
-  abrirModal(`<h2>Nuevo trabajo</h2>${pre._origen ? `<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-solicitudes"/></svg></span><div class="grow sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</div></div>` : ''}
+  abrirModal(`<h2>${edita ? 'Modificar trabajo' : 'Nuevo trabajo'}</h2>${pre._origen ? `<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-solicitudes"/></svg></span><div class="grow sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</div></div>` : ''}
   <div class="aviso" id="jFaltan" hidden></div>
   <form id="jobForm" class="form jform" novalidate>
     ${campo('jCli', 'Cliente', `<input id="jCli" maxlength="120" autocomplete="off" value="${esc(b.client_name)}">`, 'full')}
@@ -3416,7 +3473,7 @@ function formTrabajo(pre = {}) {
     if (t === 'mudanza' && !j.pickup_point) E.push(['jPick', 'Falta el origen']);
     if (t === 'mudanza' && !j.dropoff_point) E.push(['jDrop', 'Falta el destino']);
     if (t !== 'mudanza' && !j.work_point) E.push(['jWork', 'Falta la dirección del trabajo']);
-    if (!j.job_date) E.push(['jDate', 'Pon la fecha']); else if (j.job_date < HOYS) E.push(['jDate', 'La fecha ya ha pasado']);
+    if (!j.job_date) E.push(['jDate', 'Pon la fecha']); else if (j.job_date < HOYS && !(edita && j.job_date === pre.job_date)) E.push(['jDate', 'La fecha ya ha pasado']);
     if (!j.start_time) E.push(['jTime', 'Pon la hora']);
     if (!j.encargado_id) E.push(['jEnc', 'Elige un encargado']);
     if (!(j.price_amount > 0)) E.push(['jPA', 'Pon el precio']);
@@ -3429,22 +3486,23 @@ function formTrabajo(pre = {}) {
       $(E[0][0]).focus();
       return;
     }
-    borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId };
+    borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId, _id: pre.id || null };
     confirmarTrabajo();
   };
   $('jFaltan').addEventListener('click', (e) => { const a = e.target.closest('[data-foco]'); if (a) { e.preventDefault(); $(a.dataset.foco)?.focus(); } });
 }
 function confirmarTrabajo() {
   const j = borrador;
-  abrirModal(`<h2>¿Creo este trabajo?</h2>
+  abrirModal(`<h2>${j._id ? '¿Guardo los cambios?' : '¿Creo este trabajo?'}</h2>
   <dl class="ficha"><dt>Tipo</dt><dd>${esc(TIPO[j.job_type])}</dd><dt>Cliente</dt><dd>${esc(j.client_name)} · ${esc(j.client_phone)}</dd><dt>Lugar</dt><dd>${esc(lugar(j))}</dd><dt>Cuándo</dt><dd>${esc(fecha(j.job_date))} a las ${esc(j.start_time)}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${eur(j.price_amount)}${j.price_type === 'fijo' ? ' (fijo)' : ' por ' + esc(j.price_type)}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  <div class="alert warn"><span class="ic">🔔</span><span class="sm">Se guardará en Tramo como <b>confirmado</b> y <b>${esc(nombre(j.encargado_id))}</b> recibirá un aviso en el móvil al momento.</span></div>
-  <div class="row" style="margin-top:14px"><button class="btn" id="jOk">Sí, crear trabajo</button><button class="btn2" data-act="volverForm">Cambiar algo</button></div>`);
+  <div class="alert warn"><span class="ic">🔔</span><span class="sm">${j._id ? 'Se cambiará en Tramo y el equipo verá los datos nuevos.' : `Se guardará en Tramo como <b>confirmado</b> y <b>${esc(nombre(j.encargado_id))}</b> recibirá un aviso en el móvil al momento.`}</span></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="jOk">${j._id ? 'Sí, guardar cambios' : 'Sí, crear trabajo'}</button><button class="btn2" data-act="volverForm">Cambiar algo</button></div>`);
   $('jOk').onclick = async () => {
     $('jOk').disabled = true;
-    const { _origen, _reqId, ...row } = borrador;
-    const { error } = await tramo.from('jobs').insert({ ...row, created_by: D.me?.id }).select('id').single();
-    if (error) { toast('No se pudo crear: ' + errMsg(error), true); $('jOk').disabled = false; return; }
+    const { _origen, _reqId, _id, ...row } = borrador;
+    const { error } = _id ? await tramo.from('jobs').update(row).eq('id', _id).select('id').single() : await tramo.from('jobs').insert({ ...row, created_by: D.me?.id }).select('id').single();
+    if (error) { toast((_id ? 'No se pudo guardar: ' : 'No se pudo crear: ') + errMsg(error), true); $('jOk').disabled = false; return; }
+    if (_id) { cerrarModal(); borrador = null; toast('Cambios guardados ✓'); await cargarTramo().catch(() => {}); return render(); }
     if (_reqId && D.solOk) await sol.from('requests').update({ reviewed_at: new Date().toISOString() }).eq('id', _reqId);
     cerrarModal(); borrador = null; toast('Trabajo creado ✓ y encargado avisado');
     await Promise.allSettled([cargarTramo(), cargarSolicitudes()]); render();
@@ -3564,6 +3622,8 @@ document.addEventListener('click', async (e) => {
     else { calDia = dAdd(calDia, k * (calVista === 'semana' ? 7 : 1)); calMes = calDia.slice(0, 7); }
     return render();
   }
+  if (ds.adelanto) return formAdelanto(ds.adelanto);
+  if (ds.editjob) { const j = D.jobs.find((x) => x.id === ds.editjob); if (j) formTrabajo({ ...j, start_time: hora(j.start_time) }); return; }
   if (ds.ciejob) {
     if (!CIE || CIE.id !== ds.ciejob) return toast('Vuelve a abrir el trabajo.', true);
     const val = Number($('cieVal').value), cobro = $('cieCobro').value, u = CIE.unit === 'dias' ? 'días' : 'horas';
