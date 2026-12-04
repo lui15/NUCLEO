@@ -3207,7 +3207,6 @@ let calMes = MES_ACT, calDia = HOYS, calFiltro = 'todo', calVista = 'mes', calMa
 // Lleva el calendario a un día y lo marca un momento (al elegir el día arriba o al guardar algo)
 // En la lista del mes, lleva a la vista el día elegido
 function verDiaEnLista() { requestAnimationFrame(() => { const d = document.querySelector(`.cm-dia[data-cmdia="${calDia}"]`), box = document.querySelector('.cm-lista'); if (d && box) box.scrollTo({ top: d.offsetTop - box.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
-document.addEventListener('change', (e) => { if (e.target.id === 'calDiaSel' && e.target.value) { marcarDia(e.target.value, true); render(); verDiaEnLista(); } });
 function marcarDia(s, guardado = false) {
   if (!s) return;
   calDia = s; calMes = s.slice(0, 7); if (guardado) { calMarca = s; setTimeout(() => { calMarca = null; document.querySelector('.cal-d.marca')?.classList.remove('marca'); }, 2600); }
@@ -3313,7 +3312,6 @@ function vCalendario() {
     : `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</b><div class="xs mut">${esc(horas(i.t, i.fin))}${i.ev.repite !== 'no' ? ' · 🔁 ' + esc(REPITE[i.ev.repite].toLowerCase()) : ''}${i.ev.categoria === 'visita' ? esc(visitaSub(i.ev)) : ''}${i.ev.notas ? ' · ' + esc(i.ev.notas) : ''}</div></div><button class="chk${i.hecho ? ' on' : ''}" data-evhecho="${esc(i.id)}|${s}" aria-pressed="${i.hecho}" aria-label="${i.hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(i.titulo)}" title="${i.hecho ? 'Hecho' : 'Marcar como hecho'}">${i.hecho ? '✓' : ''}</button><button class="btn2 sm" data-evedit="${esc(i.id)}" data-evdia="${s}">Editar</button></div>`;
   return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo, las visitas y tu agenda personal en un solo sitio')}
   <section class="cal-crear" aria-label="Crear">
-    <label class="cc-dia"><span>Para el día</span><input type="date" id="calDiaSel" value="${esc(calDia)}"><small>${esc(calDia === HOYS ? 'Hoy' : fechaL(calDia))}</small></label>
     <button class="cc-b cc-trab" data-act="nuevoTrabajoDia"><span class="cc-ic">🚚</span><span><b>Crear trabajo</b><small>Mudanza, montaje o reforma de un cliente</small></span><span class="cc-tag">Empresa</span></button>
     <button class="cc-b cc-vis" data-act="nuevaVisita"><span class="cc-ic">📍</span><span><b>Crear visita</b><small>Ir a ver un sitio con el equipo</small></span><span class="cc-tag">Empresa</span></button>
     <button class="cc-b cc-ev" data-act="nuevoEvento"><span class="cc-ic">🙂</span><span><b>Evento personal</b><small>Gym, médico, recados… solo para ti</small></span><span class="cc-tag">Personal</span></button>
