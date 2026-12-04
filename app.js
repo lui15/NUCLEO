@@ -3198,7 +3198,7 @@ function irA(k) {
 }
 
 // ================= calendario =================
-const CAT_EV = { gimnasio: ['Gimnasio', '🏋️', '--s4'], personal: ['Personal', '🙂', '--s7'], salud: ['Salud', '🩺', '--s5'], familia: ['Familia', '👨‍👩‍👧', '--s6'], empresa: ['Empresa', '💼', '--s8'], recordatorio: ['Recordatorio', '⏰', '--s8'], otros: ['Otros', '📌', '--s8'] };
+const CAT_EV = { visita: ['Visita', '📍', '--s1'], gimnasio: ['Gimnasio', '🏋️', '--s4'], personal: ['Personal', '🙂', '--s7'], salud: ['Salud', '🩺', '--s5'], familia: ['Familia', '👨‍👩‍👧', '--s6'], empresa: ['Empresa', '💼', '--s8'], recordatorio: ['Recordatorio', '⏰', '--s8'], otros: ['Otros', '📌', '--s8'] };
 const REPITE = { no: 'No se repite', diario: 'Todos los días', semanal: 'Cada semana', mensual: 'Cada mes' };
 const DSEM = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DSEM_L = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -3223,7 +3223,11 @@ function agenda(desde, hasta, filtro = calFiltro) {
   for (let s = desde; s <= hasta; s = dAdd(s, 1)) out[s] = [];
   if (filtro === 'todo' || filtro === 'agentes') for (const s in out) out[s].push(...turnosDelDia(s));
   if (filtro !== 'personal' && filtro !== 'agentes') for (const j of D.jobs) if (j.status !== 'cancelado' && out[j.job_date]) out[j.job_date].push({ k: 'job', id: j.id, t: hora(j.start_time), titulo: `${TIPO[j.job_type]} · ${j.client_name}`, col: COL_TIPO[j.job_type], ic: ICO_JOB[j.job_type], job: j });
-  if (filtro !== 'trabajos' && filtro !== 'agentes') for (const ev of D.eventos) for (const s in out) if (ocurre(ev, s)) { const c = CAT_EV[ev.categoria] || CAT_EV.otros; out[s].push({ k: 'ev', id: ev.id, t: ev.todo_el_dia ? '' : hora(ev.hora_ini), fin: ev.todo_el_dia ? '' : hora(ev.hora_fin), titulo: ev.titulo, col: c[2], ic: c[1], ev, hecho: (ev.hechos || []).includes(s) }); }
+  if (filtro !== 'agentes') for (const ev of D.eventos) {
+    const vis = ev.categoria === 'visita';
+    if ((filtro === 'trabajos' && !vis) || (filtro === 'personal' && vis)) continue;
+    for (const s in out) if (ocurre(ev, s)) { const c = CAT_EV[ev.categoria] || CAT_EV.otros; out[s].push({ k: 'ev', id: ev.id, t: ev.todo_el_dia ? '' : hora(ev.hora_ini), fin: ev.todo_el_dia ? '' : hora(ev.hora_fin), titulo: ev.titulo, col: vis ? COL_TIPO[ev.tipo_visita] || c[2] : c[2], ic: c[1], ev, hecho: (ev.hechos || []).includes(s) }); }
+  }
   for (const s in out) out[s].sort((a, b) => (a.t || '').localeCompare(b.t || ''));
   return out;
 }
@@ -3298,8 +3302,8 @@ function vCalendario() {
     ? `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b>${esc(i.titulo)}</b><div class="xs mut">${esc(i.t)} · turno fijo del agente${i.nota ? ' · ' + esc(i.nota) : ''}</div></div><button class="btn2 sm" data-turnocal="${esc(i.id)}">Ver agente</button></div>`
     : i.k === 'job'
     ? `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b>${esc(i.titulo)}</b><div class="xs mut">${esc(i.t)} · ${esc(lugar(i.job))} · ${esc(nombre(i.job.encargado_id))}</div></div>${pill(i.job.status)}<button class="btn2 sm" data-cjob="${esc(i.id)}">Ver</button></div>`
-    : `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</b><div class="xs mut">${esc(horas(i.t, i.fin))}${i.ev.repite !== 'no' ? ' · 🔁 ' + esc(REPITE[i.ev.repite].toLowerCase()) : ''}${i.ev.notas ? ' · ' + esc(i.ev.notas) : ''}</div></div><button class="chk${i.hecho ? ' on' : ''}" data-evhecho="${esc(i.id)}|${s}" aria-pressed="${i.hecho}" aria-label="${i.hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(i.titulo)}" title="${i.hecho ? 'Hecho' : 'Marcar como hecho'}">${i.hecho ? '✓' : ''}</button><button class="btn2 sm" data-evedit="${esc(i.id)}" data-evdia="${s}">Editar</button></div>`;
-  return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo y tu agenda personal en un solo sitio', '<button class="btn2" data-act="nuevoTrabajoDia">+ Trabajo</button><button class="btn" data-act="nuevoEvento">+ Evento</button>')}
+    : `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</b><div class="xs mut">${esc(horas(i.t, i.fin))}${i.ev.repite !== 'no' ? ' · 🔁 ' + esc(REPITE[i.ev.repite].toLowerCase()) : ''}${i.ev.categoria === 'visita' ? esc(visitaSub(i.ev)) : ''}${i.ev.notas ? ' · ' + esc(i.ev.notas) : ''}</div></div><button class="chk${i.hecho ? ' on' : ''}" data-evhecho="${esc(i.id)}|${s}" aria-pressed="${i.hecho}" aria-label="${i.hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(i.titulo)}" title="${i.hecho ? 'Hecho' : 'Marcar como hecho'}">${i.hecho ? '✓' : ''}</button><button class="btn2 sm" data-evedit="${esc(i.id)}" data-evdia="${s}">Editar</button></div>`;
+  return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo, las visitas y tu agenda personal en un solo sitio', '<button class="btn2" data-act="nuevoTrabajoDia">+ Trabajo</button><button class="btn2" data-act="nuevaVisita">📍 + Visita</button><button class="btn" data-act="nuevoEvento">+ Evento</button>')}
   <div class="grid g4">
     ${scard(`Trabajos en ${mesCorto(calMes)}`, '🚚', String(jobsMes), 'sin contar cancelados', miniBars(Array.from({ length: 6 }, (_, k) => { const m = shiftMes(calMes, k - 5); return D.jobs.filter((j) => j.status !== 'cancelado' && j.job_date?.startsWith(m)).length; }), '--s1'))}
     ${scard('Tu agenda esta semana', '🗓️', String(evSem), evSem === 1 ? 'cosa apuntada' : 'cosas apuntadas', miniDots(Object.values(semana).map((its) => its.length), '--s7'))}
@@ -3310,10 +3314,10 @@ function vCalendario() {
     <section class="card"><div class="card-h" style="flex-wrap:wrap;gap:10px"><div class="row"><div class="tabs">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button data-cv="${k}" class="${calVista === k ? 'on' : ''}">${l}</button>`).join('')}</div><button class="btn2" data-cnav="-1" aria-label="Anterior">‹</button><button class="btn2 sm" data-cnav="0">Hoy</button><button class="btn2" data-cnav="1" aria-label="Siguiente">›</button><h2 style="margin-left:4px">${esc(tituloCal())}</h2></div><div class="chips">${filtros.map(([k, l]) => `<button data-cf="${k}" class="${calFiltro === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       ${calVista === 'mes' ? `<div class="cal-h">${DSEM.map((d) => `<div>${d}</div>`).join('')}</div>
       <div class="cal">${celdas}</div>` : tgrid(calVista === 'dia' ? [calDia] : Array.from({ length: 7 }, (_, k) => dAdd(lunes(calDia), k)))}
-      <div class="legend" style="margin-top:12px">${Object.keys(TIPO).map((k) => `<span><i style="background:var(${COL_TIPO[k]})"></i>${TIPO[k]}</span>`).join('')}${['gimnasio', 'personal', 'salud', 'familia'].map((k) => `<span><i style="background:var(${CAT_EV[k][2]})"></i>${CAT_EV[k][0]}</span>`).join('')}<span><i style="background:var(--s8)"></i>Otros</span></div>
+      <div class="legend" style="margin-top:12px">${Object.keys(TIPO).map((k) => `<span><i style="background:var(${COL_TIPO[k]})"></i>${TIPO[k]}</span>`).join('')}<span><i style="background:var(--s1)"></i>📍 Visitas (color de su tipo)</span>${['gimnasio', 'personal', 'salud', 'familia'].map((k) => `<span><i style="background:var(${CAT_EV[k][2]})"></i>${CAT_EV[k][0]}</span>`).join('')}<span><i style="background:var(--s8)"></i>Otros</span></div>
       ${false ? `<div class="legend ley-ag" style="margin-top:8px"><b class="xs mut" style="margin-right:4px">Turnos de los agentes:</b>${[...new Set((D.turnos || []).filter((t) => t.activo !== false && t.tipo !== 'demanda').map((t) => t.agente))].map((c) => `<span><i style="background:var(--ag-${c})"></i>${esc(nomAg(c))}</span>`).join('')}</div>` : ''}
     </section>
-    ${calVista !== 'mes' ? '' : card(fechaL(calDia), calDia === HOYS ? 'Hoy' : '', `<div class="list">${diaIt.map((i) => fila(i, calDia)).join('') || '<div class="empty">Día libre.</div>'}</div><div class="row" style="margin-top:12px"><button class="btn2 sm" data-act="nuevoEvento">+ Evento este día</button><button class="btn2 sm" data-act="nuevoTrabajoDia">+ Trabajo este día</button></div>`)}
+    ${calVista !== 'mes' ? '' : card(fechaL(calDia), calDia === HOYS ? 'Hoy' : '', `<div class="list">${diaIt.map((i) => fila(i, calDia)).join('') || '<div class="empty">Día libre.</div>'}</div><div class="row" style="margin-top:12px"><button class="btn2 sm" data-act="nuevoEvento">+ Evento este día</button><button class="btn2 sm" data-act="nuevaVisita">📍 + Visita este día</button><button class="btn2 sm" data-act="nuevoTrabajoDia">+ Trabajo este día</button></div>`)}
   </div>
   <div class="grid g2 mt">
     ${card('Gimnasio', 'Últimas 8 semanas · días previstos y días que fuiste', hayGym ? barras(gs.map((g) => fecha(g.ini).replace(/^\S+\s/, '')), [{ name: 'Previstos', col: '--s8', vals: gs.map((g) => g.prev) }, { name: 'Hechos', col: '--s4', vals: gs.map((g) => g.hecho) }]) : '<div class="empty">Apunta tus días de gimnasio con <b>+ Evento</b> (categoría Gimnasio, cada semana) y aquí verás cuántos cumples.</div>')}
@@ -3390,6 +3394,44 @@ async function cargarRevision(j) {
         : `<div class="row" style="margin-top:12px"><button class="btn" data-aprobjob="${esc(j.id)}">✓ Aprobar y cerrar el trabajo</button></div>`}`;
   } catch (e) { if (box()) box().innerHTML = `<p class="sm" style="color:var(--bad)">No se pudo cargar la revisión: ${esc(errMsg(e))}</p>`; }
 }
+// ================= visitas de la empresa: tipo, lugar, hora, detalles y quién va =================
+const TIPO_VIS = { mudanza: '🚚 Mudanza', montaje: '🪛 Montaje', reforma: '🧱 Reforma', otra: '📍 Otra' };
+const equipoVisitas = () => (D.profiles || []).filter((p) => p.is_active !== false && !p.deleted_at && p.account_status !== 'baja').sort((a, b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0) || String(a.full_name).localeCompare(String(b.full_name)));
+const nombreCorto = (id) => String(nombre(id)).split(' ')[0];
+const visitaSub = (ev) => `${ev.lugar ? ' · 📍 ' + ev.lugar : ''}${ev.asignados?.length ? ' · Van: ' + ev.asignados.map(nombreCorto).join(', ') : ''}`;
+function formVisita(ev = null, dia = calDia) {
+  const b = ev || { tipo_visita: '', lugar: '', fecha: dia, hora_ini: '', hora_fin: '', notas: '', asignados: [] };
+  const eq = equipoVisitas(), asig = new Set(b.asignados || []);
+  abrirModal(`<h2>${ev ? 'Editar visita' : 'Nueva visita'}</h2>
+  <form id="visForm" class="form" style="margin-top:14px">
+    <fieldset class="full dsem chips-sel"><legend>Tipo de visita</legend>${Object.entries(TIPO_VIS).map(([k, l]) => `<label><input type="radio" name="visTipo" value="${k}"${b.tipo_visita === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+    <label class="full">Lugar<input id="visLugar" required maxlength="160" value="${esc(b.lugar || '')}" placeholder="Calle, número y localidad" autocomplete="street-address"></label>
+    <label>Día<input id="visFec" type="date" required value="${esc(b.fecha)}"></label>
+    <label>Hora<input id="visIni" type="time" required value="${esc(hora(b.hora_ini))}"></label>
+    <label>Hasta (opcional)<input id="visFin" type="time" value="${esc(hora(b.hora_fin))}"></label>
+    <fieldset class="full dsem chips-sel"><legend>Quién tiene que ir</legend>${eq.map((p) => `<label><input type="checkbox" value="${esc(p.id)}"${asig.has(p.id) ? ' checked' : ''}><span>${esc(p.full_name)}</span></label>`).join('') || '<span class="xs mut">No hay nadie en el equipo.</span>'}</fieldset>
+    <label class="full">Detalles de la visita<textarea id="visNot" maxlength="500" rows="3" placeholder="Qué hay que ver, con quién hablar, teléfono del cliente…">${esc(b.notas || '')}</textarea></label>
+    <div class="err full" id="visErr"></div>
+    <div class="full row"><button class="btn">${ev ? 'Guardar cambios' : 'Guardar visita'}</button><button type="button" class="btn2" data-act="cerrar">Cancelar</button>
+    ${ev ? '<span class="grow"></span><button type="button" class="btn2 neg" id="visDel">Borrar visita</button>' : ''}</div>
+  </form>`);
+  $('visForm').onsubmit = (e) => {
+    e.preventDefault();
+    const tipo = document.querySelector('#visForm input[name="visTipo"]:checked')?.value || '';
+    const v = { categoria: 'visita', tipo_visita: tipo, lugar: $('visLugar').value.trim(), fecha: $('visFec').value, todo_el_dia: false, hora_ini: $('visIni').value || null, hora_fin: $('visFin').value || null,
+      repite: 'no', dias_semana: [], hasta: null, notas: $('visNot').value.trim() || null, asignados: [...document.querySelectorAll('#visForm input[type="checkbox"]:checked')].map((x) => x.value) };
+    v.titulo = `Visita${tipo && tipo !== 'otra' ? ' de ' + TIPO[tipo].toLowerCase() : ''} · ${v.lugar}`.slice(0, 120);
+    const err = !tipo ? 'Elige el tipo de visita.' : !v.lugar ? 'Pon el lugar.' : !v.fecha ? 'Pon el día.' : !v.hora_ini ? 'Pon la hora.' : v.hora_fin && v.hora_fin <= v.hora_ini ? 'La hora final tiene que ser después de la de inicio.' : !v.asignados.length ? 'Marca quién tiene que ir.' : '';
+    if (err) { $('visErr').textContent = err; return; }
+    calDia = v.fecha; calMes = v.fecha.slice(0, 7);
+    accion(async () => { const { error } = ev ? await tramo.from('cos_eventos').update(v).eq('id', ev.id) : await tramo.from('cos_eventos').insert(v); if (error) throw error; cerrarModal(); }, ev ? 'Visita guardada ✓' : `Visita apuntada: ${v.lugar}`, cargarCentral);
+  };
+  if (ev) $('visDel').onclick = (e) => {
+    const t = e.currentTarget;
+    if (t.dataset.seguro !== '1') { t.dataset.seguro = '1'; t.textContent = '¿Seguro? Pulsa otra vez'; return; }
+    accion(async () => { const { error } = await tramo.from('cos_eventos').delete().eq('id', ev.id); if (error) throw error; cerrarModal(); }, 'Visita borrada', cargarCentral);
+  };
+}
 function formEvento(ev = null, dia = calDia, pre = null) {
   const b = ev || pre || { titulo: '', categoria: 'personal', fecha: dia, todo_el_dia: false, hora_ini: '', hora_fin: '', repite: 'no', dias_semana: [], hasta: '', notas: '' };
   const dsel = b.dias_semana?.length ? b.dias_semana : [isoDow(b.fecha)];
@@ -3397,7 +3439,7 @@ function formEvento(ev = null, dia = calDia, pre = null) {
   abrirModal(`<h2>${ev ? 'Editar evento' : 'Nuevo evento'}</h2>${pre ? '<div class="alert"><span class="ic">🤖</span><span>Preparado por Nova. Revísalo y pulsa Guardar.</span></div>' : ''}
   <form id="evForm" class="form" style="margin-top:14px">
     <label class="full">Qué<input id="evTit" required maxlength="120" value="${esc(b.titulo)}" placeholder="Ej. Gimnasio, dentista, cumple de…"></label>
-    <label>Categoría<select id="evCat">${Object.entries(CAT_EV).map(([k, c]) => `<option value="${k}"${b.categoria === k ? ' selected' : ''}>${c[1]} ${c[0]}</option>`).join('')}</select></label>
+    <label>Categoría<select id="evCat">${Object.entries(CAT_EV).filter(([k]) => k !== 'visita').map(([k, c]) => `<option value="${k}"${b.categoria === k ? ' selected' : ''}>${c[1]} ${c[0]}</option>`).join('')}</select></label>
     <label>${rep ? 'Empieza el' : 'Fecha'}<input id="evFec" type="date" required value="${esc(b.fecha)}"></label>
     <label class="full chkrow"><input id="evTodo" type="checkbox"${b.todo_el_dia ? ' checked' : ''}> Todo el día</label>
     <label class="hr">Desde<input id="evIni" type="time" value="${esc(hora(b.hora_ini))}"></label>
@@ -3581,6 +3623,7 @@ document.addEventListener('click', async (e) => {
   if (ds.act === 'cerrar') return cerrarModal();
   if (ds.act === 'volverForm') return formTrabajo(borrador._id ? { ...borrador, id: borrador._id, status: borrador._status } : borrador);
   if (ds.act === 'nuevoEvento') return formEvento(null, calDia);
+  if (ds.act === 'nuevaVisita') return formVisita(null, calDia);
   if (ds.act === 'capturaInicio') return abrirCaptura();
   if (ds.act === 'bancoComprobar') { bancoEstado = null; render(); return comprobarBanco(); }
   if (ds.act === 'copiarRedir') { try { await navigator.clipboard.writeText(URL_BANCO_FN); toast('Dirección copiada'); } catch { toast('Selecciónala y cópiala a mano', true); } return; }
@@ -3706,7 +3749,7 @@ document.addEventListener('click', async (e) => {
   }
   if (ds.corrjob) { const j = D.jobs.find((x) => x.id === ds.corrjob); if (j) cargarCierre(j, true); return; }
   if (ds.cjob) { const j = D.jobs.find((x) => x.id === ds.cjob); if (j) verTrabajo(j); return; }
-  if (ds.evedit) { const ev = D.eventos.find((x) => x.id === ds.evedit); if (ev) formEvento(ev, ds.evdia); return; }
+  if (ds.evedit) { const ev = D.eventos.find((x) => x.id === ds.evedit); if (ev) (ev.categoria === 'visita' ? formVisita(ev, ds.evdia) : formEvento(ev, ds.evdia)); return; }
   if (ds.evhecho) {
     const [id, s] = ds.evhecho.split('|'), ev = D.eventos.find((x) => x.id === id); if (!ev) return;
     const on = (ev.hechos || []).includes(s);

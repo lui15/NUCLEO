@@ -264,6 +264,8 @@ html.dark .srcerr{background:#3a1d1d;color:#ffd6d6}
 .dsem span{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--soft);color:var(--ink);font-weight:700}
 .dsem input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .dsem input:focus-visible+span{outline:2px solid var(--s7);outline-offset:2px}
+/* Visitas: chips con texto (tipo y personas) */
+.chips-sel span{width:auto;min-width:44px;padding:0 14px;font-weight:600}
 .btn2.neg{color:var(--bad)}
 
 /* =====================================================================
