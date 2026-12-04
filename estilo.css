@@ -2034,3 +2034,14 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
   .cc-b{min-height:72px}
   .cm-lista{max-height:none}
 }
+
+/* Tipo de trabajo y de visita: botones con emoji, iguales y en cuadrícula */
+.jtipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.jtipo{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--soft);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.jtipo:hover{border-color:var(--ink)}
+.jtipo.on{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
+.jtipo:focus-visible{outline:2px solid var(--s7);outline-offset:2px}
+.chips-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips-grid legend{grid-column:1/-1}
+.chips-grid span{width:100%;min-height:48px;padding:0 8px;white-space:nowrap}
+@media (max-width:480px){.chips-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

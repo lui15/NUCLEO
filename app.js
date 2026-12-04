@@ -3420,7 +3420,7 @@ function formVisita(ev = null, dia = calDia) {
   const eq = equipoVisitas(), asig = new Set(b.asignados || []);
   abrirModal(`<h2>${ev ? 'Editar visita' : 'Nueva visita'}</h2>
   <form id="visForm" class="form" style="margin-top:14px">
-    <fieldset class="full dsem chips-sel"><legend>Tipo de visita</legend>${Object.entries(TIPO_VIS).map(([k, l]) => `<label><input type="radio" name="visTipo" value="${k}"${b.tipo_visita === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+    <fieldset class="full dsem chips-sel chips-grid"><legend>Tipo de visita</legend>${Object.entries(TIPO_VIS).map(([k, l]) => `<label><input type="radio" name="visTipo" value="${k}"${b.tipo_visita === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
     <label class="full">Lugar<input id="visLugar" required maxlength="160" value="${esc(b.lugar || '')}" placeholder="Calle, número y localidad" autocomplete="street-address"></label>
     <label>Día<input id="visFec" type="date" required value="${esc(b.fecha)}"></label>
     <label>Hora<input id="visIni" type="time" required value="${esc(hora(b.hora_ini))}"></label>
@@ -3544,7 +3544,7 @@ function formTrabajo(pre = {}) {
   <form id="jobForm" class="form jform" novalidate>
     ${campo('jCli', 'Cliente', `<input id="jCli" maxlength="120" autocomplete="off" value="${esc(b.client_name)}">`, 'full')}
     ${campo('jTel', 'Teléfono', `<input id="jTel" maxlength="30" inputmode="tel" value="${esc(b.client_phone)}">`, 'full')}
-    <div class="jf full"><span class="jf-l">Tipo</span><input type="hidden" id="jType" value="${esc(b.job_type)}"><div class="jtipos" role="radiogroup" aria-label="Tipo">${Object.entries(TIPO).map(([k, l]) => `<button type="button" role="radio" aria-checked="${b.job_type === k}" class="jtipo${b.job_type === k ? ' on' : ''}" data-jtipo="${k}"><span class="hp-punto" style="background:var(${COL_TIPO[k]})"></span>${esc(l)}</button>`).join('')}</div></div>
+    <div class="jf full"><span class="jf-l">Tipo</span><input type="hidden" id="jType" value="${esc(b.job_type)}"><div class="jtipos" role="radiogroup" aria-label="Tipo">${['mudanza', 'montaje', 'reforma'].map((k) => `<button type="button" role="radio" aria-checked="${b.job_type === k}" class="jtipo${b.job_type === k ? ' on' : ''}" data-jtipo="${k}">${esc(TIPO_VIS[k])}</button>`).join('')}</div></div>
     ${campo('jPick', 'Origen', `<input id="jPick" maxlength="200" value="${esc(b.pickup_point)}">`, 'full mud')}
     ${campo('jDrop', 'Destino', `<input id="jDrop" maxlength="200" value="${esc(b.dropoff_point)}">`, 'full mud')}
     ${campo('jWork', 'Dirección del trabajo', `<input id="jWork" maxlength="200" value="${esc(b.work_point)}">`, 'full obra')}
