@@ -9,11 +9,11 @@
         <LinearLayout android:id="@+id/w_ing_box" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:background="@drawable/w_celda" android:orientation="vertical" android:padding="8dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="Ingresos del mes" android:textColor="@color/w_mut" android:textSize="10sp"/>
             <TextView android:id="@+id/w_ing" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="—" android:textColor="@color/w_pos" android:textSize="16sp" android:textStyle="bold"/>
-        </LinearLayout><View android:layout_width="6dp" android:layout_height="1dp"/>
+        </LinearLayout><FrameLayout android:layout_width="6dp" android:layout_height="1dp"/>
         <LinearLayout android:id="@+id/w_gas_box" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:background="@drawable/w_celda" android:orientation="vertical" android:padding="8dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="Gastos del mes" android:textColor="@color/w_mut" android:textSize="10sp"/>
             <TextView android:id="@+id/w_gas" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="—" android:textColor="@color/w_neg" android:textSize="16sp" android:textStyle="bold"/>
-        </LinearLayout><View android:layout_width="6dp" android:layout_height="1dp"/>
+        </LinearLayout><FrameLayout android:layout_width="6dp" android:layout_height="1dp"/>
         <LinearLayout android:id="@+id/w_total_box" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:background="@drawable/w_total" android:orientation="vertical" android:padding="8dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="En total" android:textColor="@color/w_mut" android:textSize="10sp"/>
             <TextView android:id="@+id/w_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="—" android:textColor="@color/w_ink" android:textSize="18sp" android:textStyle="bold"/>
