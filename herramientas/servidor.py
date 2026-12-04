@@ -150,6 +150,23 @@ class Nucleo(SimpleHTTPRequestHandler):
         pass
 
 
+class ServidorUnico(ThreadingHTTPServer):
+    """Un solo Núcleo por puerto. En Windows, SO_REUSEADDR deja que dos servidores
+    escuchen a la vez en el mismo puerto (pasó el 3-12-2026); aquí se pide el puerto en exclusiva."""
+    allow_reuse_address = False
+
+    def server_bind(self):
+        import socket
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 if __name__ == '__main__':
+    try:
+        servidor = ServidorUnico(('127.0.0.1', PUERTO), partial(Nucleo, directory=str(PANEL)))
+    except OSError:
+        print(f'Núcleo ya está abierto en http://127.0.0.1:{PUERTO}/ : no abro otro.')
+        sys.exit(0)
     print(f'Núcleo en http://127.0.0.1:{PUERTO}/  (deja esta ventana abierta)')
-    ThreadingHTTPServer(('127.0.0.1', PUERTO), partial(Nucleo, directory=str(PANEL))).serve_forever()
+    servidor.serve_forever()

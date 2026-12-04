@@ -4,6 +4,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
+import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
+import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -14,7 +16,21 @@ const md = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}
 const fechaCorta = (s) => new Date(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
 const errMsg = (e) => e?.message || String(e);
 let tt;
-function toast(m, bad = false) { const t = $('toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : ''); clearTimeout(tt); tt = setTimeout(() => (t.className = 'toast'), 3500); }
+function toast(m, bad = false, accion = null) {
+  const t = $('toast'); t.textContent = m; t.className = 'toast on' + (bad ? ' bad' : '');
+  if (accion) { const b = document.createElement('button'); b.textContent = accion.texto; b.onclick = () => { t.className = 'toast'; accion.hacer(); }; t.append(b); }
+  clearTimeout(tt); tt = setTimeout(() => (t.className = 'toast'), accion ? 6000 : 3500);
+}
+// Pregunta antes de rechazar o subir (hoja desde abajo). Devuelve false o { motivo }.
+function preguntar({ titulo, texto = '', si, peligro = false, campo = '' }) {
+  return new Promise((ok) => {
+    const h = document.createElement('div'); h.className = 'hoja';
+    h.innerHTML = `<div class="hoja-c" role="dialog" aria-modal="true" aria-labelledby="hojaT"><h2 id="hojaT">${esc(titulo)}</h2>${texto ? `<p class="sm mut" style="margin:0">${esc(texto)}</p>` : ''}${campo ? `<label class="sm mut" style="display:block;margin-top:10px">${esc(campo)}<textarea id="hojaCampo" maxlength="500"></textarea></label>` : ''}<div class="row"><button class="no" data-h="no">No</button><button class="${peligro ? 'peligro' : 'ok'}" data-h="si">${esc(si)}</button></div></div>`;
+    const fin = (v) => { h.remove(); ok(v); };
+    h.addEventListener('click', (e) => { const b = e.target.closest('[data-h]'); if (b) { e.stopPropagation(); fin(b.dataset.h === 'si' ? { motivo: h.querySelector('#hojaCampo')?.value.trim() || '' } : false); } else if (e.target === h) { e.stopPropagation(); fin(false); } });
+    document.body.append(h); h.querySelector('[data-h="no"]').focus();
+  });
+}
 async function invocar(fn, body) {
   const { data, error } = await sb.functions.invoke(fn, { body });
   if (error) { let m = error.message; try { const p = await error.context?.json?.(); if (p?.error) m = p.error; } catch { /* */ } throw new Error(m); }
@@ -183,16 +199,66 @@ function vHablar() {
     </div>
   </section>`;
 }
-const D = { informes: [], opps: [], notas: [], tareas: [] };
-let abierto = null;
-const TIPO_INF = { diario: '☀️ Diario', semanal: '📊 Semanal', mensual: '📅 Mensual', puntual: '📝 Informe' };
+const D = { informes: [], avisos: [], opps: [], notas: [], tareas: [], encargos: [], campana: [] };
+// Agentes en el móvil: la misma bandeja que en el ordenador (comun/pendientes.js, 4-12-2026)
+let abierto = null, agF = 'todo';
+const WEB_OPP = { armamuebles: 'ArmaMuebles', obralocal: 'ObraLocal Madrid', mudanzas360: 'Mudanzas360', todas: 'Las 3 webs' };
+const PILL = { 'p-prop': 'est-atencion', 'p-av': 'est-info', 'p-urg': 'est-mal', 'p-inf': 'est-neutro', 'p-esp': 'est-neutro', 'p-resp': 'est-bien' };
+const datosAg = () => ({ opps: D.opps, avisos: D.avisos, informes: D.informes, encargos: D.encargos });
+const pendientes = () => pendientesAgentes(datosAg()).length;
+const vacio = (t, l) => `<div class="vacio"><b>${esc(t)}</b>${esc(l)}</div>`;
+function tarjeta(i) {
+  const a = agenteDe(i.agente), [et, cls] = TIPO_AG[i.tipo], ab = abierto === i.k, x = i.x, hecho = i.estado === 'hecho';
+  let det = '', acc = '';
+  if (i.tabla === 'cos_oportunidades') {
+    det = `${x.descripcion ? esc(x.descripcion) + '\n' : ''}${x.accion ? `<b>Qué haría:</b> ${esc(x.accion)}\n` : ''}${x.coste ? `<b>Coste:</b> ${esc(x.coste)}\n` : ''}${x.riesgo ? `<b>Riesgo:</b> ${esc(x.riesgo)}` : ''}${x.preparado ? `\n<b>Preparado por Desarrollo:</b> ${esc(x.preparado)}` : ''}`;
+    acc = i.tipo === 'subir' ? `<button class="ok" data-opp="${x.id}" data-dec="publicando">Subir a la web</button>` : i.tipo === 'prop' && !hecho ? `<button class="no" data-opp="${x.id}" data-dec="rechazada">No</button><button class="ok" data-opp="${x.id}" data-dec="aprobada">Sí, adelante</button>` : '';
+  } else if (i.tabla === 'cos_encargos') {
+    det = `<b>Lo que pediste:</b> ${esc(String(i.texto).slice(0, 1200))}\n\n${i.respuesta ? `<b>Lo que te contestó:</b>\n${md(i.respuesta)}` : 'Aún no ha contestado. Ábrele su chat en Claude y pídeselo.'}`;
+    acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : i.tipo === 'resp' ? `<button class="ok" data-aghecho="${i.k}">Hecho</button>` : '';
+  } else {
+    det = i.tipo === 'inf' ? md(x.contenido || x.resumen || '') : esc(x.texto || '');
+    acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : `<button class="ok" data-aghecho="${i.k}">${i.tipo === 'inf' ? 'Hecho' : 'Entendido'}</button>`;
+  }
+  const resumen = i.tabla === 'cos_informes' ? esc(x.resumen || '') : i.tabla === 'cos_oportunidades' ? esc(x.beneficio || '') : '';
+  return `<article class="card${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}"><div class="meta"><span>${a.i} ${esc(a.n)}${x.web && WEB_OPP[x.web] ? ' · ' + esc(WEB_OPP[x.web]) : ''} · ${fechaCorta(i.fecha)}${i.estado === 'nuevo' && !['prop', 'subir'].includes(i.tipo) ? ' · <b class="ag-nuevo">Nuevo</b>' : ''}</span><span class="pill ${PILL[cls] || 'est-neutro'}">${et}</span></div><h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="sm mut">${resumen}</div>` : ''}
+    <div class="acc" style="align-items:center"><button class="lnk" style="flex:none" data-abrir="${i.k}">${ab ? 'Cerrar' : i.tipo === 'inf' ? 'Leer entero' : 'Ver'}</button><span style="flex:1"></span>${acc}</div></article>`;
+}
 function vAvisos() {
-  const opps = D.opps.map((o) => `<div class="card nueva"><div class="meta">💡 Propuesta · ${esc(o.agente || '')} · ${fechaCorta(o.created_at)}</div><h3>${esc(o.titulo)}</h3><div class="sm mut">${esc(o.beneficio || o.descripcion || '')}</div>
-    ${abierto === o.id ? `<div class="det">${o.accion ? `<b>Qué haría:</b> ${esc(o.accion)}\n` : ''}${o.coste ? `<b>Coste:</b> ${esc(o.coste)}\n` : ''}${o.riesgo ? `<b>Riesgo:</b> ${esc(o.riesgo)}` : ''}</div>` : `<button class="lnk" data-abrir="${o.id}">Ver detalle</button>`}
-    <div class="row"><button class="ok" data-opp="${o.id}" data-dec="aprobada">Aprobar</button><button class="no" data-opp="${o.id}" data-dec="rechazada">Rechazar</button></div></div>`).join('');
-  const infs = D.informes.map((i) => `<div class="card${i.leido ? '' : ' nueva'}"><div class="meta">${TIPO_INF[i.tipo] || '📝'} · ${esc(i.agente)} · ${fechaCorta(i.created_at)}</div><h3>${esc(i.titulo)}</h3><div class="sm">${esc(i.resumen || '')}</div>${abierto === i.id ? `<div class="det">${md(i.contenido || '')}</div>` : ''}<button class="lnk" data-abrir="${i.id}">${abierto === i.id ? 'Cerrar' : 'Leer entero'}</button></div>`).join('');
-  const hechas = D.tareas.map((t) => `<div class="card"><div class="meta">✅ Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">💬 ${esc(t.respuesta)}</div>` : ''}</div>`).join('');
-  return `<section class="pag"><div class="sec">Por decidir</div>${opps || '<div class="vacio">Nada por decidir.</div>'}<div class="sec">Informes de los agentes</div>${infs || '<div class="vacio">Aún no hay informes.</div>'}${hechas ? `<div class="sec">Tu equipo ha terminado</div>${hechas}` : ''}</section>`;
+  const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const L = vivos.filter((i) => enFiltro(agF, i)).sort(ordenAg);
+  let lista = '', g = -1;
+  for (const i of L) { if (grupoAg(i) !== g) { g = grupoAg(i); lista += `<div class="sec">${GRUPOS_AG[g]}</div>`; } lista += tarjeta(i); }
+  const chips = `<div class="chips ag-chips">${FILTROS_AG.map(([k, l]) => `<button class="${agF === k ? 'on' : ''}" data-agf="${k}">${l} ${vivos.filter((i) => enFiltro(k, i)).length}</button>`).join('')}</div>`;
+  const hechas = D.tareas.length ? `<div class="sec">Tu equipo ha terminado</div>${D.tareas.map((t) => `<div class="card"><div class="meta"><span>Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</div>`).join('')}` : '';
+  return `<section class="pag">${chips}${lista || vacio('Todo al día ✓', `No tienes nada pendiente de tus agentes${agF === 'todo' ? '' : ' en este apartado'}.`)}
+    <details class="ag-hechos"><summary>Hecho y archivado (30 días) · ${hechos.length}</summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
+}
+// Campana: los avisos con data.id se quitan al abrir su elemento; los viejos (sin id), al entrar en Avisos.
+function marcarCampana(ids) {
+  if (!ids.length) return;
+  sb.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => { if (!error) { const ya = new Date().toISOString(); D.campana.forEach((a) => { if (ids.includes(a.id)) a.read_at = ya; }); } });
+}
+const leerCampanaPagina = () => marcarCampana(D.campana.filter((a) => !a.read_at && !a.data?.id && RUTAS_AG.includes(String(a.data?.ruta || '').split('?')[0])).map((a) => a.id));
+const leerCampanaDe = (id) => marcarCampana(D.campana.filter((a) => !a.read_at && a.data?.id === id).map((a) => a.id));
+async function verAg(i) {
+  leerCampanaDe(i.id);
+  if (i.estado !== 'nuevo' || !i.ids?.length) return;
+  const filas = i.tabla === 'cos_encargos' ? i.items.filter((x) => i.ids.includes(x.id)) : [i.x];
+  filas.forEach((x) => { x.leido = true; });
+  const { error } = await sb.from(i.tabla).update({ leido: true }).in('id', i.ids);
+  if (error) { filas.forEach((x) => { x.leido = false; }); toast('No se ha guardado: ' + errMsg(error), true); }
+  pintar();
+}
+async function hechoAg(i, si = true) {
+  const cambio = i.tabla === 'cos_encargos' ? { cerrada: si } : (si ? { archivado: true, leido: true } : { archivado: false });
+  const { error } = await sb.from(i.tabla).update(cambio).eq('id', i.id); if (error) return toast('No se ha guardado: ' + errMsg(error), true);
+  Object.assign(i.x, cambio);
+  if (si && i.tabla === 'cos_encargos' && i.ids?.length) { i.items.forEach((x) => { x.leido = true; }); sb.from('cos_encargos').update({ leido: true }).in('id', i.ids).then(() => {}); }
+  if (si) leerCampanaDe(i.id);
+  if (abierto === i.k) abierto = null;
+  pintar();
+  if (si) toast(i.tipo === 'av' || i.tipo === 'urg' ? 'Entendido.' : 'Hecho.', false, { texto: 'Deshacer', hacer: () => hechoAg(i, false) }); else toast('Ha vuelto a la lista.');
 }
 function vNotas() {
   return `<section class="pag"><form class="nueva-nota" id="fNota"><input id="tNota" maxlength="2000" placeholder="Apunta algo rápido…" autocomplete="off"><button class="btn">+</button></form>
@@ -202,8 +268,9 @@ function vAjustes() {
   const voces = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
   const actual = localStorage.getItem('nv-voz') || 'Kore';
   return `<section class="pag">
-    <div class="card"><b>Voz de la directora</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
-    <div class="card"><b>Avisos</b><p class="sm mut">Los informes y propuestas te esperan en Avisos (con el número en el menú). Los avisos con el móvil bloqueado llegarán en una próxima versión.</p></div>
+    <div class="card"><b>Voz de Nova</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
+    <div class="card"><button class="sw-fila" role="switch" aria-checked="${document.documentElement.classList.contains('dark')}" data-act="tema"><span><b>Tema oscuro</b><span class="sm mut" style="display:block">Por defecto la app va en claro, como Núcleo en el ordenador.</span></span><span class="sw" aria-hidden="true"></span></button></div>
+    <div class="card"><b>Avisos</b><p class="sm mut">Todo lo de tus agentes (propuestas, avisos, informes y respuestas) está en Avisos, en una sola lista, igual que en Núcleo del ordenador.</p></div>
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     <p class="sm mut">Trabajos nuevos, solicitudes de las webs y documentos: en Núcleo del ordenador.</p></section>`;
 }
@@ -211,23 +278,32 @@ const VISTAS = { hablar: [vHablar, 'Nova'], avisos: [vAvisos, 'Avisos'], notas: 
 function pintar() {
   $('main').innerHTML = VISTAS[view][0](); $('cabTit').textContent = VISTAS[view][1];
   document.body.dataset.vista = view;
-  const n = D.opps.length + D.informes.filter((i) => !i.leido).length; $('bAv').hidden = !n; $('bAv').textContent = n;
+  globoAv();
+  document.querySelectorAll('.cajon-panel a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + view));
   if (view === 'hablar') { pintarEstado(); principal(); }
   if (view === 'ajustes') sb.auth.getUser().then(({ data }) => { const q = $('quien'); if (q) q.textContent = data.user?.email || ''; });
 }
-function ruta() { const v = location.hash.slice(1); view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); }
+const globoAv = () => { const n = pendientes(); $('bAv').hidden = !n; $('bAv').textContent = n > 99 ? '99+' : n; };
+// Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
+const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
+const FILTRO = { todo: 'todo', prop: 'prop', av: 'av', inf: 'inf', resp: 'resp', propuestas: 'prop', avisos: 'av', informes: 'inf', respuestas: 'resp' };
+function ruta() { let [v, q] = location.hash.slice(1).split('?'); if (ALIAS[v]) { agF = FILTRO[new URLSearchParams(q || '').get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; } view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); if (view === 'avisos') leerCampanaPagina(); }
 
 async function cargarAvisos() {
   const hace7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const [i, o, n, t] = await Promise.all([
-    sb.from('cos_informes').select('id,tipo,agente,titulo,resumen,contenido,leido,created_at').order('created_at', { ascending: false }).limit(15),
-    sb.from('cos_oportunidades').select('id,titulo,agente,descripcion,beneficio,coste,riesgo,accion,created_at').eq('estado', 'nueva').order('created_at', { ascending: false }).limit(20),
+  const [i, o, n, t, a, e, c] = await Promise.all([
+    sb.from('cos_informes').select('id,tipo,agente,titulo,resumen,contenido,leido,archivado,created_at').order('created_at', { ascending: false }).limit(40),
+    sb.from('cos_oportunidades').select('id,titulo,agente,descripcion,beneficio,coste,riesgo,accion,web,rama,preparado,estado,created_at').in('estado', ['nueva', 'para_subir']).order('created_at', { ascending: false }).limit(30),
     sb.from('cos_notas').select('id,texto,tipo,prioridad,fijada,created_at').eq('hecha', false).order('fijada', { ascending: false }).order('created_at', { ascending: false }).limit(60),
     sb.from('tareas').select('id,titulo,respuesta,hecha_at,updated_at').eq('estado', 'hecha').gte('updated_at', hace7).order('updated_at', { ascending: false }).limit(10),
+    sb.from('cos_avisos').select('id,agente,titulo,texto,nivel,fuente,leido,archivado,created_at').order('created_at', { ascending: false }).limit(150),
+    sb.from('cos_encargos').select('id,agente,titulo,texto,origen,estado,respuesta,leido,padre_id,cerrada,created_at,updated_at,terminado_at').order('created_at', { ascending: false }).limit(150),
+    sb.from('notifications').select('id,data,read_at').is('read_at', null).order('created_at', { ascending: false }).limit(100),
   ]);
-  if (i.error || o.error || n.error || t.error) return;
-  D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data;
-  if (view !== 'hablar') pintar(); else { const k = D.opps.length + D.informes.filter((x) => !x.leido).length; $('bAv').hidden = !k; $('bAv').textContent = k; }
+  if (i.error || o.error || n.error || t.error) { if (view === 'avisos' && !D.cargado) toast('No he podido cargar los avisos. Revisa internet.', true); return; }
+  D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data; D.avisos = a.error ? [] : a.data; D.encargos = e.error ? [] : e.data; D.campana = c.error ? [] : c.data; D.cargado = true;
+  if (view === 'avisos') leerCampanaPagina();
+  if (view !== 'hablar') pintar(); else globoAv();
 }
 
 // ================= eventos =================
@@ -248,13 +324,30 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.act === 'nueva') { directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
   if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut(); location.reload(); return; }
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
-  if (el.dataset.abrir) { abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir; const inf = D.informes.find((x) => x.id === el.dataset.abrir); if (inf && !inf.leido) { inf.leido = true; sb.from('cos_informes').update({ leido: true }).eq('id', inf.id); } return pintar(); }
+  if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
+  if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
+  if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0c0c0f' : '#ebebee'); return pintar(); }
+  if (el.dataset.abrir) {
+    abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir;
+    const i = abierto && bandejaAgentes(datosAg()).find((x) => x.k === abierto); if (i) verAg(i);
+    return pintar();
+  }
   if (el.dataset.opp) {
+    // (R7) Mismo comportamiento que en el ordenador: un solo encargo por aprobación, preguntar antes de rechazar o subir
+    const o = D.opps.find((x) => x.id === el.dataset.opp), dec = el.dataset.dec; if (!o) return;
+    let nota = null;
+    if (dec === 'aprobada' && o.web && !(await preguntar({ titulo: `¿Aprobar «${o.titulo}»?`, texto: 'Se apunta para Desarrollo, que lo hará en local y te lo enseñará antes de subirlo.', si: 'Sí, aprobar' }))) return;
+    if (dec === 'rechazada') { const r = await preguntar({ titulo: '¿Rechazar esta propuesta?', campo: 'Motivo (opcional)', si: 'Rechazar', peligro: true }); if (!r) return; nota = r.motivo || null; }
+    if (dec === 'publicando' && !(await preguntar({ titulo: `¿Subir «${o.titulo}» a ${WEB_OPP[o.web] || 'la web'}?`, texto: 'Se publica en la web en unos 5 minutos. Se puede deshacer.', si: 'Sí, subir' }))) return;
     el.disabled = true;
-    const { error } = await sb.from('cos_oportunidades').update({ estado: el.dataset.dec, decidida_at: new Date().toISOString() }).eq('id', el.dataset.opp);
-    if (error) { el.disabled = false; return toast('No se ha guardado: ' + errMsg(error), true); }
-    D.opps = D.opps.filter((o) => o.id !== el.dataset.opp); pintar();
-    return toast(el.dataset.dec === 'aprobada' ? 'Aprobada. Se trabaja en la próxima revisión.' : 'Rechazada.');
+    let quien = null;
+    try {
+      if (dec === 'aprobada') quien = (await aprobarPropuesta(sb, o)).quien;
+      else if (dec === 'publicando') await pedirSubida(sb, o, 'botón del móvil');
+      else { const ahora = new Date().toISOString(); const { error } = await sb.from('cos_oportunidades').update({ estado: dec, decidida_at: ahora, updated_at: ahora, ...(nota ? { nota_luis: nota } : {}) }).eq('id', o.id); if (error) throw error; }
+    } catch (error) { el.disabled = false; return toast('No se ha guardado: ' + errMsg(error), true); }
+    D.opps = D.opps.filter((x) => x.id !== o.id); pintar();
+    return toast(dec === 'aprobada' ? `Aprobada. Apuntado para ${nombreAgente(quien || 'desarrollo')}: pídeselo en Claude.` : dec === 'publicando' ? 'Apuntado para Desarrollo: pídeselo en Claude.' : 'Rechazada. No se volverá a proponer.');
   }
   if (el.dataset.hecha) { const { error } = await sb.from('cos_notas').update({ hecha: true, hecha_en: new Date().toISOString() }).eq('id', el.dataset.hecha); if (error) return toast('No se ha guardado', true); D.notas = D.notas.filter((x) => x.id !== el.dataset.hecha); pintar(); }
 });
@@ -271,10 +364,14 @@ document.addEventListener('submit', async (e) => {
     D.notas.unshift(data); pintar();
   }
   if (e.target.id === 'loginForm') {
-    $('lErr').textContent = '';
-    const { error } = await sb.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lPass').value });
-    if (error) { $('lErr').textContent = 'Correo o contraseña incorrectos.'; return; }
-    arrancar();
+    $('lErr').textContent = ''; $('lBtn').disabled = true;
+    try {
+      const { data, error } = await sb.functions.invoke('login', { body: { username: $('lUser').value.trim().toLowerCase(), password: $('lPass').value } });
+      if (error || !data?.session) throw error || new Error('sin sesión');
+      const { error: se } = await sb.auth.setSession(data.session); if (se) throw se;
+      $('lPass').value = ''; arrancar();
+    } catch { $('lErr').textContent = 'Usuario o contraseña incorrectos.'; }
+    $('lBtn').disabled = false;
   }
 });
 addEventListener('hashchange', ruta);

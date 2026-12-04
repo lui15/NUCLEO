@@ -6,12 +6,12 @@
 <title>Núcleo</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <script>try{if(localStorage.getItem('cos-tema')==='oscuro')document.documentElement.classList.add('dark')}catch(e){}</script>
-<link rel="stylesheet" href="estilo.css?v=72">
+<link rel="stylesheet" href="estilo.css?v=106">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <symbol id="i-inicio" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/></symbol>
     <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
     <symbol id="i-cerebro" viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0 0 5 3 3 0 0 0 3 4.5A3 3 0 0 0 12 19zM12 5a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 0 5 3 3 0 0 1-3 4.5A3 3 0 0 1 12 19zM12 5v14"/></symbol>
     <symbol id="i-trabajos" viewBox="0 0 24 24"><path d="M2 7h11v9H2zM13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
@@ -33,6 +33,19 @@
     <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
     <symbol id="i-campana" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
     <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+    <!-- Iconos nuevos del diseño final (3-12-2026, apartado 1.4): línea de 1,8, currentColor -->
+    <symbol id="i-agentes" viewBox="0 0 24 24"><rect x="4.5" y="8" width="15" height="11" rx="3.5"/><path d="M12 8V4.5"/><circle cx="12" cy="3.8" r=".9"/><path d="M9.3 13v.6M14.7 13v.6"/><path d="M2.5 12.5v2.5M21.5 12.5v2.5"/></symbol>
+    <symbol id="i-maletin" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3 12.5h18"/></symbol>
+    <symbol id="i-megafono" viewBox="0 0 24 24"><path d="M4 10v4a1 1 0 0 0 1 1h3l8 4V5L8 9H5a1 1 0 0 0-1 1z"/><path d="M8 15l1.5 5h2.5l-1-4.5"/><path d="M19.5 9.5a3.5 3.5 0 0 1 0 5"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-archivar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></symbol>
+    <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.9-1-.9.8a4 4 0 0 1-2.3-2.3l.8-.9-1-1.9z"/></symbol>
+    <symbol id="i-tarjeta" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></symbol><symbol id="i-billete" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/></symbol><symbol id="i-entra" viewBox="0 0 24 24"><path d="M17 7 7 17M7 9v8h8"/></symbol><symbol id="i-sale" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol><symbol id="i-alerta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5v.01"/></symbol>
   </defs>
 </svg>
 
@@ -53,11 +66,18 @@
     <div class="hdr-r">
       <label class="search"><svg class="i"><use href="#i-buscar"/></svg><input id="q" type="search" placeholder="Buscar…" autocomplete="off" aria-label="Buscar en todo"><kbd>Ctrl K</kbd></label>
       <div id="qRes" class="qres" hidden></div>
-      <span class="live" id="live" title="Datos en directo"><i></i>En directo</span>
-      <button class="hbtn cap" id="capBtn" title="Apuntar algo rápido (tecla N)" aria-label="Apuntar algo rápido"><svg class="i"><use href="#i-rayo"/></svg></button>
-      <button class="hbtn" id="temaBtn" title="Cambiar a modo claro u oscuro" aria-label="Cambiar a modo claro u oscuro"><svg class="i ic-sol"><use href="#i-sol"/></svg><svg class="i ic-luna"><use href="#i-luna"/></svg></button>
+      <span class="act-h" id="actH" title="Hora de la última vez que se cargaron los datos">Actualizado —</span>
+      <button class="btn2 sm apuntar" id="capBtn" title="Apuntar algo rápido (tecla N)"><svg class="i"><use href="#i-plus"/></svg>Apuntar</button>
       <button class="hbtn bell" id="bell" aria-label="Avisos" aria-expanded="false"><svg class="i"><use href="#i-campana"/></svg><span class="badge" id="bBell" hidden></span></button>
-      <div class="me"><div class="avatar" id="meIni">·</div><div class="me-t"><b id="who" class="sm"></b><div class="xs mut">Administrador</div></div></div>
+      <div class="me-w">
+        <button class="me-b" id="meBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu" aria-label="Tu cuenta"><span class="avatar" id="meIni">·</span></button>
+        <div class="me-menu" id="meMenu" role="menu" hidden>
+          <div class="me-n" id="who"></div>
+          <button role="menuitemcheckbox" id="temaSw" aria-checked="false"><svg class="i"><use href="#i-luna"/></svg><span class="grow">Tema oscuro</span><span class="sw" aria-hidden="true"></span></button>
+          <button role="menuitem" id="reload"><svg class="i"><use href="#i-recargar"/></svg><span class="grow">Actualizar datos</span></button>
+          <button role="menuitem" id="logout"><svg class="i"><use href="#i-salir"/></svg><span class="grow">Salir</span></button>
+        </div>
+      </div>
     </div>
     <div id="avisos" class="avisos" hidden></div>
   </header>
@@ -65,56 +85,41 @@
   <aside class="side" id="side" aria-label="Menú">
     <nav id="nav">
       <div class="rail-g">
-        <a href="#inicio" data-v="inicio" class="mb"><svg class="i"><use href="#i-inicio"/></svg><span class="lb">Hoy</span></a>
-        <a href="#directora" data-v="directora"><svg class="i"><use href="#i-directora"/></svg><span class="lb">Nova</span></a>
+        <a href="#inicio" data-v="inicio" class="mb"><svg class="i"><use href="#i-inicio"/></svg><span class="lb">Inicio</span></a>
+        <a href="#agentes" data-v="agentes"><svg class="i"><use href="#i-agentes"/></svg><span class="lb">Agentes</span><span class="badge" id="bAge" hidden></span></a>
       </div>
       <div class="rail-g">
         <div class="ng">Negocio</div>
-        <a href="#trabajos" data-v="trabajos" class="mb"><svg class="i"><use href="#i-trabajos"/></svg><span class="lb">Trabajos</span></a>
-        <a href="#solicitudes" data-v="solicitudes"><svg class="i"><use href="#i-solicitudes"/></svg><span class="lb">Solicitudes de clientes</span><span class="badge" id="bSol" hidden></span></a>
+        <a href="#solicitudes" data-v="solicitudes" class="mb"><svg class="i"><use href="#i-solicitudes"/></svg><span class="lb">Solicitudes</span><span class="badge" id="bSol" hidden></span></a>
+        <a href="#trabajos" data-v="trabajos" class="mb"><svg class="i"><use href="#i-trabajos"/></svg><span class="lb">Trabajos</span><span class="badge" id="bTra" hidden></span></a>
+        <a href="#calendario" data-v="calendario" class="mb"><svg class="i"><use href="#i-calendario"/></svg><span class="lb">Calendario</span><span class="badge" id="bCal" hidden></span></a>
         <a href="#equipo" data-v="equipo"><svg class="i"><use href="#i-equipo"/></svg><span class="lb">Equipo</span></a>
       </div>
       <div class="rail-g">
         <div class="ng">Dinero</div>
-        <a href="#banco" data-v="banco" class="mb"><svg class="i"><use href="#i-banco"/></svg><span class="lb">Mis cuentas</span><span class="badge" id="bBan" hidden></span></a>
-        <a href="#finanzas" data-v="finanzas"><svg class="i"><use href="#i-finanzas"/></svg><span class="lb">Finanzas personales</span></a>
-        <a href="#empresa-dinero" data-v="empresa-dinero"><svg class="i"><use href="#i-trabajos"/></svg><span class="lb">Finanzas de la empresa</span></a>
-        <a href="#inversiones" data-v="inversiones"><svg class="i"><use href="#i-inversiones"/></svg><span class="lb">Inversiones</span></a>
+        <a href="#empresa-dinero" data-v="empresa-dinero"><svg class="i"><use href="#i-maletin"/></svg><span class="lb">Empresa</span></a>
+        <a href="#finanzas" data-v="finanzas"><svg class="i"><use href="#i-finanzas"/></svg><span class="lb">Mi dinero</span><span class="badge" id="bBan" hidden></span></a>
       </div>
       <div class="rail-g">
-        <div class="ng">Crecimiento</div>
+        <div class="ng">Crecer</div>
         <a href="#webs" data-v="webs"><svg class="i"><use href="#i-webs"/></svg><span class="lb">Webs</span></a>
-        <a href="#anuncios" data-v="anuncios"><svg class="i"><use href="#i-rayo"/></svg><span class="lb">Anuncios</span></a>
+        <a href="#anuncios" data-v="anuncios"><svg class="i"><use href="#i-megafono"/></svg><span class="lb">Anuncios</span></a>
         <a href="#proyectos" data-v="proyectos"><svg class="i"><use href="#i-proyectos"/></svg><span class="lb">Proyectos</span></a>
       </div>
-      <div class="rail-g">
-        <div class="ng">Personal</div>
-        <a href="#calendario" data-v="calendario"><svg class="i"><use href="#i-calendario"/></svg><span class="lb">Calendario</span><span class="badge" id="bCal" hidden></span></a>
+      <div class="rail-g rail-pie">
         <a href="#cerebro" data-v="cerebro"><svg class="i"><use href="#i-cerebro"/></svg><span class="lb">Segundo cerebro</span><span class="badge" id="bCer" hidden></span></a>
       </div>
-      <div class="rail-g">
-        <div class="ng">Novedades</div>
-        <a href="#observaciones" data-v="observaciones" class="mb"><svg class="i"><use href="#i-propuestas"/></svg><span class="lb">Observaciones</span><span class="badge" id="bBand" hidden></span></a>
-        <a href="#propuestas" data-v="propuestas"><svg class="i"><use href="#i-mejoras"/></svg><span class="lb">Por mejorar</span><span class="badge" id="bAge" hidden></span></a>
-        <a href="#mejoras" data-v="mejoras"><svg class="i"><use href="#i-rayo"/></svg><span class="lb">Recomendaciones</span></a>
-      </div>
     </nav>
-    <button class="mas" id="masBtn" aria-label="Más secciones" aria-expanded="false"><svg class="i"><use href="#i-proyectos"/></svg><span class="lb">Más</span></button>
-    <div class="side-foot">
-      <button class="rb" id="temaClaro" aria-label="Tema claro" title="Tema claro"><svg class="i"><use href="#i-sol"/></svg></button>
-      <button class="rb" id="temaOscuro" aria-label="Tema oscuro" title="Tema oscuro"><svg class="i"><use href="#i-luna"/></svg></button>
-      <button class="rb" id="reload" aria-label="Actualizar datos" title="Actualizar datos"><svg class="i"><use href="#i-recargar"/></svg></button>
-      <button class="rb" id="logout" aria-label="Salir" title="Salir"><svg class="i"><use href="#i-salir"/></svg></button>
-    </div>
+    <button class="mas" id="masBtn" aria-label="Más secciones" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-mas"/></svg><span class="lb">Más</span><span class="badge" id="bMas" hidden></span></button>
   </aside>
 
   <main id="main" tabindex="-1"></main>
-  <button class="fab" id="fabDir" aria-label="Hablar con Nova" title="Nova (pulsa y habla)"><svg class="i"><use href="#i-directora"/></svg><span>Nova</span></button>
+  <button class="fab" id="fabDir" aria-label="Abrir Nova" title="Abrir Nova"><svg class="i"><use href="#i-directora"/></svg><span>Nova</span></button>
 </div>
 
 <div class="modal" id="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" id="modalCard"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script type="module" src="app.js?v=102"></script>
+<script type="module" src="app.js?v=140"></script>
 </body>
 </html>
