@@ -2045,3 +2045,37 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 .chips-grid legend{grid-column:1/-1}
 .chips-grid span{width:100%;min-height:48px;padding:0 8px;white-space:nowrap}
 @media (max-width:480px){.chips-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ===== Inicio: 3 cifras, agenda hoy/mañana, solicitudes, dinero, equipo y agentes ===== */
+.ini-cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.ini-cifra{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.ini-cifra:hover{border-color:var(--ink);transform:translateY(-1px)}
+.ini-cifra b{font-size:24px;line-height:1}
+.ini-cifra span:last-child{font-size:13px;color:var(--mut);line-height:1.25}
+.ini-cifra.alerta{border-color:color-mix(in srgb,var(--s8) 45%,var(--line));background:color-mix(in srgb,var(--s8) 6%,var(--card))}
+.ini-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--soft);font-size:18px;flex:none}
+.ini-agenda{display:grid;grid-template-columns:1fr;gap:14px}
+.ini-dia h3{font-size:14px;margin:0 0 6px}
+.ini-libre{padding:4px 0 2px 10px}
+.ini-sol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ini-sol-f{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-s);color:inherit;text-decoration:none;min-width:0}
+.ini-sol-f:hover{background:var(--soft)}
+.ini-sol-f .grow{display:flex;flex-direction:column;min-width:0}
+.ini-sol-f b,.ini-sol-f .xs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ini-dinero{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.ini-dinero b{font-size:28px}
+.ini-pagos{display:flex;flex-direction:column}
+.ini-pago{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.ini-gente{display:flex;flex-wrap:wrap;gap:8px}
+.ini-persona{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:99px;background:var(--soft);font-size:13px;font-weight:600}
+.ini-ag{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+.ini-ag .grow{display:flex;flex-direction:column}
+.ini-ag:hover{border-color:var(--ink)}
+@media (max-width:760px){
+  .ini-cifras{gap:8px}
+  .ini-cifra{flex-direction:column;align-items:flex-start;gap:4px;padding:10px}
+  .ini-cifra .ini-ic{display:none}
+  .ini-cifra b{font-size:22px}
+  .ini-cifra span:last-child{font-size:12px}
+  .ini-sol{grid-template-columns:1fr}
+}

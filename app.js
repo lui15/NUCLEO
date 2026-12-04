@@ -583,24 +583,17 @@ function vInicio() {
   const em = empresaMes(MES_ACT), mAnt = shiftMes(MES_ACT, -1);
   const meta = (D.metas || {})[MES_ACT], obj = meta ? n(meta.objetivo) : 0, pctA = obj ? Math.min(100, (em.ing / obj) * 100) : 0;
   // ---- cabecera (5.2)
-  const cab = `<div class="topbar"><div><h1>Hola, ${esc((D.me?.full_name || '').split(' ')[0] || 'Luis')}</h1><div class="sub">${esc(cap(HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}${D.cargadoA ? ' · Actualizado ' + esc(D.cargadoA) : ''}</div></div></div>`;
-  // ---- encargos esperando (5.3, R5)
-  const espera = (D.encargos || []).filter((e) => e.estado === 'pendiente');
-  let encargos = '';
-  if (espera.length) {
-    const porAg = {}; espera.forEach((e) => { porAg[e.agente] = (porAg[e.agente] || 0) + 1; });
-    const viejo = espera.map((e) => e.created_at).sort()[0];
-    const tarde = Date.now() - new Date(viejo) > 2 * 864e5 ? ` · el más antiguo, del ${new Date(viejo).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : '';
-    encargos = `<div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">${espera.length === 1 ? 'Tienes 1 encargo esperando a que lo pidas en Claude.' : `Tienes ${espera.length} encargos esperando a que los pidas en Claude.`}<div class="sm mut">${esc(Object.entries(porAg).sort((a, b) => b[1] - a[1]).map(([a, c]) => `${nomAg(a)} (${c})`).join(' · '))}${esc(tarde)}</div></div><a class="btn-enlace" href="#respuestas" data-respf="esperando">Ver encargos →</a></div>`;
-  }
+  const jobsHoy = D.jobs.filter((j) => j.job_date === HOYS && j.status !== 'cancelado'), solNuevas = (D.requests || []).filter((r) => !r.reviewed_at), esperaSi = porDecidir();
+  const cifra = (href, ic, num, txt, alerta) => `<a class="ini-cifra${alerta ? ' alerta' : ''}" href="${href}"><span class="ini-ic" aria-hidden="true">${ic}</span><b class="num">${num}</b><span>${txt}</span></a>`;
+  const cab = `<div class="topbar"><div><h1>Hola, ${esc((D.me?.full_name || '').split(' ')[0] || 'Luis')}</h1><div class="sub">${esc(cap(HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}${D.cargadoA ? ' · Actualizado ' + esc(D.cargadoA) : ''}</div></div></div>
+  <div class="ini-cifras">${cifra('#calendario', '🚚', jobsHoy.length, jobsHoy.length === 1 ? 'trabajo hoy' : 'trabajos hoy')}${cifra('#solicitudes', '📨', solNuevas.length, solNuevas.length === 1 ? 'solicitud nueva' : 'solicitudes nuevas', solNuevas.length)}${cifra('#agentes?f=prop', '💡', esperaSi, esperaSi === 1 ? 'espera tu sí' : 'esperan tu sí', esperaSi)}</div>`;
   // ---- lo que tienes que hacer hoy (5.4, R12)
   const oc = ocultosHoy(), P = pendientesHoy(), V = P.filter((x) => !oc.has(x.k));
   const filas = (hoyTodo ? V : V.slice(0, 5)).map((x) => `<div class="hp-fila">${x.barra ? `<span class="hp-barra" style="background:${x.barra}"></span>` : `<span class="hp-ic">${x.ico}</span>`}<div class="hp-t"><b>${esc(x.tit)}</b><span class="sm mut">${esc(x.sub)}${x.pill ? ' ' + x.pill : ''}</span></div><div class="hp-acc">${x.acc}<button class="btn-ic" data-hoyoc="${esc(x.k)}" aria-label="Ocultar hoy" title="Ocultar hasta mañana"><svg class="i"><use href="#i-x"/></svg></button></div></div>`).join('');
   const hacer = `<section class="card hoy-hacer"><div class="card-h"><div class="row" style="gap:8px;align-items:center"><h2>Lo que tienes que hacer hoy</h2>${V.length ? `<span class="pill est-neutro">${V.length}</span>` : ''}</div>${V.length > 5 ? `<button class="btn-enlace" data-hoytodo>${hoyTodo ? 'Ver menos' : 'Ver todo →'}</button>` : ''}</div>
     ${V.length ? `<div class="hp-lista">${filas}</div>` : vacio('i-check', 'Todo hecho por hoy', 'No tienes nada pendiente.')}</section>`;
-  // ---- próximos 7 días (5.5): trabajos y citas juntos
-  const hasta = dAdd(HOYS, 6), ag = agenda(HOYS, hasta, 'todo');
-  const dias = Object.entries(ag).map(([d, l]) => [d, l.filter((i) => i.k !== 'turno' && !(i.k === 'ev' && i.hecho))]).filter(([, l]) => l.length);
+  // ---- agenda de hoy y mañana: trabajos, visitas y tus eventos
+  const manana = dAdd(HOYS, 1), ag = agenda(HOYS, manana, 'todo');
   const filaProx = (i) => {
     if (i.k === 'job') {
       const j = D.jobs.find((x) => x.id === i.id); if (!j) return '';
@@ -608,12 +601,14 @@ function vInicio() {
       const quien = eq.length ? `<span class="px-ini" title="${esc(nombre(eq[0]))}">${esc((nombre(eq[0]) || '?').charAt(0))}</span>` : j.status === 'finalizado' ? '<span class="pill est-bien">Hecho</span>' : '<span class="pill est-mal">Sin encargado</span>';
       return `<button class="px-fila" data-cjob="${esc(j.id)}" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><span class="px-h num">${esc(hora(j.start_time)) || '—'}</span><span class="px-t"><b>${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b><span class="sm mut">${esc(lugar(j))}</span></span>${quien}</button>`;
     }
-    return `<a class="px-fila" href="#calendario" style="--c:var(${i.col || '--mut'})"><span class="px-h num">${esc(i.t || 'Todo el día')}</span><span class="px-t"><b>${esc(i.titulo)}</b></span></a>`;
+    const vis = i.ev?.categoria === 'visita';
+    return `<a class="px-fila" href="#calendario" style="--c:var(${i.col || '--mut'})"><span class="px-h num">${esc(i.t || 'Todo el día')}</span><span class="px-t"><b>${vis ? '📍 ' : ''}${esc(i.titulo)}</b>${vis && i.ev.asignados?.length ? `<span class="sm mut">Van: ${esc(i.ev.asignados.map(nombreCorto).join(', '))}</span>` : ''}</span></a>`;
   };
-  const prox = `<section class="card"><div class="card-h"><h2>Próximos 7 días</h2></div>
-    ${dias.length ? `<div class="px-lista">${dias.map(([d, l]) => { const x = dParse(d); return `<div class="px-dia"><div class="px-fecha"><span>${esc(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '').toUpperCase())}</span><b>${x.getDate()}</b></div><div class="px-cosas">${l.slice(0, 3).map(filaProx).join('')}${l.length > 3 ? `<a class="btn-enlace sm" href="#calendario">+${l.length - 3} más</a>` : ''}</div></div>`; }).join('')}</div>`
-      : vacio('i-calendario', 'Semana libre', 'No hay trabajos ni citas en los próximos 7 días.', '<button class="btn2" data-act="nuevoTrabajo">Nuevo trabajo</button>')}
-    <div class="card-pie"><a class="btn-enlace" href="#calendario">Ver calendario →</a></div></section>`;
+  const colDia = (d) => { const l = (ag[d] || []).filter((i) => i.k !== 'turno'); return `<div class="ini-dia"><h3>${d === HOYS ? 'Hoy' : 'Mañana'} <span class="xs mut">${esc(fechaL(d))}</span></h3>${l.length ? `<div class="px-cosas">${l.slice(0, 5).map(filaProx).join('')}${l.length > 5 ? `<a class="btn-enlace sm" href="#calendario">+${l.length - 5} más</a>` : ''}</div>` : '<div class="sm mut ini-libre">Libre</div>'}</div>`; };
+  const prox = `<section class="card"><div class="card-h"><h2>Agenda</h2><a class="btn-enlace" href="#calendario">Ver calendario →</a></div><div class="ini-agenda">${colDia(HOYS)}${colDia(manana)}</div></section>`;
+  // ---- solicitudes de las webs
+  const solic = !D.solOk ? '' : `<section class="card mt"><div class="card-h"><div class="row" style="gap:8px;align-items:center"><h2>Solicitudes de las webs</h2>${solNuevas.length ? `<span class="pill est-neutro">${solNuevas.length} nuevas</span>` : ''}</div><a class="btn-enlace" href="#solicitudes">Ver todas →</a></div>
+    ${solNuevas.length ? `<div class="ini-sol">${[...solNuevas].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).map((r) => `<a class="ini-sol-f" href="#solicitudes"><span class="hp-punto" style="background:var(${COL_WEB[r.source] || '--mut'})"></span><span class="grow"><b class="sm">${esc(r.name || 'Sin nombre')}</b><span class="xs mut">${esc(r.service || r.source || 'web')} · ${esc(haceCuanto(r.created_at))}</span></span></a>`).join('')}</div>` : '<div class="sm mut">No hay solicitudes nuevas. Te avisamos al móvil cuando llegue una.</div>'}</section>`;
   // ---- cómo va el mes (5.6): las mismas 4 cifras de antes
   const dia = HOY.getDate(), hastaDia = (f) => f && f.slice(0, 7) === mAnt && Number(f.slice(8, 10)) <= dia;
   const ingAnt = r2(D.jobs.filter((j) => j.status === 'finalizado' && hastaDia(j.job_date)).reduce((a, j) => a + ingresoJob(j), 0));
@@ -633,8 +628,23 @@ function vInicio() {
   const w = websResumen();
   const colDom = (x) => { const d = norm(`${x.dominio || ''} ${x.nombre || ''}`); return d.includes('mudanza') ? '--c-mud' : d.includes('obra') ? '--c-obra' : d.includes('arma') ? '--c-arma' : '--s7'; };
   const webs = w.sitios.length ? `<section class="mt"><div class="card-h hm-cab"><h2>Webs</h2><a class="btn-enlace" href="#webs">Ver webs →</a></div><div class="hw-fila">${w.sitios.map((x) => `<a class="card hw" href="#webs"><span class="hw-n"><span class="hp-punto" style="background:var(${colDom(x)})"></span>${esc(x.nombre)}</span><span class="hw-c"><b class="num">${nf(x.clics)}</b> clics ${x.diasPrev >= 20 ? tend(x.clics, x.clicsPrev) : ''}</span><span class="hw-c"><b class="num">${nf(x.imp)}</b> veces visto ${x.diasPrev >= 20 ? tend(x.imp, x.impPrev) : ''}</span></a>`).join('')}</div></section>` : '';
-  return `${srcErr('tramo', 'finanzas', 'central', 'solicitudes')}${cab}${encargos}
-  <div class="hoy-2">${hacer}${prox}</div>${mes}${webs}`;
+  // ---- mi dinero: lo que te queda y los pagos de los próximos días
+  const pm = D.fin ? personalMes(MES_ACT) : null, PG = pm ? pagosMesDatos(MES_ACT) : null, dHoy = Number(HOYS.slice(8));
+  const proxPagos = PG ? PG.sale.filter((x) => !x.pagado).sort((a, b) => (a.dia || 99) - (b.dia || 99)).slice(0, 4) : [];
+  const dinero = !pm ? '' : `<section class="card"><div class="card-h"><h2>Mi dinero</h2><a class="btn-enlace" href="#finanzas">Ver →</a></div>
+    <div class="ini-dinero"><span class="xs mut">Te queda este mes</span><b class="num">${eur(pm.dis)}</b>${pm.trasPend !== pm.dis ? `<span class="xs mut">Cuando pagues lo pendiente: ${eur(pm.trasPend)}</span>` : ''}</div>
+    ${proxPagos.length ? `<div class="ini-pagos">${proxPagos.map((x) => `<div class="ini-pago"><span class="grow sm">${esc(x.f.nombre)}${x.dia ? ` <span class="xs ${x.dia < dHoy ? 'neg' : 'mut'}">· ${x.dia < dHoy ? 'atrasado, ' : ''}día ${x.dia}</span>` : ''}</span><b class="num sm">${eur(x.imp)}</b></div>`).join('')}</div>` : '<div class="sm mut">Todo lo de este mes está pagado ✓</div>'}</section>`;
+  // ---- equipo: quién trabaja hoy y lo que se le debe a cada uno
+  const vanHoy = [...new Set(jobsHoy.flatMap((j) => [j.encargado_id, ...D.parts.filter((x) => x.job_id === j.id).map((x) => x.employee_id)]).filter(Boolean))];
+  const deuda = (D.profiles || []).filter((x) => x.is_active && !x.deleted_at && n(D.nom?.[x.id]?.pending) > 0).map((x) => [x, n(D.nom[x.id].pending)]).sort((a, b) => b[1] - a[1]);
+  const equipo = `<section class="card"><div class="card-h"><h2>Equipo</h2><a class="btn-enlace" href="#equipo">Ver →</a></div>
+    <div class="xs mut" style="margin-bottom:6px">Trabajan hoy</div>${vanHoy.length ? `<div class="ini-gente">${vanHoy.map((id) => `<span class="ini-persona"><span class="px-ini">${esc((nombre(id) || '?').charAt(0))}</span>${esc(nombreCorto(id))}</span>`).join('')}</div>` : '<div class="sm mut">Hoy nadie tiene trabajo.</div>'}
+    <div class="xs mut" style="margin:12px 0 6px">Se les debe</div>${deuda.length ? `<div class="ini-pagos">${deuda.slice(0, 4).map(([x, v]) => `<div class="ini-pago"><span class="grow sm">${esc(x.full_name)}</span><b class="num sm">${eur(r2(v))}</b></div>`).join('')}</div>` : '<div class="sm mut">No se debe nada ✓</div>'}</section>`;
+  // ---- agentes: solo el número
+  const nAg = pendAg().length;
+  const agentes = `<a class="card ini-ag mt" href="#agentes"><span class="ini-ic" aria-hidden="true">🤖</span><span class="grow"><b>Agentes</b><span class="sm mut">${nAg ? `${nAg} ${nAg === 1 ? 'cosa nueva' : 'cosas nuevas'} para ti` : 'Nada nuevo de tus agentes'}</span></span><span class="btn-enlace">Abrir →</span></a>`;
+  return `${srcErr('tramo', 'finanzas', 'central', 'solicitudes')}${cab}
+  <div class="hoy-2">${hacer}${prox}</div>${solic}${mes}<div class="grid g2 mt">${dinero}${equipo}</div>${webs}${agentes}`;
 }
 
 // ================= EMPRESA (trabajos + dinero de la empresa + meta del mes) =================
