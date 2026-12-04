@@ -1,4 +1,4 @@
--- Editar y borrar trabajos desde Núcleo (4-12-2026). Pendiente del sí de Luis: NO ejecutar sin él.
+-- Editar y borrar trabajos desde Núcleo (4-12-2026). APLICADA con el sí de Luis (migración editar_borrar_trabajos).
 -- 1) corregir_trabajo: horas, equipo y cobro de un trabajo ya cerrado (o en revisión).
 -- 2) borrar_trabajo: elimina un trabajo; si estaba finalizado, resta a cada uno lo que ganó. Todo queda en audit_log.
 -- · En revisión: corrige duración y cobro y lo aprueba (aprobar_trabajo).
