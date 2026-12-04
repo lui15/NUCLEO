@@ -7,7 +7,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGENES = ["https://localhost", "https://nucleo.armamuebles.es","http://127.0.0.1:8770", "http://localhost:8770", "http://127.0.0.1:8771", "http://localhost:8771"];
+const ORIGENES = ["https://nucleopro.netlify.app", "https://localhost", "https://nucleo.armamuebles.es","http://127.0.0.1:8770", "http://localhost:8770", "http://127.0.0.1:8771", "http://localhost:8771"];
 const MAX_BODY = 100_000;
 const MAX_VUELTAS = 6;
 

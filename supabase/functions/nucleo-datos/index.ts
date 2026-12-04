@@ -6,7 +6,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGENES = ["https://localhost", "http://127.0.0.1:8770", "http://localhost:8770", "http://127.0.0.1:8771", "http://localhost:8771"];
+const ORIGENES = ["https://nucleopro.netlify.app", "https://localhost", "http://127.0.0.1:8770", "http://localhost:8770", "http://127.0.0.1:8771", "http://localhost:8771"];
 // Nombres que usa el panel → nombres internos
 const ALIAS: Record<string, string> = { proponer_evento: "apuntar_evento", proponer_tarea: "mandar_tarea", guardar_nota_rapida: "guardar_nota" };
 

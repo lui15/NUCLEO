@@ -6,7 +6,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGENES = ["http://127.0.0.1:8770", "http://localhost:8770"];
+const ORIGENES = ["https://nucleopro.netlify.app", "http://127.0.0.1:8770", "http://localhost:8770"];
 const MAX_BODY = 600_000; // bytes
 const MAX_MENSAJES = 80;
 
