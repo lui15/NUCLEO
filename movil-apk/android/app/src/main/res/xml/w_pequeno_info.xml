@@ -4,7 +4,7 @@
     android:targetCellWidth="2" android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_pequeno"
-    android:previewLayout="@layout/widget_pequeno"
+    android:previewImage="@drawable/w_prev_pequeno"
     android:description="@string/w_pequeno"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"/>
