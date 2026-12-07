@@ -605,17 +605,16 @@ let hoyTodo = false;
 function vInicio() {
   const em = empresaMes(MES_ACT), mAnt = shiftMes(MES_ACT, -1);
   const meta = (D.metas || {})[MES_ACT], obj = meta ? n(meta.objetivo) : 0, pctA = obj ? Math.min(100, (em.ing / obj) * 100) : 0;
-  // ---- cabecera (5.2)
+  const svgI = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
+  // ---- Bloque 1: Qué requiere tu atención hoy + cifras rápidas
   const jobsHoy = D.jobs.filter((j) => j.job_date === HOYS && j.status !== 'cancelado'), solNuevas = (D.requests || []).filter((r) => !r.reviewed_at), esperaSi = porDecidir();
-  const cifra = (href, ic, num, txt, alerta) => `<a class="ini-cifra${alerta ? ' alerta' : ''}" href="${href}"><span class="ini-ic" aria-hidden="true">${ic}</span><b class="num">${num}</b><span>${txt}</span></a>`;
+  const cifra = (href, ic, num, txt, alerta) => `<a class="ini-cifra${alerta ? ' alerta' : ''}" href="${href}"><span class="ini-ic" aria-hidden="true">${svgI(ic)}</span><b class="num">${num}</b><span>${txt}</span></a>`;
   const cab = `<div class="topbar"><div><h1>Hola, ${esc((D.me?.full_name || '').split(' ')[0] || 'Luis')}</h1><div class="sub">${esc(cap(HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}${D.cargadoA ? ' · Actualizado ' + esc(D.cargadoA) : ''}</div></div></div>
-  <div class="ini-cifras">${cifra('#calendario', '🚚', jobsHoy.length, jobsHoy.length === 1 ? 'trabajo hoy' : 'trabajos hoy')}${cifra('#solicitudes', '📨', solNuevas.length, solNuevas.length === 1 ? 'solicitud nueva' : 'solicitudes nuevas', solNuevas.length)}${cifra('#agentes?f=prop', '💡', esperaSi, esperaSi === 1 ? 'espera tu sí' : 'esperan tu sí', esperaSi)}</div>`;
-  // ---- lo que tienes que hacer hoy (5.4, R12)
+  <div class="ini-cifras">${cifra('#calendario', 'i-trabajos', jobsHoy.length, jobsHoy.length === 1 ? 'trabajo hoy' : 'trabajos hoy')}${cifra('#solicitudes', 'i-solicitudes', solNuevas.length, solNuevas.length === 1 ? 'solicitud nueva' : 'solicitudes nuevas', solNuevas.length)}${cifra('#agentes?f=prop', 'i-mejoras', esperaSi, esperaSi === 1 ? 'espera tu sí' : 'esperan tu sí', esperaSi)}</div>`;
   const oc = ocultosHoy(), P = pendientesHoy(), V = P.filter((x) => !oc.has(x.k));
   const filas = (hoyTodo ? V : V.slice(0, 5)).map((x) => `<div class="hp-fila">${x.barra ? `<span class="hp-barra" style="background:${x.barra}"></span>` : `<span class="hp-ic">${x.ico}</span>`}<div class="hp-t"><b>${esc(x.tit)}</b><span class="sm mut">${esc(x.sub)}${x.pill ? ' ' + x.pill : ''}</span></div><div class="hp-acc">${x.acc}<button class="btn-ic" data-hoyoc="${esc(x.k)}" aria-label="Ocultar hoy" title="Ocultar hasta mañana"><svg class="i"><use href="#i-x"/></svg></button></div></div>`).join('');
-  const hacer = `<section class="card hoy-hacer"><div class="card-h"><div class="row" style="gap:8px;align-items:center"><h2>Lo que tienes que hacer hoy</h2>${V.length ? `<span class="pill est-neutro">${V.length}</span>` : ''}</div>${V.length > 5 ? `<button class="btn-enlace" data-hoytodo>${hoyTodo ? 'Ver menos' : 'Ver todo →'}</button>` : ''}</div>
+  const hacer = `<section class="card hoy-hacer"><div class="card-h"><div class="row" style="gap:8px;align-items:center"><h2>Qué requiere tu atención hoy</h2>${V.length ? `<span class="pill est-neutro">${V.length}</span>` : ''}</div>${V.length > 5 ? `<button class="btn-enlace" data-hoytodo>${hoyTodo ? 'Ver menos' : 'Ver todo →'}</button>` : ''}</div>
     ${V.length ? `<div class="hp-lista">${filas}</div>` : vacio('i-check', 'Todo hecho por hoy', 'No tienes nada pendiente.')}</section>`;
-  // ---- agenda de hoy y mañana: trabajos, visitas y tus eventos
   const manana = dAdd(HOYS, 1), ag = agenda(HOYS, manana, 'todo');
   const filaProx = (i) => {
     if (i.k === 'job') {
@@ -625,49 +624,73 @@ function vInicio() {
       return `<button class="px-fila" data-cjob="${esc(j.id)}" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><span class="px-h num">${esc(hora(j.start_time)) || '—'}</span><span class="px-t"><b>${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b><span class="sm mut">${esc(lugar(j))}</span></span>${quien}</button>`;
     }
     const vis = i.ev?.categoria === 'visita';
-    return `<a class="px-fila" href="#calendario" style="--c:var(${i.col || '--mut'})"><span class="px-h num">${esc(i.t || 'Todo el día')}</span><span class="px-t"><b>${vis ? '📍 ' : ''}${esc(i.titulo)}</b>${vis && i.ev.asignados?.length ? `<span class="sm mut">Van: ${esc(i.ev.asignados.map(nombreCorto).join(', '))}</span>` : ''}</span></a>`;
+    return `<a class="px-fila" href="#calendario" style="--c:var(${i.col || '--mut'})"><span class="px-h num">${esc(i.t || 'Todo el día')}</span><span class="px-t"><b>${esc(i.titulo)}</b>${vis && i.ev.asignados?.length ? `<span class="sm mut">Van: ${esc(i.ev.asignados.map(nombreCorto).join(', '))}</span>` : ''}</span></a>`;
   };
   const colDia = (d) => { const l = (ag[d] || []).filter((i) => i.k !== 'turno'); return `<div class="ini-dia"><h3>${d === HOYS ? 'Hoy' : 'Mañana'} <span class="xs mut">${esc(fechaL(d))}</span></h3>${l.length ? `<div class="px-cosas">${l.slice(0, 5).map(filaProx).join('')}${l.length > 5 ? `<a class="btn-enlace sm" href="#calendario">+${l.length - 5} más</a>` : ''}</div>` : '<div class="sm mut ini-libre">Libre</div>'}</div>`; };
   const prox = `<section class="card"><div class="card-h"><h2>Agenda</h2><a class="btn-enlace" href="#calendario">Ver calendario →</a></div><div class="ini-agenda">${colDia(HOYS)}${colDia(manana)}</div></section>`;
-  // ---- solicitudes de las webs
-  const solic = !D.solOk ? '' : `<section class="card mt"><div class="card-h"><div class="row" style="gap:8px;align-items:center"><h2>Solicitudes de las webs</h2>${solNuevas.length ? `<span class="pill est-neutro">${solNuevas.length} nuevas</span>` : ''}</div><a class="btn-enlace" href="#solicitudes">Ver todas →</a></div>
-    ${solNuevas.length ? `<div class="ini-sol">${[...solNuevas].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).map((r) => `<a class="ini-sol-f" href="#solicitudes"><span class="hp-punto" style="background:var(${COL_WEB[r.source] || '--mut'})"></span><span class="grow"><b class="sm">${esc(r.name || 'Sin nombre')}</b><span class="xs mut">${esc(r.service || r.source || 'web')} · ${esc(haceCuanto(r.created_at))}</span></span></a>`).join('')}</div>` : '<div class="sm mut">No hay solicitudes nuevas. Te avisamos al móvil cuando llegue una.</div>'}</section>`;
-  // ---- cómo va el mes (5.6): las mismas 4 cifras de antes
+  const solic = !D.solOk || !solNuevas.length ? '' : `<section class="card mt"><div class="card-h"><div class="row" style="gap:8px;align-items:center"><h2>Solicitudes nuevas de las webs</h2><span class="pill est-neutro">${solNuevas.length}</span></div><a class="btn-enlace" href="#solicitudes">Ver todas →</a></div>
+    <div class="ini-sol">${[...solNuevas].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4).map((r) => `<a class="ini-sol-f" href="#solicitudes"><span class="hp-punto" style="background:var(${COL_WEB[r.source] || '--mut'})"></span><span class="grow"><b class="sm">${esc(r.name || 'Sin nombre')}</b><span class="xs mut">${esc(r.service || r.source || 'web')} · ${esc(haceCuanto(r.created_at))}</span></span></a>`).join('')}</div></section>`;
+
+  // ---- Bloque 2: Pulso del mes (coral protagonista + contraste oscuro + KPIs + gráfico)
   const dia = HOY.getDate(), hastaDia = (f) => f && f.slice(0, 7) === mAnt && Number(f.slice(8, 10)) <= dia;
   const ingAnt = r2(D.jobs.filter((j) => j.status === 'finalizado' && hastaDia(j.job_date)).reduce((a, j) => a + ingresoJob(j), 0));
   const gasAnt = r2(D.expenses.filter((e) => hastaDia(e.expense_date)).reduce((a, e) => a + n(e.amount), 0));
   const tend = (a, b, menos) => { if (!b) return ''; const d = Math.round(((a - b) / Math.abs(b)) * 100); if (!d) return '<span class="chip-igual">= igual</span>'; const bueno = menos ? d < 0 : d > 0; return `<span class="${bueno ? 'chip-up' : 'chip-down'}">${d > 0 ? '+' : '−'}${Math.abs(d)} %</span>`; };
   const mesAntNom = mesLabel(mAnt).split(' ')[0];
   const pieT = (t) => (t ? `${t} frente al ${dia} de ${esc(mesAntNom)}` : '');
-  const kp = (lab, val, pie, extra = '', cls = '') => `<div class="kpi${cls}"><div class="k-top"><span class="k-lab">${lab}</span></div><div class="k-val num">${val}</div>${extra}<div class="k-foot">${pie}</div></div>`;
-  const barraMeta = obj ? `<div class="hm-meta"><div class="hm-barra"><span style="width:${pctA}%"></span></div><span class="sm">${Math.round(pctA)} % de la meta</span></div>` : '<button class="btn-enlace sm" data-act="fijarMeta">Fijar meta del mes</button>';
-  const mes = `<section class="mt"><div class="card-h hm-cab"><h2>Cómo va ${esc(mesLabel(MES_ACT).toLowerCase())}</h2><a class="btn-enlace" href="#empresa-dinero">Empresa →</a></div><div class="grid g4">
-    ${kp(`${SG_IN}Facturado`, impIn(em.ing), pieT(tend(em.ing, ingAnt)), barraMeta)}
-    ${kp(`${SG_OUT}Gastos`, impOut(em.gas), pieT(tend(em.gas, gasAnt, true)))}
-    ${kp('Resultado', `<span class="${em.margen < 0 ? 'neg' : ''}">${eur(em.margen)}</span>`, pieT(tend(em.margen, r2(ingAnt - gasAnt))))}
-    ${kp('Por cobrar', eur(em.previsto), `${em.pendientes.length} ${em.pendientes.length === 1 ? 'trabajo abierto' : 'trabajos abiertos'}`)}
-  </div></section>`;
-  // ---- webs (5.7)
-  const w = websResumen();
-  const colDom = (x) => { const d = norm(`${x.dominio || ''} ${x.nombre || ''}`); return d.includes('mudanza') ? '--c-mud' : d.includes('obra') ? '--c-obra' : d.includes('arma') ? '--c-arma' : '--s7'; };
-  const webs = w.sitios.length ? `<section class="mt"><div class="card-h hm-cab"><h2>Webs</h2><a class="btn-enlace" href="#webs">Ver webs →</a></div><div class="hw-fila">${w.sitios.map((x) => `<a class="card hw" href="#webs"><span class="hw-n"><span class="hp-punto" style="background:var(${colDom(x)})"></span>${esc(x.nombre)}</span><span class="hw-c"><b class="num">${nf(x.clics)}</b> clics ${x.diasPrev >= 20 ? tend(x.clics, x.clicsPrev) : ''}</span><span class="hw-c"><b class="num">${nf(x.imp)}</b> veces visto ${x.diasPrev >= 20 ? tend(x.imp, x.impPrev) : ''}</span></a>`).join('')}</div></section>` : '';
-  // ---- mi dinero: lo que te queda y los pagos de los próximos días
+  const barraMeta = obj ? `<div class="hm-meta"><div class="hm-barra"><span style="width:${pctA}%"></span></div><span class="sm">${Math.round(pctA)} % de ${eur(obj)}</span></div>` : '<button class="btn-enlace sm" data-act="fijarMeta">Fijar meta del mes</button>';
   const pm = D.fin ? personalMes(MES_ACT) : null, PG = pm ? pagosMesDatos(MES_ACT) : null, dHoy = Number(HOYS.slice(8));
-  const proxPagos = PG ? PG.sale.filter((x) => !x.pagado).sort((a, b) => (a.dia || 99) - (b.dia || 99)).slice(0, 4) : [];
-  const dinero = !pm ? '' : `<section class="card"><div class="card-h"><h2>Mi dinero</h2><a class="btn-enlace" href="#finanzas">Ver →</a></div>
-    <div class="ini-dinero"><span class="xs mut">Te queda este mes</span><b class="num">${eur(pm.dis)}</b>${pm.trasPend !== pm.dis ? `<span class="xs mut">Cuando pagues lo pendiente: ${eur(pm.trasPend)}</span>` : ''}</div>
-    ${proxPagos.length ? `<div class="ini-pagos">${proxPagos.map((x) => `<div class="ini-pago"><span class="grow sm">${esc(x.f.nombre)}${x.dia ? ` <span class="xs ${x.dia < dHoy ? 'neg' : 'mut'}">· ${x.dia < dHoy ? 'atrasado, ' : ''}día ${x.dia}</span>` : ''}</span><b class="num sm">${eur(x.imp)}</b></div>`).join('')}</div>` : '<div class="sm mut">Todo lo de este mes está pagado ✓</div>'}</section>`;
-  // ---- equipo: quién trabaja hoy y lo que se le debe a cada uno
+  const proxPagos = PG ? PG.sale.filter((x) => !x.pagado).sort((a, b) => (a.dia || 99) - (b.dia || 99)).slice(0, 3) : [];
   const vanHoy = [...new Set(jobsHoy.flatMap((j) => [j.encargado_id, ...D.parts.filter((x) => x.job_id === j.id).map((x) => x.employee_id)]).filter(Boolean))];
   const deuda = (D.profiles || []).filter((x) => x.is_active && !x.deleted_at && n(D.nom?.[x.id]?.pending) > 0).map((x) => [x, n(D.nom[x.id].pending)]).sort((a, b) => b[1] - a[1]);
-  const equipo = `<section class="card"><div class="card-h"><h2>Equipo</h2><a class="btn-enlace" href="#equipo">Ver →</a></div>
-    <div class="xs mut" style="margin-bottom:6px">Trabajan hoy</div>${vanHoy.length ? `<div class="ini-gente">${vanHoy.map((id) => `<span class="ini-persona"><span class="px-ini">${esc((nombre(id) || '?').charAt(0))}</span>${esc(nombreCorto(id))}</span>`).join('')}</div>` : '<div class="sm mut">Hoy nadie tiene trabajo.</div>'}
-    <div class="xs mut" style="margin:12px 0 6px">Se les debe</div>${deuda.length ? `<div class="ini-pagos">${deuda.slice(0, 4).map(([x, v]) => `<div class="ini-pago"><span class="grow sm">${esc(x.full_name)}</span><b class="num sm">${eur(r2(v))}</b></div>`).join('')}</div>` : '<div class="sm mut">No se debe nada ✓</div>'}</section>`;
-  // ---- agentes: solo el número
+  const meses6 = ultimosMeses(6, MES_ACT), E6 = meses6.map(empresaMes);
+  const pulso = `<section class="bento-sec mt"><div class="card-h hm-cab"><h2>Pulso de ${esc(mesLabel(MES_ACT).toLowerCase())}</h2><a class="btn-enlace" href="#empresa-dinero">Empresa →</a></div>
+    <div class="bento-pulso">
+      <div class="bento-card coral">
+        <div class="k-top"><span class="k-lab">Facturado</span>${svgI('i-entra')}</div>
+        <div class="k-val num">${eur(em.ing)}</div>
+        ${barraMeta}
+        <div class="k-foot">${pieT(tend(em.ing, ingAnt)) || `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} cobrado${em.nFin === 1 ? '' : 's'}`}</div>
+      </div>
+      <div class="bento-card dark">
+        <div class="k-top"><span class="k-lab">Balance del mes</span><span class="bento-pill">Por cobrar ${eur(em.previsto)}</span></div>
+        <div class="k-val num">${em.margen < 0 ? '−' + eur(Math.abs(em.margen)) : eur(em.margen)}</div>
+        <div class="k-foot">${pieT(tend(em.margen, r2(ingAnt - gasAnt))) || `${em.pendientes.length} ${em.pendientes.length === 1 ? 'trabajo abierto' : 'trabajos abiertos'}`}</div>
+      </div>
+      <div class="bento-card">
+        <div class="k-top"><span class="k-lab">Gastos</span>${svgI('i-sale')}</div>
+        <div class="k-val num">${eur(em.gas)}</div>
+        <div class="k-foot">${pieT(tend(em.gas, gasAnt, true)) || 'Gastos registrados en Tramo'}</div>
+      </div>
+      ${pm ? `<div class="bento-card">
+        <div class="k-top"><span class="k-lab">Mi dinero</span><a class="btn-enlace sm" href="#finanzas">Ver →</a></div>
+        <div class="k-val num">${eur(pm.dis)}</div>
+        <div class="k-foot">${proxPagos.length ? `Próximo: ${esc(proxPagos[0].f.nombre)} (${eur(proxPagos[0].imp)})` : 'Todo pagado este mes'}</div>
+      </div>` : `<div class="bento-card">
+        <div class="k-top"><span class="k-lab">Equipo hoy</span><a class="btn-enlace sm" href="#equipo">Ver →</a></div>
+        <div class="k-val num">${vanHoy.length}</div>
+        <div class="k-foot">${deuda.length ? `Se debe a ${deuda.length} persona${deuda.length === 1 ? '' : 's'}` : 'Sin deudas pendientes'}</div>
+      </div>`}
+    </div>
+    <div class="grid g21 mt">
+      ${card('Evolución 6 meses', 'Facturado, gastos y balance', grafEmpresa(meses6, E6))}
+      <section class="card"><div class="card-h"><h2>Equipo</h2><a class="btn-enlace" href="#equipo">Ver →</a></div>
+        <div class="xs mut" style="margin-bottom:6px">Trabajan hoy</div>${vanHoy.length ? `<div class="ini-gente">${vanHoy.map((id) => `<span class="ini-persona"><span class="px-ini">${esc((nombre(id) || '?').charAt(0))}</span>${esc(nombreCorto(id))}</span>`).join('')}</div>` : '<div class="sm mut">Hoy nadie tiene trabajo.</div>'}
+        <div class="xs mut" style="margin:12px 0 6px">Se les debe</div>${deuda.length ? `<div class="ini-pagos">${deuda.slice(0, 4).map(([x, v]) => `<div class="ini-pago"><span class="grow sm">${esc(x.full_name)}</span><b class="num sm">${eur(r2(v))}</b></div>`).join('')}</div>` : '<div class="sm mut">No se debe nada</div>'}</section>
+    </div>
+  </section>`;
+
+  // ---- Bloque 3: Webs y accesos rápidos
+  const w = websResumen();
+  const colDom = (x) => { const d = norm(`${x.dominio || ''} ${x.nombre || ''}`); return d.includes('mudanza') ? '--c-mud' : d.includes('obra') ? '--c-obra' : d.includes('arma') ? '--c-arma' : '--s7'; };
   const nAg = pendAg().length;
-  const agentes = `<a class="card ini-ag mt" href="#agentes"><span class="ini-ic" aria-hidden="true">🤖</span><span class="grow"><b>Agentes</b><span class="sm mut">${nAg ? `${nAg} ${nAg === 1 ? 'cosa nueva' : 'cosas nuevas'} para ti` : 'Nada nuevo de tus agentes'}</span></span><span class="btn-enlace">Abrir →</span></a>`;
+  const bloque3 = `<section class="bento-sec mt"><div class="card-h hm-cab"><h2>Webs y accesos rápidos</h2><a class="btn-enlace" href="#webs">Ver webs →</a></div>
+    ${w.sitios.length ? `<div class="hw-fila">${w.sitios.map((x) => `<a class="card hw" href="#webs"><span class="hw-n"><span class="hp-punto" style="background:var(${colDom(x)})"></span>${esc(x.nombre)}</span><span class="hw-c"><b class="num">${nf(x.clics)}</b> clics ${x.diasPrev >= 20 ? tend(x.clics, x.clicsPrev) : ''}</span><span class="hw-c"><b class="num">${nf(x.imp)}</b> veces visto ${x.diasPrev >= 20 ? tend(x.imp, x.impPrev) : ''}</span></a>`).join('')}</div>` : ''}
+    <a class="card ini-ag mt" href="#agentes"><span class="ini-ic" aria-hidden="true">${svgI('i-agentes')}</span><span class="grow"><b>Agentes</b><span class="sm mut">${nAg ? `${nAg} ${nAg === 1 ? 'cosa nueva' : 'cosas nuevas'} para ti` : 'Nada nuevo de tus agentes'}</span></span><span class="btn-enlace">Abrir →</span></a>
+  </section>`;
+
   return `${srcErr('tramo', 'finanzas', 'central', 'solicitudes')}${cab}
-  <div class="hoy-2">${hacer}${prox}</div>${solic}${mes}<div class="grid g2 mt">${dinero}${equipo}</div>${webs}${agentes}`;
+  <div class="hoy-2">${hacer}${prox}</div>${solic}${pulso}${bloque3}`;
 }
 
 // ================= EMPRESA (trabajos + dinero de la empresa + meta del mes) =================
@@ -802,14 +825,14 @@ function vTrabajos() {
   return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · lo facturado por tipo y la meta están en <a href="#empresa-dinero">Empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
   <section class="card"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th><th class="r"><span class="vh">Acciones</span></th></tr></thead><tbody>
-  ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${j.status === 'pendiente_revision' ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td><td class="r"><span class="tj-acc"><button class="btn-ic sm" data-editjob="${esc(j.id)}" title="Editar" aria-label="Editar ${esc(j.client_name)}">✏️</button><button class="btn-ic sm" data-borrajob="${esc(j.id)}" title="Eliminar" aria-label="Eliminar ${esc(j.client_name)}">🗑️</button></span></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
+  ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${j.status === 'pendiente_revision' ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td><td class="r"><span class="tj-acc"><button class="btn-ic sm" data-editjob="${esc(j.id)}" title="Editar" aria-label="Editar ${esc(j.client_name)}"><svg class="i"><use href="#i-editar"/></svg></button><button class="btn-ic sm" data-borrajob="${esc(j.id)}" title="Eliminar" aria-label="Eliminar ${esc(j.client_name)}"><svg class="i"><use href="#i-borrar"/></svg></button></span></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
   </tbody></table></div>
   <div class="tcards">${js.map((j) => { const x = j.job_date ? dParse(j.job_date) : null; const tel = String(j.client_phone || '').replace(/[^\d+]/g, '');
     return `<div class="tc-job" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><div class="tc-l1"><span>${x ? esc(cap(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))) + ' ' + x.getDate() : '—'}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''}</span>${pill(j.status)}</div>
       <b class="tc-t">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b>${lugar(j) ? `<span class="sm mut">${esc(lugar(j))}</span>` : ''}
       <div class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></div>
-      ${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? `<button class="btn sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}<button class="btn-suave sm" data-editjob="${esc(j.id)}">✏️ Editar</button><button class="btn-suave sm" data-borrajob="${esc(j.id)}" aria-label="Eliminar">🗑️</button></div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
-  <p class="mut sm">Pulsa un trabajo para verlo. Con ✏️ lo editas y con 🗑️ lo eliminas, aunque ya esté cerrado. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
+      <div class="tc-acc">${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? `<button class="btn sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : `<button class="btn-suave sm" data-cjob="${esc(j.id)}">Ver</button>`}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}<button class="btn-suave sm" data-editjob="${esc(j.id)}"><svg class="i"><use href="#i-editar"/></svg> Editar</button><button class="btn-suave sm" data-borrajob="${esc(j.id)}" aria-label="Eliminar"><svg class="i"><use href="#i-borrar"/></svg></button></div></div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
+  <p class="mut sm">Pulsa un trabajo para verlo, editarlo o eliminarlo, aunque ya esté cerrado. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
 }
 
 // Botones para contestar al cliente: abren WhatsApp, el teléfono o el correo con el mensaje ya escrito (lo envías tú)
@@ -2576,7 +2599,7 @@ Cómo trabajas:
 - Lo que Luis sube con el + ya queda guardado en su Segundo cerebro (carpeta 00 ENTRADA). Si pide «ordénalo» o «guárdalo en su carpeta», usa ordenar_cerebro. Si sube un extracto del banco (Santander o Imagin, PDF o Excel) y pide «actualiza las finanzas» o «apúntalo», usa importar_extracto: se abre la revisión en su pantalla y él pulsa Importar. Nunca digas que no puedes hacer estas dos cosas.`;
 
 // ----- Nova: escribir, dictar o hablar en directo (motor común: comun/ia-live.js) -----
-const DIR = { msgs: [], estado: 'cerrado', error: '', dictando: false, rec: null, raf: 0 };
+const DIR = { msgs: [], estado: 'cerrado', error: '', dictando: false, rec: null, raf: 0, sub: '' };
 const directora = crearDirectora({
   cargarGenAI: () => import('https://esm.sh/@google/genai@3.6.1'),
   obtenerToken: async () => {
@@ -2595,6 +2618,13 @@ function eventoDir(e) {
   else if (e.tipo === 'texto') {
     const ult = [...DIR.msgs].reverse().find((m) => m.rol === e.rol);
     if (!e.nuevo && ult && DIR.msgs.indexOf(ult) >= DIR.msgs.length - 3) ult.texto += e.trozo; else DIR.msgs.push({ rol: e.rol, texto: e.trozo.trimStart() });
+    if (directora.enVoz) {
+      const last = DIR.msgs[DIR.msgs.length - 1];
+      if (last && (last.rol === 'ella' || last.rol === 'yo')) {
+        DIR.sub = (last.rol === 'yo' ? 'Tú: ' : 'Nova: ') + String(last.texto || '').replace(/\s+/g, ' ').trim().slice(-220);
+        const sb = $('vivoSub'); if (sb) sb.textContent = DIR.sub;
+      }
+    }
     pintarHilo();
   } else if (e.tipo === 'herramienta') { DIR.msgs.push({ rol: 'tool', texto: TOOL_LABEL[e.nombre] || e.nombre }); pintarHilo(); }
   else if (e.tipo === 'error') { DIR.error = e.mensaje; pintarHilo(); pintarEstadoDir(); }
@@ -2625,6 +2655,7 @@ function pintarEstadoDir() {
   const enVoz = directora.enVoz;
   const capa = $('vivoCapa'); if (capa) { capa.hidden = !enVoz; capa.dataset.estado = DIR.estado; }
   const st = $('vivoEstado'); if (st) st.textContent = directora.silenciado ? 'Micrófono silenciado' : (EST_DIR[DIR.estado] || '');
+  const sb = $('vivoSub'); if (sb) sb.textContent = enVoz ? (DIR.sub || '') : '';
   const mu = $('vivoMute'); if (mu) { mu.classList.toggle('on', directora.silenciado); mu.setAttribute('aria-label', directora.silenciado ? 'Activar micrófono' : 'Silenciar micrófono'); }
   const sub = $('gemEstado'); if (sub) sub.textContent = enVoz ? '' : DIR.dictando ? 'Te escucho… (pulsa otra vez para enviar)' : (EST_DIR[DIR.estado] || '');
   const dic = $('gemDictar'); if (dic) dic.classList.toggle('on', DIR.dictando);
@@ -2647,8 +2678,8 @@ function enviarTexto(t) {
   DIR.error = ''; DIR.msgs.push({ rol: 'yo', texto: t }); pintarHilo(); botonPrincipal();
   directora.enviarTexto(t);
 }
-function empezarVoz() { if (view !== 'directora') location.hash = '#directora'; setTimeout(() => { directora.empezarVoz(); pintarEstadoDir(); }, view === 'directora' ? 0 : 120); }
-function colgarVoz() { directora.pararVoz(); pintarEstadoDir(); }
+function empezarVoz() { DIR.sub = ''; if (view !== 'directora') location.hash = '#directora'; setTimeout(() => { directora.empezarVoz(); pintarEstadoDir(); }, view === 'directora' ? 0 : 120); }
+function colgarVoz() { DIR.sub = ''; directora.pararVoz(); pintarEstadoDir(); }
 // ----- dictar: el micrófono escribe por ti y lo envía (la respuesta llega escrita) -----
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function dictar() {
@@ -2735,6 +2766,7 @@ function vDirectora() {
       <div class="vivo-top"><span>Nova · en directo</span></div>
       <div class="orbe" id="orbe"><i></i><i></i><i></i><span class="nucleo"></span></div>
       <div class="vivo-estado" id="vivoEstado" aria-live="polite"></div>
+      <div class="vivo-sub" id="vivoSub" aria-live="polite">${esc(DIR.sub || '')}</div>
       <div class="vivo-ctrl"><button class="redondo" id="vivoMute" data-gem="mute" aria-label="Silenciar micrófono">${SVG_MIC}</button><button class="colgar" data-gem="colgar" aria-label="Terminar la conversación">✕</button></div>
     </div>
   </div>`;
@@ -3515,10 +3547,96 @@ function vCalendario() {
     ${card('Próximos 7 días', '', `<div class="list">${Object.entries(prox7).filter(([, its]) => its.length).map(([s, its]) => `<div class="item" style="align-items:flex-start"><div style="width:74px;flex:none"><b class="sm">${s === HOYS ? 'Hoy' : esc(fecha(s))}</b></div><div class="grow">${its.map((i) => `<div class="sm" style="padding:2px 0"><span class="dot" style="display:inline-block;background:var(${i.col});margin-right:6px"></span><span class="mut num">${esc(i.t || '·')}</span> <span class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</span></div>`).join('')}</div></div>`).join('') || '<div class="empty">Nada en los próximos 7 días.</div>'}</div>`)}
   </div>`;
 }
+const FOTO_MAX_BYTES = 6 * 1024 * 1024;
+const FOTO_TIPOS = new Set(['image/jpeg', 'image/png', 'image/webp']);
+function validarFotosTrabajo(fileList) {
+  const ok = [];
+  for (const f of fileList || []) {
+    if (!FOTO_TIPOS.has(f.type)) { toast(`${f.name}: solo JPG, PNG o WEBP.`, true); continue; }
+    if (f.size > FOTO_MAX_BYTES) { toast(`${f.name}: supera el máximo de 6 MB.`, true); continue; }
+    ok.push(f);
+  }
+  return ok;
+}
+async function subirFotosTrabajo(jobId, files) {
+  for (const file of files || []) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '') || (file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg');
+    const id = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const path = `${jobId}/${id}.${ext}`;
+    const { error: upErr } = await tramo.storage.from('job-photos').upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr) { toast(`No se pudo subir ${file.name}: ${errMsg(upErr)}`, true); continue; }
+    const { error: dbErr } = await tramo.from('job_photos').insert({ job_id: jobId, path, uploaded_by: D.me.id });
+    if (dbErr) {
+      await tramo.storage.from('job-photos').remove([path]).catch(() => {});
+      toast(`No se pudo guardar ${file.name}: ${errMsg(dbErr)}`, true);
+    }
+  }
+}
+function abrirFotoVisor(url) {
+  $('fotoVisor')?.remove();
+  const v = document.createElement('div');
+  v.id = 'fotoVisor';
+  v.className = 'foto-visor';
+  v.setAttribute('role', 'dialog');
+  v.setAttribute('aria-modal', 'true');
+  v.innerHTML = `<button type="button" class="foto-visor-x" aria-label="Cerrar imagen"><svg class="i"><use href="#i-x"/></svg></button><img src="${esc(url)}" alt="Foto del trabajo">`;
+  const cerrar = () => { v.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); } };
+  v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('.foto-visor-x')) cerrar(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(v);
+}
+async function cargarFotosTrabajo(jobId, containerId) {
+  const box = $(containerId);
+  if (!box || !jobId) return;
+  try {
+    const { data: rows, error } = await tramo.from('job_photos').select('*').eq('job_id', jobId).order('created_at');
+    if (error) throw error;
+    const lista = rows || [];
+    let urls = [];
+    if (lista.length) {
+      const { data: signed, error: sErr } = await tramo.storage.from('job-photos').createSignedUrls(lista.map((r) => r.path), 3600);
+      if (sErr) throw sErr;
+      urls = signed || [];
+    }
+    if (!$(containerId)) return;
+    const inputId = `jfAdd_${containerId}`;
+    box.innerHTML = `<div class="foto-sec-h"><span class="sm mut">${lista.length ? `${lista.length} foto${lista.length === 1 ? '' : 's'}` : 'Sin fotos todavía'}</span><label class="btn2 sm foto-add" for="${inputId}"><svg class="i"><use href="#i-foto"/></svg>Añadir fotos</label><input id="${inputId}" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
+      ${lista.length ? `<div class="foto-grid">${lista.map((r, i) => {
+        const u = urls[i]?.signedUrl || '';
+        return `<div class="foto-item">${u ? `<button type="button" class="foto-thumb" data-fotourl="${esc(u)}" aria-label="Ampliar foto"><img src="${esc(u)}" alt="Foto del trabajo" loading="lazy"></button>` : '<div class="foto-thumb mut xs">Sin vista</div>'}<button type="button" class="foto-del" data-fotodel="${esc(r.id)}" data-fotopath="${esc(r.path)}" aria-label="Eliminar foto" title="Eliminar foto"><svg class="i"><use href="#i-x"/></svg></button></div>`;
+      }).join('')}</div>` : ''}`;
+    $(inputId).onchange = async (e) => {
+      const validas = validarFotosTrabajo(e.target.files);
+      e.target.value = '';
+      if (!validas.length) return;
+      const lbl = box.querySelector('.foto-add');
+      if (lbl) lbl.textContent = 'Subiendo…';
+      await subirFotosTrabajo(jobId, validas);
+      await cargarFotosTrabajo(jobId, containerId);
+    };
+    box.querySelectorAll('[data-fotourl]').forEach((b) => { b.onclick = () => abrirFotoVisor(b.dataset.fotourl); });
+    box.querySelectorAll('[data-fotodel]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        const id = b.dataset.fotodel, path = b.dataset.fotopath;
+        const { error: dErr } = await tramo.from('job_photos').delete().eq('id', id);
+        if (dErr) { toast('No se pudo eliminar: ' + errMsg(dErr), true); b.disabled = false; return; }
+        await tramo.storage.from('job-photos').remove([path]).catch(() => {});
+        toast('Foto eliminada');
+        await cargarFotosTrabajo(jobId, containerId);
+      };
+    });
+  } catch (e) {
+    if ($(containerId)) $(containerId).innerHTML = `<div class="xs mut">No se pudieron cargar las fotos: ${esc(errMsg(e))}</div>`;
+  }
+}
 function verTrabajo(j) {
   abrirModal(`<h2>${ICO_JOB[j.job_type]} ${esc(TIPO[j.job_type])} · ${esc(j.client_name)}</h2>
   <dl class="ficha"><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))} a las ${esc(hora(j.start_time))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd><dt>Lugar</dt><dd>${esc(lugar(j)) || '—'}</dd><dt>Teléfono</dt><dd>${esc(j.client_phone) || '—'}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '—'}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : ''}<div class="row"><button class="btn" data-editjob="${esc(j.id)}">✏️ Editar</button><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  <div class="job-fotos-wrap"><div class="jf-l" style="margin-bottom:6px">Fotos del trabajo (JPG, PNG o WEBP, máx. 6 MB)</div><div id="jobFotosVer" class="job-fotos-sec"><div class="mut sm">Cargando fotos…</div></div></div>
+  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : ''}<div class="row"><button class="btn" data-editjob="${esc(j.id)}"><svg class="i"><use href="#i-editar"/></svg> Editar</button><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
+  cargarFotosTrabajo(j.id, 'jobFotosVer');
   if (j.status === 'pendiente_revision') cargarRevision(j);
   if (['confirmado', 'en_curso'].includes(j.status)) cargarCierre(j);
 }
@@ -3712,8 +3830,11 @@ function formTrabajo(pre = {}) {
   const edita = !!pre.id;
   const nuevo = !edita && !pre.client_name && !pre._origen && !pre.job_date;
   const b = { job_type: 'mudanza', client_name: '', client_phone: '', pickup_point: '', dropoff_point: '', work_point: '', job_date: nuevo ? dAdd(HOYS, 1) : '', start_time: nuevo ? '09:00' : '', encargado_id: encs.length === 1 ? encs[0].id : '', price_type: 'fijo', price_amount: '', details: '', ...pre };
+  const fotosPendientes = !edita ? [...(pre._fotos || [])] : [];
   const campo = (id, lab, input, cls = '') => `<label class="jf${cls ? ' ' + cls : ''}" id="w_${id}"><span class="jf-l">${lab}</span>${input}<span class="jf-err" id="e_${id}" hidden></span></label>`;
-  const cerrado = edita && ['pendiente_revision', 'finalizado'].includes(pre.status);
+  const fotosHTML = edita
+    ? `<div class="jf full"><span class="jf-l">Fotos del trabajo (JPG, PNG o WEBP, máx. 6 MB)</span><div id="jobFotosEdit" class="job-fotos-sec"><div class="mut sm">Cargando fotos…</div></div></div>`
+    : `<div class="jf full"><span class="jf-l">Fotos del trabajo (JPG, PNG o WEBP, máx. 6 MB)</span><label class="foto-drop" for="jFotos"><svg class="i"><use href="#i-foto"/></svg><span>Seleccionar fotos</span></label><input id="jFotos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><div id="jFotosPrev" class="foto-grid"></div></div>`;
   abrirModal(`<h2>${edita ? 'Editar trabajo' : 'Nuevo trabajo'}</h2>${edita && pre.status && pre.status !== 'confirmado' ? `<div class="xs mut" style="margin:-4px 0 10px">Estado: ${pill(pre.status)}</div>` : ''}${pre._origen ? `<div class="aviso"><span class="av-ic"><svg class="i"><use href="#i-solicitudes"/></svg></span><div class="grow sm">Datos sacados de la solicitud de ${esc(pre._origen)}. Revísalos antes de crear.</div></div>` : ''}
   <div class="aviso" id="jFaltan" hidden></div>
   <form id="jobForm" class="form jform" novalidate>
@@ -3729,11 +3850,37 @@ function formTrabajo(pre = {}) {
     ${campo('jPA', 'Precio (€)', `<input id="jPA" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(b.price_amount)}">`)}
     ${campo('jPT', 'Cómo se cobra', `<select id="jPT"><option value="fijo"${b.price_type === 'fijo' ? ' selected' : ''}>Precio fijo</option><option value="hora"${b.price_type === 'hora' ? ' selected' : ''}>Por hora</option><option value="dia"${b.price_type === 'dia' ? ' selected' : ''}>Por día</option></select>`)}
     ${campo('jDet', 'Detalles', `<textarea id="jDet" rows="4" maxlength="2000">${esc(b.details)}</textarea>`, 'full')}
+    ${fotosHTML}
     <div class="full row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">${edita ? 'Guardar datos' : 'Revisar'}</button></div>
   </form>
   ${edita && pre.status === 'finalizado' ? '<div id="cieJob" class="rev-job ed-cierre"><div class="mut sm">Cargando horas y equipo…</div></div>' : ''}
-  ${edita ? `<div class="ed-borrar"><div class="sm"><b>Eliminar trabajo</b><div class="xs mut">${pre.status === 'finalizado' ? 'Se borra para siempre y se resta a cada uno lo que ganó en él.' : 'Se borra para siempre de Tramo y de Núcleo.'}</div></div><button type="button" class="btn-peligro sm" data-borrajob="${esc(pre.id)}">🗑️ Eliminar</button></div>` : ''}`);
-  if (edita && pre.status === 'finalizado') cargarCierre(pre, true);
+  ${edita ? `<div class="ed-borrar"><div class="sm"><b>Eliminar trabajo</b><div class="xs mut">${pre.status === 'finalizado' ? 'Se borra para siempre y se resta a cada uno lo que ganó en él.' : 'Se borra para siempre de Tramo y de Núcleo.'}</div></div><button type="button" class="btn-peligro sm" data-borrajob="${esc(pre.id)}"><svg class="i"><use href="#i-borrar"/></svg> Eliminar</button></div>` : ''}`);
+  if (edita) {
+    cargarFotosTrabajo(pre.id, 'jobFotosEdit');
+    if (pre.status === 'finalizado') cargarCierre(pre, true);
+  } else {
+    const pintarPrev = () => {
+      const box = $('jFotosPrev'); if (!box) return;
+      box.innerHTML = fotosPendientes.map((f, idx) => {
+        const u = URL.createObjectURL(f);
+        return `<div class="foto-item"><button type="button" class="foto-thumb" data-previdx="${idx}" aria-label="Ampliar foto"><img src="${u}" alt="${esc(f.name)}"></button><button type="button" class="foto-del" data-quitarfoto="${idx}" aria-label="Quitar foto"><svg class="i"><use href="#i-x"/></svg></button></div>`;
+      }).join('');
+      box.querySelectorAll('[data-previdx]').forEach((btn) => {
+        btn.onclick = () => abrirFotoVisor(btn.querySelector('img').src);
+      });
+      box.querySelectorAll('[data-quitarfoto]').forEach((btn) => {
+        btn.onclick = () => { fotosPendientes.splice(Number(btn.dataset.quitarfoto), 1); pintarPrev(); };
+      });
+    };
+    pintarPrev();
+    $('jFotos').onchange = (e) => {
+      const validas = validarFotosTrabajo(e.target.files);
+      e.target.value = '';
+      if (!validas.length) return;
+      fotosPendientes.push(...validas);
+      pintarPrev();
+    };
+  }
   const sync = () => { const mud = $('jType').value === 'mudanza'; document.querySelectorAll('#jobForm .mud').forEach((x) => (x.hidden = !mud)); document.querySelectorAll('#jobForm .obra').forEach((x) => (x.hidden = mud)); document.querySelectorAll('#jobForm [data-jtipo]').forEach((x) => { const on = x.dataset.jtipo === $('jType').value; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); };
   $('jobForm').addEventListener('click', (e) => { const t = e.target.closest('[data-jtipo]'); if (t) { $('jType').value = t.dataset.jtipo; sync(); } });
   sync();
@@ -3761,23 +3908,25 @@ function formTrabajo(pre = {}) {
       $(E[0][0]).focus();
       return;
     }
-    borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId, _id: pre.id || null, _status: pre.status || null };
+    borrador = { ...j, _origen: pre._origen, _reqId: pre._reqId, _id: pre.id || null, _status: pre.status || null, _fotos: fotosPendientes };
     confirmarTrabajo();
   };
   $('jFaltan').addEventListener('click', (e) => { const a = e.target.closest('[data-foco]'); if (a) { e.preventDefault(); $(a.dataset.foco)?.focus(); } });
 }
 function confirmarTrabajo() {
   const j = borrador;
+  const nFotos = j._fotos?.length || 0;
   abrirModal(`<h2>${j._id ? '¿Guardo los cambios?' : '¿Creo este trabajo?'}</h2>
-  <dl class="ficha"><dt>Tipo</dt><dd>${esc(TIPO[j.job_type])}</dd><dt>Cliente</dt><dd>${esc(j.client_name)} · ${esc(j.client_phone)}</dd><dt>Lugar</dt><dd>${esc(lugar(j))}</dd><dt>Cuándo</dt><dd>${esc(fecha(j.job_date))} a las ${esc(j.start_time)}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${eur(j.price_amount)}${j.price_type === 'fijo' ? ' (fijo)' : ' por ' + esc(j.price_type)}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
+  <dl class="ficha"><dt>Tipo</dt><dd>${esc(TIPO[j.job_type])}</dd><dt>Cliente</dt><dd>${esc(j.client_name)} · ${esc(j.client_phone)}</dd><dt>Lugar</dt><dd>${esc(lugar(j))}</dd><dt>Cuándo</dt><dd>${esc(fecha(j.job_date))} a las ${esc(j.start_time)}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${eur(j.price_amount)}${j.price_type === 'fijo' ? ' (fijo)' : ' por ' + esc(j.price_type)}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}${nFotos ? `<dt>Fotos</dt><dd>${nFotos} foto${nFotos === 1 ? '' : 's'} para subir</dd>` : ''}</dl>
   <div class="alert warn"><span class="ic">🔔</span><span class="sm">${j._id ? 'Se cambiará en Tramo y el equipo verá los datos nuevos.' : `Se guardará en Tramo como <b>confirmado</b> y <b>${esc(nombre(j.encargado_id))}</b> recibirá un aviso en el móvil al momento.`}</span></div>
   <div class="row" style="margin-top:14px"><button class="btn" id="jOk">${j._id ? 'Sí, guardar cambios' : 'Sí, crear trabajo'}</button><button class="btn2" data-act="volverForm">Cambiar algo</button></div>`);
   $('jOk').onclick = async () => {
     $('jOk').disabled = true;
-    const { _origen, _reqId, _id, _status, ...row } = borrador;
-    const { error } = _id ? await tramo.from('jobs').update(row).eq('id', _id).select('id').single() : await tramo.from('jobs').insert({ ...row, created_by: D.me?.id }).select('id').single();
+    const { _origen, _reqId, _id, _status, _fotos, ...row } = borrador;
+    const { data: jobData, error } = _id ? await tramo.from('jobs').update(row).eq('id', _id).select('id').single() : await tramo.from('jobs').insert({ ...row, created_by: D.me?.id }).select('id').single();
     if (error) { toast((_id ? 'No se pudo guardar: ' : 'No se pudo crear: ') + errMsg(error), true); $('jOk').disabled = false; return; }
     if (_id) { cerrarModal(); borrador = null; toast('Cambios guardados ✓'); await cargarTramo().catch(() => {}); return render(); }
+    if (_fotos?.length && jobData?.id) await subirFotosTrabajo(jobData.id, _fotos);
     if (_reqId && D.solOk) await sol.from('requests').update({ reviewed_at: new Date().toISOString() }).eq('id', _reqId);
     cerrarModal(); borrador = null; toast('Trabajo creado ✓ y encargado avisado'); if (row.job_date) marcarDia(row.job_date, true);
     await Promise.allSettled([cargarTramo(), cargarSolicitudes()]); render();
@@ -4530,6 +4679,7 @@ function render() {
   const navKey = ({ banco: 'finanzas', inversiones: 'finanzas', torre: 'agentes', propuestas: 'agentes', mejoras: 'agentes', clientes: 'solicitudes' })[view] || view;
   document.querySelectorAll('#nav a').forEach((a) => { a.classList.toggle('on', a.dataset.v === navKey); if (a.dataset.v === navKey) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const side = $('side'); if (side?.classList.contains('abierta')) { side.classList.remove('abierta'); $('masBtn')?.setAttribute('aria-expanded', 'false'); }
+  const md = $('masDrawer'); if (md && !md.hidden) { md.hidden = true; $('masBtn')?.setAttribute('aria-expanded', 'false'); }
   const sec = document.querySelector(`#nav a[data-v="${vNav}"]`)?.dataset.sec;
   $('fabDir').hidden = view === 'directora' || (view === 'agentes' && ageTab === 'pedidos');
 
@@ -4596,9 +4746,25 @@ $('loginForm').onsubmit = async (e) => {
 };
 entrar();
 
-// menú del móvil: «Más» abre todas las secciones
+// menú del móvil: «Más» abre el cajón encima de la barra inferior sin taparla
+function abrirMasDrawer(abrir) {
+  const dr = $('masDrawer'), btn = $('masBtn');
+  if (!dr || !btn) return;
+  if (!abrir) { dr.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+  const grupos = [...document.querySelectorAll('#nav .rail-g')].map((g) => {
+    const tit = g.querySelector('.ng')?.textContent || '';
+    const links = [...g.querySelectorAll('a:not(.mb)')];
+    if (!links.length) return '';
+    return `<div class="mas-g">${tit ? `<div class="mas-gt">${esc(tit)}</div>` : ''}${links.map((a) => `<a href="${esc(a.getAttribute('href'))}" class="${a.classList.contains('on') ? 'on' : ''}">${a.innerHTML}</a>`).join('')}</div>`;
+  }).filter(Boolean).join('');
+  dr.innerHTML = `<div class="mas-cab"><b>Más secciones</b><button type="button" class="btn-ic sm" data-cerrarmas aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button></div>${grupos}`;
+  dr.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+}
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#masBtn')) { const sd = $('side'), ab = !sd.classList.contains('abierta'); sd.classList.toggle('abierta', ab); $('masBtn').setAttribute('aria-expanded', String(ab)); }
+  if (e.target.closest('#masBtn')) { const dr = $('masDrawer'); abrirMasDrawer(dr ? dr.hidden : false); return; }
+  if (e.target.closest('[data-cerrarmas]') || e.target.closest('#masDrawer a')) { abrirMasDrawer(false); return; }
+  if ($('masDrawer') && !$('masDrawer').hidden && !e.target.closest('#masDrawer')) abrirMasDrawer(false);
 });
 
 // Hoy: ✕ oculta una fila solo hasta mañana (R12); el resto solo sale cuando está resuelto

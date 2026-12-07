@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="w_ink">#FFF4F4F6</color>
-    <color name="w_mut">#FF9A9CAB</color>
-    <color name="w_pos">#FF22C55E</color>
-    <color name="w_neg">#FFFF7A7A</color>
-    <color name="w_amar">#FFF5B400</color>
-    <color name="w_acc2">#FFFF8A5C</color>
+    <color name="w_ink">#FF16171C</color>
+    <color name="w_mut">#FF6B6E7B</color>
+    <color name="w_pos">#FF15803D</color>
+    <color name="w_neg">#FFDC2626</color>
+    <color name="w_amar">#FFB45309</color>
+    <color name="w_acc">#FFF0532A</color>
+    <color name="w_blanco">#FFFFFFFF</color>
+    <color name="w_blanco_mut">#D9FFFFFF</color>
     <string name="w_grande">Núcleo · grande</string>
     <string name="w_mediano">Núcleo · mediano</string>
     <string name="w_pequeno">Núcleo · pequeño</string>

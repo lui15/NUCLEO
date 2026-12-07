@@ -7,8 +7,11 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.net.Uri;
-import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -42,6 +45,11 @@ public abstract class NucleoWidget extends AppWidgetProvider {
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
         pintarTodos(ctx); // lo último que había, al momento
         descargar(ctx, goAsync());
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle o) {
+        pintarTodos(ctx); // cambió de tamaño: se vuelve a dibujar a su medida
     }
 
     @Override
@@ -96,77 +104,62 @@ public abstract class NucleoWidget extends AppWidgetProvider {
             int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, k));
             if (ids.length == 0) continue;
             int lay = k == WidgetGrande.class ? R.layout.widget_grande : k == WidgetMediano.class ? R.layout.widget_mediano : R.layout.widget_pequeno;
-            RemoteViews v = vista(ctx, lay, d, sinClave, p.getLong("at", 0));
-            mgr.updateAppWidget(ids, v);
+            for (int id : ids) {
+                try { mgr.updateAppWidget(id, vista(ctx, mgr, id, lay, d, sinClave, p.getLong("at", 0))); }
+                catch (Exception ignored) { /* si falla el dibujo se queda lo anterior */ }
+            }
         }
     }
 
     // ---------- formato ----------
-    private static String eur(JSONObject o, String k) {
-        if (o == null || o.isNull(k)) return "—";
+    static String eur(JSONObject o, String k) {
+        if (o == null || o.isNull(k) || !o.has(k)) return "—";
+        return euros(o.optDouble(k));
+    }
+    static String euros(double v) {
         DecimalFormatSymbols s = new DecimalFormatSymbols(new Locale("es", "ES"));
         s.setGroupingSeparator('.'); s.setDecimalSeparator(',');
         DecimalFormat f = new DecimalFormat("#,##0", s);
-        return f.format(Math.round(o.optDouble(k))) + " €";
+        return f.format(Math.round(v)) + " €";
     }
-    private static String num(JSONObject d, String k) { return d.isNull(k) || !d.has(k) ? "—" : String.valueOf(d.optInt(k)); }
-    private static String hora(long ms) {
+    static String hora(long ms) {
         if (ms == 0) return "";
         SimpleDateFormat f = new SimpleDateFormat("HH:mm", new Locale("es", "ES"));
         f.setTimeZone(TimeZone.getTimeZone("Europe/Madrid"));
         return f.format(new Date(ms));
     }
 
-    private static RemoteViews vista(Context ctx, int lay, JSONObject d, boolean sinClave, long at) {
+    /** Dibuja el widget (dirección Aurora) a la medida real de ese widget y pone las zonas táctiles. */
+    private static RemoteViews vista(Context ctx, AppWidgetManager mgr, int id, int lay, JSONObject d, boolean sinClave, long at) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), lay);
-        JSONObject din = d.optJSONObject("dinero");
-        int avisos = d.optInt("avisos", 0), sol = d.isNull("solicitudes") ? 0 : d.optInt("solicitudes", 0);
-        String sig = d.isNull("siguiente") ? "" : d.optString("siguiente", "");
+        // Medida del widget en dp
+        Bundle o = mgr.getAppWidgetOptions(id);
+        boolean apaisado = ctx.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        int wDp = o.getInt(apaisado ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int hDp = o.getInt(apaisado ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        if (wDp <= 0) wDp = lay == R.layout.widget_pequeno ? 170 : 330;
+        if (hDp <= 0) hDp = lay == R.layout.widget_grande ? 300 : lay == R.layout.widget_mediano ? 190 : 180;
+        DisplayMetrics m = ctx.getResources().getDisplayMetrics();
+        // nitidez: densidad real, con tope de memoria (~1,3 Mpx por widget)
+        float k = (float) Math.min(m.density, Math.sqrt(1_300_000.0 / (wDp * (double) hDp)));
+        AuroraPintor pintor = new AuroraPintor(Math.round(wDp * k), Math.round(hDp * k), k, d, sinClave, at);
+        Bitmap img = lay == R.layout.widget_grande ? pintor.grande() : lay == R.layout.widget_mediano ? pintor.mediano() : pintor.pequeno();
+        v.setImageViewBitmap(R.id.w_img, img);
 
         // Toques
-        PendingIntent app = abrirApp(ctx, "#avisos", 1), abrir = abrirApp(ctx, "", 2);
-        v.setOnClickPendingIntent(R.id.w_raiz, abrir);
+        v.setOnClickPendingIntent(R.id.w_raiz, abrirApp(ctx, "", 2));
+        v.setOnClickPendingIntent(R.id.z_cab, abrirApp(ctx, "#avisos", 1));
+        PendingIntent fin = panel(ctx, "#finanzas", 6);
         if (lay == R.layout.widget_grande) {
-            v.setTextViewText(R.id.c_avisos_n, num(d, "avisos"));
-            v.setTextViewText(R.id.c_avisos_s, avisos > 0 ? "Toca para verlos" : "Nada nuevo");
-            v.setViewVisibility(R.id.c_avisos_punto, avisos > 0 ? View.VISIBLE : View.GONE);
-            v.setTextViewText(R.id.c_sol_n, num(d, "solicitudes"));
-            v.setTextViewText(R.id.c_sol_s, sol > 0 ? "Sin revisar" : "Ninguna pendiente");
-            v.setViewVisibility(R.id.c_sol_punto, sol > 0 ? View.VISIBLE : View.GONE);
-            v.setTextViewText(R.id.c_hoy_n, num(d, "trabajos_hoy"));
-            v.setTextViewText(R.id.c_hoy_s, sig.isEmpty() ? (d.optInt("pendientes", 0) > 0 ? d.optInt("pendientes") + " pendientes en total" : "Libre") : sig);
-            v.setTextViewText(R.id.c_cerrar_n, num(d, "por_cerrar"));
-            v.setTextColor(R.id.c_cerrar_n, d.optInt("por_cerrar", 0) > 0 ? 0xFFF5B400 : 0xFFF4F4F6);
-            v.setTextViewText(R.id.c_cerrar_s, d.optInt("por_cerrar", 0) > 0 ? "Toca para cerrarlos" : "Todo al día");
-            v.setTextViewText(R.id.w_total, eur(din, "total"));
-            v.setTextViewText(R.id.w_falta, eur(din, "falta"));
-            v.setTextViewText(R.id.w_hora, sinClave ? "Abre Núcleo para activar el widget" : at > 0 ? "Actualizado " + hora(at) : "");
-            v.setOnClickPendingIntent(R.id.c_avisos, app);
-            v.setOnClickPendingIntent(R.id.c_sol, panel(ctx, "#solicitudes", 3));
-            v.setOnClickPendingIntent(R.id.c_hoy, panel(ctx, "#calendario", 4));
-            v.setOnClickPendingIntent(R.id.c_cerrar, panel(ctx, "#trabajos", 5));
-            v.setOnClickPendingIntent(R.id.c_dinero, panel(ctx, "#finanzas", 6));
-            v.setOnClickPendingIntent(R.id.w_act, refrescar(ctx));
+            v.setOnClickPendingIntent(R.id.z_act, refrescar(ctx));
+            v.setOnClickPendingIntent(R.id.z_hero, fin);
+            v.setOnClickPendingIntent(R.id.z_mov, fin);
+            v.setOnClickPendingIntent(R.id.z_avisos, abrirApp(ctx, "#avisos", 1));
+            v.setOnClickPendingIntent(R.id.z_sol, panel(ctx, "#solicitudes", 3));
+            v.setOnClickPendingIntent(R.id.z_hoy, panel(ctx, "#calendario", 4));
+            v.setOnClickPendingIntent(R.id.z_cerrar, panel(ctx, "#trabajos", 5));
         } else {
-            v.setTextViewText(R.id.ch_avisos, "🔔 " + num(d, "avisos"));
-            v.setTextViewText(R.id.ch_sol, "📨 " + num(d, "solicitudes"));
-            v.setTextViewText(R.id.ch_pend, lay == R.layout.widget_mediano ? "🚚 " + num(d, "pendientes") + " pendientes" : "🚚 " + num(d, "pendientes"));
-            v.setTextViewText(R.id.w_total, eur(din, "total"));
-            v.setOnClickPendingIntent(R.id.ch_avisos, app);
-            v.setOnClickPendingIntent(R.id.ch_sol, panel(ctx, "#solicitudes", 3));
-            v.setOnClickPendingIntent(R.id.ch_pend, panel(ctx, "#trabajos", 5));
-            if (lay == R.layout.widget_mediano) {
-                v.setTextViewText(R.id.w_ing, din == null ? "—" : "+" + eur(din, "ingresos"));
-                v.setTextViewText(R.id.w_gas, din == null ? "—" : "−" + eur(din, "gastos"));
-                v.setTextViewText(R.id.w_falta, sinClave ? "Abre Núcleo para activarlo" : "Falta por pagar " + eur(din, "falta"));
-                v.setTextViewText(R.id.w_sig, sig.isEmpty() ? (at > 0 ? "Actualizado " + hora(at) : "") : "Hoy: " + sig);
-                v.setOnClickPendingIntent(R.id.w_ing_box, panel(ctx, "#finanzas", 6));
-                v.setOnClickPendingIntent(R.id.w_gas_box, panel(ctx, "#finanzas", 6));
-                v.setOnClickPendingIntent(R.id.w_total_box, panel(ctx, "#finanzas", 6));
-            } else {
-                v.setTextViewText(R.id.w_falta, sinClave ? "Abre Núcleo para activarlo" : "en total · falta " + eur(din, "falta"));
-                v.setOnClickPendingIntent(R.id.w_total, panel(ctx, "#finanzas", 6));
-            }
+            v.setOnClickPendingIntent(R.id.z_din, fin);
         }
         return v;
     }
