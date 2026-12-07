@@ -1,24 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aurora: la imagen la dibuja AuroraPintor; encima van zonas táctiles invisibles con el mismo reparto (4/12/3/35/2.5/17/2.5/20/4). -->
+<!-- Bento Oscuro: la imagen la dibuja AuroraPintor; encima van zonas táctiles invisibles con el mismo reparto (2.5/8/1.5/18.5/1.5/11.5/1.5/10.5/1.5/10.5/1.5/10.5/1.5/8.5/1.5/8.5/2). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_raiz" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/w_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_aurora_vacio" android:contentDescription="Núcleo"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="14dp" android:paddingEnd="14dp">
-        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="12" android:orientation="horizontal">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.5"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" android:orientation="horizontal">
             <FrameLayout android:id="@+id/z_cab" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
             <FrameLayout android:id="@+id/z_act" android:layout_width="56dp" android:layout_height="match_parent"/>
         </LinearLayout>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3"/>
-        <FrameLayout android:id="@+id/z_hero" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="35"/>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.5"/>
-        <FrameLayout android:id="@+id/z_mov" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="17"/>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2.5"/>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="20" android:orientation="horizontal">
-            <FrameLayout android:id="@+id/z_avisos" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
-            <FrameLayout android:id="@+id/z_sol" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
-            <FrameLayout android:id="@+id/z_hoy" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <FrameLayout android:id="@+id/z_hero" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="18.5"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <FrameLayout android:id="@+id/z_mov" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="11.5"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="10.5" android:orientation="horizontal">
             <FrameLayout android:id="@+id/z_cerrar" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+            <FrameLayout android:id="@+id/z_trab" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
         </LinearLayout>
-        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="10.5" android:orientation="horizontal">
+            <FrameLayout android:id="@+id/z_hoy" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+            <FrameLayout android:id="@+id/z_sol" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="10.5" android:orientation="horizontal">
+            <FrameLayout android:id="@+id/z_avisos" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+            <FrameLayout android:id="@+id/z_cobrar" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/>
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <FrameLayout android:id="@+id/z_webby" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8.5"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5"/>
+        <FrameLayout android:id="@+id/z_nova" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8.5"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2"/>
     </LinearLayout>
 </FrameLayout>

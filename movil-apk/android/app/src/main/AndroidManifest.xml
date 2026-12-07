@@ -24,6 +24,11 @@
 
         </activity>
 
+        <service
+            android:name=".NovaVozService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+
         <!-- Widgets de la pantalla de inicio (4-12) -->
         <receiver android:name=".WidgetGrande" android:exported="false" android:label="@string/w_grande">
             <intent-filter>
@@ -62,6 +67,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>

@@ -1,5 +1,6 @@
 package es.armamuebles.nucleo;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -10,10 +11,12 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.net.Uri;
 import android.widget.RemoteViews;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -64,6 +67,22 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         ctx.sendBroadcast(i);
     }
 
+    /** Alarma ligera cada 15 min para refrescar datos y avisos nativos aunque la app esté cerrada. */
+    static void programarAlarma(Context ctx) {
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(ctx, WidgetGrande.class).setAction(ACCION_ACTUALIZAR);
+            PendingIntent pi = PendingIntent.getBroadcast(ctx, 51, i, flags());
+            am.setInexactRepeating(
+                    AlarmManager.ELAPSED_REALTIME,
+                    SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_FIFTEEN_MINUTES,
+                    AlarmManager.INTERVAL_FIFTEEN_MINUTES,
+                    pi
+            );
+        } catch (Exception ignored) { }
+    }
+
     private static void descargar(Context ctx, PendingResult pr) {
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
@@ -83,8 +102,13 @@ public abstract class NucleoWidget extends AppWidgetProvider {
                     byte[] buf = new byte[4096]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); txt = b.toString("UTF-8");
                 }
                 JSONObject j = new JSONObject(txt);
-                if (j.has("error")) { p.edit().putString("error", j.optString("error")).apply(); }
-                else p.edit().putString("datos", txt).remove("error").putLong("at", System.currentTimeMillis()).apply();
+                if (j.has("error")) {
+                    p.edit().putString("error", j.optString("error")).apply();
+                } else {
+                    enriquecerConSesion(j, url, anon, p.getString("token", null));
+                    p.edit().putString("datos", j.toString()).remove("error").putLong("at", System.currentTimeMillis()).apply();
+                    NucleoNotifHelper.procesar(app, j, p);
+                }
                 pintarTodos(app);
             } catch (Exception ignored) {
                 // sin conexión: se queda lo último que había
@@ -92,6 +116,115 @@ public abstract class NucleoWidget extends AppWidgetProvider {
                 if (pr != null) pr.finish();
             }
         }).start();
+    }
+
+    /** Completa los 5 datos nuevos si la RPC aún no los devuelve y hay sesión guardada. */
+    private static void enriquecerConSesion(JSONObject j, String url, String anon, String token) {
+        if (token == null || token.isEmpty()) return;
+
+        // 1) Próximo trabajo (EXCLUSIVAMENTE tabla jobs: confirmado/en_curso desde hoy)
+        try {
+            TimeZone tz = TimeZone.getTimeZone("Europe/Madrid");
+            SimpleDateFormat fIso = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            fIso.setTimeZone(tz);
+            java.util.Calendar calHoy = java.util.Calendar.getInstance(tz);
+            String hoy = fIso.format(calHoy.getTime());
+            java.util.Calendar calManana = (java.util.Calendar) calHoy.clone();
+            calManana.add(java.util.Calendar.DAY_OF_YEAR, 1);
+            String manana = fIso.format(calManana.getTime());
+
+            JSONArray arr = NucleoNotifHelper.getJsonArray(
+                    url + "/rest/v1/jobs?status=in.(confirmado,en_curso)&job_date=gte." + hoy
+                            + "&select=job_date,start_time,job_type,work_point,pickup_point,dropoff_point"
+                            + "&order=job_date.asc,start_time.asc&limit=1",
+                    anon, token);
+            if (arr != null && arr.length() > 0) {
+                JSONObject jb = arr.optJSONObject(0);
+                if (jb != null) {
+                    String jd = jb.optString("job_date", "").trim();
+                    String dia;
+                    if (hoy.equals(jd)) {
+                        dia = "Hoy";
+                    } else if (manana.equals(jd)) {
+                        dia = "Mañana";
+                    } else if (jd.length() >= 10) {
+                        Date d = fIso.parse(jd.substring(0, 10));
+                        SimpleDateFormat fDia = new SimpleDateFormat("EEE d MMM", new Locale("es", "ES"));
+                        fDia.setTimeZone(tz);
+                        String raw = d != null ? fDia.format(d).replace(".", "") : jd;
+                        dia = raw.isEmpty() ? jd : Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
+                    } else {
+                        dia = jd;
+                    }
+                    String st = jb.optString("start_time", "");
+                    String h = st.length() >= 5 ? st.substring(0, 5) : "";
+                    String tp = jb.optString("job_type", "");
+                    String zn = "mudanza".equals(tp) ? jb.optString("pickup_point", "") : jb.optString("work_point", "");
+                    if (zn.isEmpty()) zn = jb.optString("dropoff_point", "");
+                    if (zn.length() > 16) zn = zn.substring(0, 16) + "…";
+                    StringBuilder sb = new StringBuilder();
+                    if (!dia.isEmpty()) sb.append(dia);
+                    if (!h.isEmpty()) { if (sb.length() > 0) sb.append(" "); sb.append(h); }
+                    if (!tp.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(tp); }
+                    if (!zn.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(zn); }
+                    if (sb.length() > 0) j.put("proximo_trabajo", sb.toString());
+                }
+            } else if (arr != null) {
+                j.put("proximo_trabajo", "Sin trabajos próximos");
+            }
+        } catch (Exception ignored) { }
+
+        // 3) Propuestas de Agentes esperando tu «sí»
+        if (!j.has("propuestas") && !j.has("propuestas_pendientes")) {
+            try {
+                JSONArray arr = NucleoNotifHelper.getJsonArray(
+                        url + "/rest/v1/cos_oportunidades?estado=in.(nueva,para_subir)&select=id&limit=100",
+                        anon, token);
+                if (arr != null) j.put("propuestas", arr.length());
+            } catch (Exception ignored) { }
+        }
+
+        // 4) Por cobrar / recibos fijos del mes
+        if (!j.has("por_cobrar") && !j.has("recibos_fijos")) {
+            try {
+                JSONArray arr = NucleoNotifHelper.getJsonArray(
+                        url + "/rest/v1/fin_fijos?activo=eq.true&select=monto,sentido,periodicidad",
+                        anon, token);
+                if (arr != null) {
+                    double cobrar = 0, fijos = 0;
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject fx = arr.optJSONObject(i);
+                        if (fx == null) continue;
+                        if ("anual".equals(fx.optString("periodicidad", ""))) continue;
+                        double m = fx.optDouble("monto", 0);
+                        if ("ingreso".equals(fx.optString("sentido", ""))) cobrar += m;
+                        else fijos += m;
+                    }
+                    j.put("por_cobrar", Math.round(cobrar * 100.0) / 100.0);
+                    j.put("recibos_fijos", Math.round(fijos * 100.0) / 100.0);
+                }
+            } catch (Exception ignored) { }
+        }
+
+        // 5) Pulso rápido de Webs (Webby — clics de ayer)
+        if (!j.has("webby_clics") && !j.has("clics_ayer")) {
+            try {
+                JSONArray arr = NucleoNotifHelper.getJsonArray(
+                        url + "/rest/v1/cos_web_informes?select=datos&order=created_at.desc&limit=5",
+                        anon, token);
+                if (arr != null && arr.length() > 0) {
+                    int clics = -1;
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject row = arr.optJSONObject(i);
+                        JSONObject dat = row != null ? row.optJSONObject("datos") : null;
+                        if (dat == null) continue;
+                        if (dat.has("clics_ayer") && !dat.isNull("clics_ayer")) { clics = dat.optInt("clics_ayer", 0); break; }
+                        if (dat.has("clicks_ayer") && !dat.isNull("clicks_ayer")) { clics = dat.optInt("clicks_ayer", 0); break; }
+                    }
+                    if (clics >= 0) j.put("webby_clics", clics);
+                }
+            } catch (Exception ignored) { }
+        }
     }
 
     static void pintarTodos(Context ctx) {
@@ -149,17 +282,27 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         // Toques
         v.setOnClickPendingIntent(R.id.w_raiz, abrirApp(ctx, "", 2));
         v.setOnClickPendingIntent(R.id.z_cab, abrirApp(ctx, "#avisos", 1));
+        v.setOnClickPendingIntent(R.id.z_nova, abrirApp(ctx, "#hablar?voz=1", 7));
         PendingIntent fin = panel(ctx, "#finanzas", 6);
         if (lay == R.layout.widget_grande) {
             v.setOnClickPendingIntent(R.id.z_act, refrescar(ctx));
             v.setOnClickPendingIntent(R.id.z_hero, fin);
             v.setOnClickPendingIntent(R.id.z_mov, fin);
-            v.setOnClickPendingIntent(R.id.z_avisos, abrirApp(ctx, "#avisos", 1));
-            v.setOnClickPendingIntent(R.id.z_sol, panel(ctx, "#solicitudes", 3));
-            v.setOnClickPendingIntent(R.id.z_hoy, panel(ctx, "#calendario", 4));
             v.setOnClickPendingIntent(R.id.z_cerrar, panel(ctx, "#trabajos", 5));
+            v.setOnClickPendingIntent(R.id.z_trab, panel(ctx, "#trabajos", 5));
+            v.setOnClickPendingIntent(R.id.z_hoy, panel(ctx, "#calendario", 4));
+            v.setOnClickPendingIntent(R.id.z_sol, panel(ctx, "#solicitudes", 3));
+            v.setOnClickPendingIntent(R.id.z_avisos, abrirApp(ctx, "#avisos", 1));
+            v.setOnClickPendingIntent(R.id.z_cobrar, fin);
+            v.setOnClickPendingIntent(R.id.z_webby, panel(ctx, "#webs", 8));
+        } else if (lay == R.layout.widget_mediano) {
+            v.setOnClickPendingIntent(R.id.z_din, fin);
+            v.setOnClickPendingIntent(R.id.z_trab, panel(ctx, "#trabajos", 5));
+            v.setOnClickPendingIntent(R.id.z_hoy, panel(ctx, "#calendario", 4));
+            v.setOnClickPendingIntent(R.id.z_avisos, abrirApp(ctx, "#avisos", 1));
         } else {
             v.setOnClickPendingIntent(R.id.z_din, fin);
+            v.setOnClickPendingIntent(R.id.z_trab, panel(ctx, "#trabajos", 5));
         }
         return v;
     }

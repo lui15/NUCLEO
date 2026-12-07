@@ -6,7 +6,6 @@ import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -17,19 +16,27 @@ import androidx.core.graphics.PathParser;
 import org.json.JSONObject;
 
 import java.util.Calendar;
-import java.util.Random;
 import java.util.TimeZone;
 
 /**
- * Dibuja los widgets de Núcleo con la dirección «Aurora» (cristal oscuro con luces).
- * Todo se pinta en una imagen: degradados, brillos, sombras, anillo y grano.
+ * Dibuja los widgets de Núcleo con estilo «Bento Oscuro» (#141517 fondo, #1D1F24 tarjetas, #FF5A2C protagonista).
  * Las medidas van en dp (u = píxeles por dp) y el reparto vertical en % del alto,
  * igual que las zonas táctiles de los layouts (widget_*.xml).
  */
 final class AuroraPintor {
-    static final int EMBER = 0xFFFF5A2C, MINT = 0xFF3BE3A0, ROSE = 0xFFFF5C7A, VIOLET = 0xFF7B5CFF, CYAN = 0xFF38C8FF;
-    static final int MINT_TXT = 0xFF7CF5C2, ROSE_TXT = 0xFFFF9BAF;
-    static final int BLANCO = 0xFFFFFFFF, MUT = 0x99FFFFFF, MUT2 = 0x80FFFFFF;
+    static final int FONDO = 0xFF141517;
+    static final int TARJETA = 0xFF1D1F24;
+    static final int BORDE = 0x1AFFFFFF; // rgba(255,255,255,0.10)
+    static final int EMBER = 0xFFFF5A2C;
+    static final int EMBER_DARK = 0xFFE0451B;
+    static final int MINT = 0xFF3BE3A0;
+    static final int ROSE = 0xFFFF5C7A;
+    static final int AMBER = 0xFFFFB347;
+    static final int MINT_TXT = 0xFF7CF5C2;
+    static final int ROSE_TXT = 0xFFFF9BAF;
+    static final int BLANCO = 0xFFFFFFFF;
+    static final int MUT = 0x99FFFFFF;
+    static final int MUT2 = 0x80FFFFFF;
 
     // Iconos (trazos de 24×24, estilo Lucide)
     static final String I_BELL = "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0";
@@ -40,6 +47,10 @@ final class AuroraPintor {
     static final String I_DOWN = "M7 7l10 10M17 7v10H7";
     static final String I_REFRESH = "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5";
     static final String I_TRUCK = "M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14M19 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0M9 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0";
+    static final String I_MIC = "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3";
+    static final String I_GLOBE = "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10a15.3 15.3 0 0 1-4 10a15.3 15.3 0 0 1-4-10a15.3 15.3 0 0 1 4-10z";
+    static final String I_WALLET = "M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4";
+    static final String I_SPARK = "M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z";
 
     static final String[] MESES = { "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" };
 
@@ -47,12 +58,13 @@ final class AuroraPintor {
     final Canvas c;
     final float W, H, u;
 
-    // Datos ya preparados
+    // Datos reales del JSON
     final boolean sinClave, hayDinero;
-    final String total, falta, ingresos, gastos, balance, subtitulo;
-    final float pct; // gastado / ingresado (0..1), -1 si no se sabe
-    final int avisos, pendientes, hoy, porCerrar;
-    final Integer solicitudes;
+    final String cuenta, falta, ingresos, gastos, balance, subtitulo, proximo;
+    final String solicitudesTxt, propuestasTxt, cobrarFijosTxt, webbyTxt;
+    final float pct;
+    final int avisos, pendientes, hoy, porCerrar, realizados, propuestas;
+    final Integer solicitudes, webbyClics;
     final boolean fresco;
 
     AuroraPintor(int wPx, int hPx, float u, JSONObject d, boolean sinClave, long at) {
@@ -62,21 +74,80 @@ final class AuroraPintor {
         this.sinClave = sinClave;
         JSONObject din = d.optJSONObject("dinero");
         hayDinero = din != null;
-        total = NucleoWidget.eur(din, "total");
+        String tot = NucleoWidget.eur(din, "total");
         falta = NucleoWidget.eur(din, "falta");
-        double ing = din == null ? 0 : din.optDouble("ingresos", 0), gas = din == null ? 0 : din.optDouble("gastos", 0);
+        double ing = din == null ? 0 : din.optDouble("ingresos", 0);
+        double gas = din == null ? 0 : din.optDouble("gastos", 0);
         if (Double.isNaN(ing)) ing = 0;
         if (Double.isNaN(gas)) gas = 0;
         ingresos = din == null || din.isNull("ingresos") ? "—" : "+" + NucleoWidget.euros(ing);
         gastos = din == null || din.isNull("gastos") ? "—" : "−" + NucleoWidget.euros(Math.abs(gas));
         double bal = ing - Math.abs(gas);
         balance = din == null ? "—" : (bal >= 0 ? "+" : "−") + NucleoWidget.euros(Math.abs(bal));
+        cuenta = !hayDinero ? "—" : ("—".equals(tot) ? balance : tot);
         pct = din != null && ing > 0 ? (float) Math.min(1.0, Math.abs(gas) / ing) : -1f;
         avisos = d.optInt("avisos", 0);
         solicitudes = d.has("solicitudes") && !d.isNull("solicitudes") ? d.optInt("solicitudes") : null;
         pendientes = d.optInt("pendientes", 0);
         hoy = d.optInt("trabajos_hoy", 0);
         porCerrar = d.optInt("por_cerrar", 0);
+        realizados = d.has("realizados") && !d.isNull("realizados")
+                ? d.optInt("realizados", 0)
+                : (d.has("trabajos_realizados") && !d.isNull("trabajos_realizados") ? d.optInt("trabajos_realizados", 0) : porCerrar);
+
+        // 1) Próximo trabajo (día + hora + tipo + zona)
+        String proxRaw = d.optString("proximo_trabajo", "").trim();
+        if (proxRaw.isEmpty()) {
+            JSONObject pc = d.optJSONObject("proximo");
+            if (pc != null) {
+                String pd = pc.optString("dia", "").trim();
+                String ph = pc.optString("hora", "").trim();
+                String pt = pc.optString("tipo", "").trim();
+                String pz = pc.optString("zona", "").trim();
+                StringBuilder sb = new StringBuilder();
+                if (!pd.isEmpty()) sb.append(pd);
+                if (!ph.isEmpty()) { if (sb.length() > 0) sb.append(" "); sb.append(ph); }
+                if (!pt.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(pt); }
+                if (!pz.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(pz); }
+                proxRaw = sb.toString();
+            }
+        }
+        proximo = !proxRaw.isEmpty() ? proxRaw : (hoy > 0 ? hoy + (hoy == 1 ? " trabajo hoy" : " trabajos hoy") : "Sin trabajos próximos");
+
+        // 2) Solicitudes nuevas de las 3 webs
+        solicitudesTxt = solicitudes == null ? "—" : (solicitudes == 0 ? "Sin nuevas" : solicitudes + (solicitudes == 1 ? " nueva" : " nuevas"));
+
+        // 3) Propuestas de Agentes esperando tu «sí»
+        propuestas = d.has("propuestas") && !d.isNull("propuestas") ? d.optInt("propuestas", 0)
+                : (d.has("propuestas_pendientes") && !d.isNull("propuestas_pendientes") ? d.optInt("propuestas_pendientes", 0)
+                : (d.has("oportunidades") && !d.isNull("oportunidades") ? d.optInt("oportunidades", 0) : -1));
+        if (propuestas >= 0) {
+            propuestasTxt = propuestas == 0 ? "Al día" : propuestas + " esperando «sí»";
+        } else {
+            propuestasTxt = avisos + (avisos == 1 ? " aviso" : " avisos");
+        }
+
+        // 4) Por cobrar / recibos fijos del mes
+        double porCobrar = d.has("por_cobrar") && !d.isNull("por_cobrar") ? d.optDouble("por_cobrar", Double.NaN)
+                : (din != null && din.has("por_cobrar") && !din.isNull("por_cobrar") ? din.optDouble("por_cobrar", Double.NaN) : Double.NaN);
+        double fijosMes = d.has("recibos_fijos") && !d.isNull("recibos_fijos") ? d.optDouble("recibos_fijos", Double.NaN)
+                : (d.has("fijos_pendientes") && !d.isNull("fijos_pendientes") ? d.optDouble("fijos_pendientes", Double.NaN)
+                : (din != null && din.has("falta") && !din.isNull("falta") ? din.optDouble("falta", Double.NaN) : Double.NaN));
+        String cobStr = Double.isNaN(porCobrar) ? "—" : NucleoWidget.euros(porCobrar);
+        String fijStr = Double.isNaN(fijosMes) ? falta : NucleoWidget.euros(fijosMes);
+        if (!"—".equals(cobStr) && !"—".equals(fijStr)) cobrarFijosTxt = cobStr + " / " + fijStr;
+        else if (!"—".equals(cobStr)) cobrarFijosTxt = "Cobrar " + cobStr;
+        else if (!"—".equals(fijStr)) cobrarFijosTxt = "Fijos " + fijStr;
+        else cobrarFijosTxt = "—";
+
+        // 5) Pulso rápido de Webs (Webby — clics de ayer)
+        JSONObject wb = d.optJSONObject("webby");
+        if (d.has("webby_clics") && !d.isNull("webby_clics")) webbyClics = d.optInt("webby_clics");
+        else if (d.has("clics_ayer") && !d.isNull("clics_ayer")) webbyClics = d.optInt("clics_ayer");
+        else if (wb != null && wb.has("clics_ayer") && !wb.isNull("clics_ayer")) webbyClics = wb.optInt("clics_ayer");
+        else webbyClics = null;
+        webbyTxt = webbyClics == null ? "Sin datos aún" : webbyClics + (webbyClics == 1 ? " clic ayer" : " clics ayer");
+
         Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Madrid"));
         if (at > 0) cal.setTimeInMillis(at);
         String mes = MESES[cal.get(Calendar.MONTH)];
@@ -86,288 +157,270 @@ final class AuroraPintor {
 
     // =================== Los tres tamaños ===================
 
-    /** Grande: cabecera · saldo con anillo · ingresos/gastos · 4 módulos de trabajo. Reparto 4/12/3/35/2.5/17/2.5/20/4. */
+    /** Grande: cabecera · hero coral · generado/gastado · realizados/pendientes · próxima cita/solicitudes · propuestas/por cobrar · webby · botón Nova.
+     *  Reparto: 2.5 / 8 / 1.5 / 18.5 / 1.5 / 11.5 / 1.5 / 10.5 / 1.5 / 10.5 / 1.5 / 10.5 / 1.5 / 8.5 / 1.5 / 8.5 / 2 = 100. */
     Bitmap grande() {
         fondo();
-        float px = 14 * u, y = H * .04f;
-        float hh = H * .12f;
+        float px = 14 * u, y = H * .025f, gap = 8 * u;
+
+        float hh = H * .08f;
         cabecera(new RectF(px, y, W - px, y + hh), true, false);
-        y += hh + H * .03f;
-        float heroH = H * .35f;
-        heroGrande(new RectF(px, y, W - px, y + heroH));
-        y += heroH + H * .025f;
-        float mh = H * .17f, gap = 8 * u, cw = (W - 2 * px - gap) / 2;
-        movimiento(new RectF(px, y, px + cw, y + mh), true, "Ingresos del mes");
-        movimiento(new RectF(px + cw + gap, y, W - px, y + mh), false, "Gastos del mes");
-        y += mh + H * .025f;
-        float oh = H * .20f, og = 7 * u, ow = (W - 2 * px - 3 * og) / 4;
-        String hoySub = pendientes > 0 ? pendientes + (pendientes == 1 ? " pendiente" : " pendientes") : "libre";
-        modulo(new RectF(px, y, px + ow, y + oh), I_BELL, 0xFFFF9A6C, EMBER, String.valueOf(avisos), "Avisos", avisos > 0 ? "sin ver" : "nada nuevo", avisos > 0);
-        modulo(new RectF(px + (ow + og), y, px + 2 * ow + og, y + oh), I_INBOX, 0xFF7FDCFF, 0xFF2A9BE0,
-                solicitudes == null ? "—" : String.valueOf(solicitudes), "Solicitudes",
-                solicitudes == null ? "sin dato" : solicitudes > 0 ? "sin revisar" : "ninguna", solicitudes != null && solicitudes > 0);
-        modulo(new RectF(px + 2 * (ow + og), y, px + 3 * ow + 2 * og, y + oh), I_CAL, 0xFF6CF2BE, 0xFF13A86B, String.valueOf(hoy), "Hoy", hoySub, false);
-        modulo(new RectF(px + 3 * (ow + og), y, W - px, y + oh), I_CHECK, 0xFFFFD596, 0xFFF2A23A, String.valueOf(porCerrar), "Por cerrar",
-                porCerrar > 0 ? "toca cerrarlos" : "al día", porCerrar > 0);
-        grano();
+        y += hh + H * .015f;
+
+        float heroH = H * .185f;
+        heroCoral(new RectF(px, y, W - px, y + heroH), true);
+        y += heroH + H * .015f;
+
+        float mh = H * .115f, cw = (W - 2 * px - gap) / 2;
+        tarjetaMovimiento(new RectF(px, y, px + cw, y + mh), true, "Dinero generado");
+        tarjetaMovimiento(new RectF(px + cw + gap, y, W - px, y + mh), false, "Dinero gastado");
+        y += mh + H * .015f;
+
+        float th = H * .105f;
+        tarjetaTrabajo(new RectF(px, y, px + cw, y + th), I_CHECK, MINT_TXT, String.valueOf(realizados), "Realizados");
+        tarjetaTrabajo(new RectF(px + cw + gap, y, W - px, y + th), I_TRUCK, AMBER, String.valueOf(pendientes), "Pendientes");
+        y += th + H * .015f;
+
+        float ah = H * .105f;
+        tarjetaInfo(new RectF(px, y, px + cw, y + ah), I_CAL, MINT_TXT, "Próximo trabajo", proximo, hoy > 0);
+        boolean haySol = solicitudes != null && solicitudes > 0;
+        tarjetaInfo(new RectF(px + cw + gap, y, W - px, y + ah), I_INBOX, haySol ? EMBER : BLANCO, "Solicitudes webs", solicitudesTxt, haySol);
+        y += ah + H * .015f;
+
+        boolean hayProp = propuestas > 0 || avisos > 0;
+        tarjetaInfo(new RectF(px, y, px + cw, y + ah), I_SPARK, hayProp ? EMBER : BLANCO, "Propuestas agentes", propuestasTxt, hayProp);
+        tarjetaInfo(new RectF(px + cw + gap, y, W - px, y + ah), I_WALLET, AMBER, "Cobrar / Fijos mes", cobrarFijosTxt, false);
+        y += ah + H * .015f;
+
+        float wh = H * .085f;
+        tarjetaBarra(new RectF(px, y, W - px, y + wh), I_GLOBE, MINT_TXT, "Pulso Webs (Webby)", webbyTxt);
+        y += wh + H * .015f;
+
+        float nh = H * .085f;
+        botonNova(new RectF(px, y, W - px, y + nh), "Hablar con mi agente (Nova)");
         return bmp;
     }
 
-    /** Mediano: cabecera con chips · saldo + ingresos/gastos · pie · barra. Reparto 5/16/4/53/3.5/7/2.5/5/4. */
+    /** Mediano: cabecera · hero coral + generado/gastado · realizados/pendientes · info compacta (cita/cobros + webs/propuestas) · botón Nova.
+     *  Reparto: 3.5 / 11.5 / 2.5 / 27.5 / 2.5 / 14 / 2.5 / 18.5 / 2.5 / 12.5 / 2.5 = 100. */
     Bitmap mediano() {
         fondo();
-        float px = 14 * u, y = H * .05f;
-        float hh = H * .16f;
+        float px = 14 * u, y = H * .035f, gap = 8 * u;
+
+        float hh = H * .115f;
         cabecera(new RectF(px, y, W - px, y + hh), false, true);
-        y += hh + H * .04f;
-        float bh = H * .53f, gap = 8 * u;
-        float hw = (W - 2 * px - gap) * .56f;
-        heroCompacto(new RectF(px, y, px + hw, y + bh), true);
+        y += hh + H * .025f;
+
+        float bh = H * .275f;
+        float hw = (W - 2 * px - gap) * .54f;
+        heroCoral(new RectF(px, y, px + hw, y + bh), false);
         float rx = px + hw + gap, rh = (bh - gap) / 2;
-        movimiento(new RectF(rx, y, W - px, y + rh), true, "Ingresos");
-        movimiento(new RectF(rx, y + rh + gap, W - px, y + bh), false, "Gastos");
-        y += bh + H * .035f;
-        float fh = H * .07f;
-        pie(new RectF(px + 2 * u, y, W - px - 2 * u, y + fh));
-        y += fh + H * .025f;
-        float barH = Math.min(H * .05f, 8 * u);
-        barra(new RectF(px, y, W - px, y + barH));
-        grano();
+        tarjetaMovimiento(new RectF(rx, y, W - px, y + rh), true, "Generado");
+        tarjetaMovimiento(new RectF(rx, y + rh + gap, W - px, y + bh), false, "Gastado");
+        y += bh + H * .025f;
+
+        float th = H * .14f, cw = (W - 2 * px - gap) / 2;
+        tarjetaTrabajo(new RectF(px, y, px + cw, y + th), I_CHECK, MINT_TXT, String.valueOf(realizados), "Realizados");
+        tarjetaTrabajo(new RectF(px + cw + gap, y, W - px, y + th), I_TRUCK, AMBER, String.valueOf(pendientes), "Pendientes");
+        y += th + H * .025f;
+
+        float ih = H * .185f;
+        tarjetaInfoDoble(new RectF(px, y, px + cw, y + ih), I_CAL, MINT_TXT,
+                "Próx. trabajo: " + proximo, "Cobrar/Fijos: " + cobrarFijosTxt);
+        String solProp = (solicitudes == null ? "—" : solicitudes) + " sol · " + (propuestas >= 0 ? propuestas + " prop" : avisos + " av");
+        tarjetaInfoDoble(new RectF(px + cw + gap, y, W - px, y + ih), I_GLOBE, (solicitudes != null && solicitudes > 0) || propuestas > 0 ? EMBER : BLANCO,
+                solProp, "Webby: " + webbyTxt);
+        y += ih + H * .025f;
+
+        float nh = H * .125f;
+        botonNova(new RectF(px, y, W - px, y + nh), "Hablar con Nova");
         return bmp;
     }
 
-    /** Pequeño: cabecera · saldo · ingresos/gastos. Reparto 6/16/4/52/4/14/4. */
+    /** Pequeño: cabecera · dinero en cuenta · realizados/pendientes · botón coral Hablar con Nova.
+     *  Reparto: 6 / 14 / 4 / 26 / 4 / 22 / 4 / 16 / 4 = 100. */
     Bitmap pequeno() {
         fondo();
-        float px = 12 * u, y = H * .06f;
-        float hh = H * .16f;
+        float px = 12 * u, y = H * .06f, gap = 6 * u;
+
+        float hh = H * .14f;
         cabecera(new RectF(px, y, W - px, y + hh), false, false);
         y += hh + H * .04f;
-        float bh = H * .52f;
-        heroCompacto(new RectF(px, y, W - px, y + bh), false);
-        y += bh + H * .04f;
-        float rh = H * .14f, gap = 6 * u, cw = (W - 2 * px - gap) / 2;
-        pastilla(new RectF(px, y, px + cw, y + rh), true);
-        pastilla(new RectF(px + cw + gap, y, W - px, y + rh), false);
-        grano();
+
+        float dh = H * .26f;
+        tarjetaCuentaPequena(new RectF(px, y, W - px, y + dh));
+        y += dh + H * .04f;
+
+        float th = H * .22f, cw = (W - 2 * px - gap) / 2;
+        tarjetaTrabajoCompacta(new RectF(px, y, px + cw, y + th), String.valueOf(realizados), "Realizados", MINT_TXT);
+        tarjetaTrabajoCompacta(new RectF(px + cw + gap, y, W - px, y + th), String.valueOf(pendientes), "Pendientes", AMBER);
+        y += th + H * .04f;
+
+        float nh = H * .16f;
+        botonNova(new RectF(px, y, W - px, y + nh), "Hablar con Nova");
         return bmp;
     }
 
-    // =================== Piezas ===================
+    // =================== Piezas Bento Oscuro ===================
 
     private void fondo() {
         RectF r = new RectF(0, 0, W, H);
-        float rad = 26 * u;
+        float rad = 24 * u;
         Paint base = aa();
-        base.setShader(new LinearGradient(0, 0, 0, H, 0xF5161830, 0xF80A0B14, Shader.TileMode.CLAMP));
+        base.setColor(FONDO);
         c.drawRoundRect(r, rad, rad, base);
-        c.save();
-        Path clip = new Path();
-        clip.addRoundRect(r, rad, rad, Path.Direction.CW);
-        c.clipPath(clip);
-        float m = Math.max(W, H);
-        brillo(0, H * .08f, m * .7f, 0x997B5CFF);
-        brillo(W, H * .38f, m * .62f, 0x80FF5A2C);
-        brillo(W * .28f, H, m * .62f, 0x5C38C8FF);
-        c.restore();
-        Paint st = aa();
-        st.setStyle(Paint.Style.STROKE);
-        st.setStrokeWidth(1.2f * u);
-        st.setShader(new LinearGradient(0, 0, 0, H, 0x66FFFFFF, 0x0FFFFFFF, Shader.TileMode.CLAMP));
-        RectF b = new RectF(r);
-        b.inset(.6f * u, .6f * u);
-        c.drawRoundRect(b, rad, rad, st);
+        bordeFino(r, rad, BORDE);
     }
 
-    private void grano() {
-        Paint p = new Paint();
-        Random rnd = new Random(7);
-        int n = (int) (W * H / (26 * u * u));
-        float s = Math.max(1f, u * .7f);
-        for (int i = 0; i < n; i++) {
-            p.setColor(rnd.nextBoolean() ? 0x0CFFFFFF : 0x0A000000);
-            float x = rnd.nextFloat() * W, y = rnd.nextFloat() * H;
-            c.drawRect(x, y, x + s, y + s, p);
-        }
+    private void tarjetaBento(RectF r, float rad) {
+        Paint p = aa();
+        p.setColor(TARJETA);
+        c.drawRoundRect(r, rad, rad, p);
+        bordeFino(r, rad, BORDE);
+    }
+
+    private void bordeFino(RectF r, float rad, int color) {
+        Paint s = aa();
+        s.setStyle(Paint.Style.STROKE);
+        s.setStrokeWidth(Math.max(1f, 1f * u));
+        s.setColor(color);
+        RectF b = new RectF(r);
+        b.inset(.5f * u, .5f * u);
+        c.drawRoundRect(b, rad, rad, s);
     }
 
     private void cabecera(RectF r, boolean refresco, boolean chips) {
         float h = r.height();
-        float logo = Math.min(30 * u, h * .92f);
+        float logo = Math.min(26 * u, h * .9f);
         float ly = r.centerY() - logo / 2;
         logo(new RectF(r.left, ly, r.left + logo, ly + logo));
-        float tx = r.left + logo + 10 * u;
-        boolean conSub = !chips && h >= 30 * u && W > 200 * u;
-        Paint t = texto(Math.min(15, h / u * .48f), BLANCO, 1);
+        float tx = r.left + logo + 8 * u;
+        boolean conSub = h >= 28 * u && W > 200 * u;
+        Paint t = texto(Math.min(14.5f, h / u * .48f), BLANCO, 1);
         if (conSub) {
-            Paint s = texto(10.5f, MUT2, 0);
-            float bloque = alto(t) + 3 * u + alto(s);
+            Paint s = texto(10f, MUT2, 0);
+            float bloque = alto(t) + 2.5f * u + alto(s);
             float top = r.centerY() - bloque / 2;
             dibujarArriba("Núcleo", tx, top, t);
-            float sy = top + alto(t) + 3 * u;
+            float sy = top + alto(t) + 2.5f * u;
             Paint dot = aa();
-            dot.setColor(sinClave ? 0xFFF2A23A : fresco ? MINT : 0xFFF2A23A);
-            dot.setShadowLayer(4 * u, 0, 0, dot.getColor());
-            float dr = 3 * u;
+            dot.setColor(sinClave ? AMBER : fresco ? MINT : AMBER);
+            float dr = 2.6f * u;
             c.drawCircle(tx + dr, sy + alto(s) / 2, dr, dot);
-            float maxW = r.right - (refresco ? 40 * u : 0) - (tx + 2 * dr + 5 * u);
+            float derOcupado = refresco ? 36 * u : (chips ? 96 * u : 42 * u);
+            float maxW = r.right - derOcupado - (tx + 2 * dr + 5 * u);
             ajustar(s, subtitulo, maxW);
             dibujarArriba(subtitulo, tx + 2 * dr + 5 * u, sy, s);
         } else {
             dibujarCentro("Núcleo", tx, r.centerY(), t);
         }
+
         if (refresco) {
-            float d = Math.min(28 * u, h * .85f);
+            float d = Math.min(26 * u, h * .85f);
             RectF p = new RectF(r.right - d, r.centerY() - d / 2, r.right, r.centerY() + d / 2);
-            pildora(p, 0x1FFFFFFF, 0x0DFFFFFF, false);
+            tarjetaBento(p, d / 2);
             icono(I_REFRESH, p.centerX(), p.centerY(), d * .46f, BLANCO, 2f);
-        }
-        if (chips) {
-            float ch = Math.min(26 * u, h * .86f);
-            float x = r.right;
-            String pend = String.valueOf(pendientes);
-            x = chip(x, r.centerY(), ch, I_TRUCK, pend, false, false);
-            x = chip(x - 6 * u, r.centerY(), ch, I_INBOX, solicitudes == null ? "—" : String.valueOf(solicitudes), solicitudes == null, false);
+        } else if (chips) {
+            float ch = Math.min(24 * u, h * .84f);
+            float x = chip(r.right, r.centerY(), ch, I_INBOX, solicitudes == null ? "—" : String.valueOf(solicitudes), solicitudes == null, false);
             chip(x - 6 * u, r.centerY(), ch, I_BELL, String.valueOf(avisos), false, avisos > 0);
-        } else if (!refresco) {
-            // pequeño: solo avisos
-            float ch = Math.min(26 * u, h * .86f);
+        } else {
+            float ch = Math.min(22 * u, h * .84f);
             chip(r.right, r.centerY(), ch, I_BELL, String.valueOf(avisos), false, avisos > 0);
         }
     }
 
-    /** Chip alineado a la derecha en xDer; devuelve su borde izquierdo. */
     private float chip(float xDer, float cy, float h, String icono, String txt, boolean apagado, boolean encendido) {
-        Paint t = texto(12, apagado ? 0x73FFFFFF : BLANCO, 1);
-        float iw = h * .48f, pad = h * .36f;
-        float w = pad + iw + 5 * u + t.measureText(txt) + pad;
+        Paint t = texto(11, apagado ? 0x73FFFFFF : BLANCO, 1);
+        float iw = h * .46f, pad = h * .34f;
+        float w = pad + iw + 4 * u + t.measureText(txt) + pad;
         RectF r = new RectF(xDer - w, cy - h / 2, xDer, cy + h / 2);
-        if (encendido) pildora(r, 0x59FF5A2C, 0x2EFF5A2C, false);
-        else pildora(r, 0x1FFFFFFF, 0x12FFFFFF, false);
-        icono(icono, r.left + pad + iw / 2, cy, iw, apagado ? 0x73FFFFFF : BLANCO, 2f);
-        dibujarCentro(txt, r.left + pad + iw + 5 * u, cy, t);
-        if (encendido) {
-            Paint p = aa();
-            p.setColor(0xFF1A1626);
-            c.drawCircle(r.right - 2 * u, r.top + 2 * u, 5.5f * u, p);
-            p.setColor(EMBER);
-            p.setShadowLayer(5 * u, 0, 0, EMBER);
-            c.drawCircle(r.right - 2 * u, r.top + 2 * u, 4f * u, p);
-        }
+        Paint f = aa();
+        f.setColor(encendido ? 0x33FF5A2C : TARJETA);
+        c.drawRoundRect(r, h / 2, h / 2, f);
+        bordeFino(r, h / 2, encendido ? 0x80FF5A2C : BORDE);
+        icono(icono, r.left + pad + iw / 2, cy, iw, apagado ? 0x73FFFFFF : (encendido ? EMBER : BLANCO), 2f);
+        dibujarCentro(txt, r.left + pad + iw + 4 * u, cy, t);
         return r.left;
     }
 
     private void logo(RectF r) {
-        Paint sh = aa();
-        sh.setColor(EMBER);
-        sh.setShadowLayer(7 * u, 0, 3 * u, 0xB3FF5A2C);
-        float rad = r.width() * .33f;
-        c.drawRoundRect(r, rad, rad, sh);
+        float rad = r.width() * .32f;
         Paint p = aa();
-        p.setShader(new RadialGradient(r.left + r.width() * .3f, r.top + r.height() * .2f, r.width() * 1.2f,
-                new int[]{ 0xFFFFB088, EMBER, 0xFFC2361A }, new float[]{ 0, .45f, 1 }, Shader.TileMode.CLAMP));
+        p.setColor(EMBER);
         c.drawRoundRect(r, rad, rad, p);
-        luzArriba(r, rad, 0x80FFFFFF);
-        Paint t = texto(r.height() / u * .47f, BLANCO, 2);
+        Paint t = texto(r.height() / u * .48f, BLANCO, 2);
         t.setTextAlign(Paint.Align.CENTER);
         dibujarCentro("N", r.centerX(), r.centerY(), t);
     }
 
-    /** Bloque del saldo (ámbar con volumen) y anillo del % gastado. */
-    private void heroGrande(RectF r) {
-        float rad = 22 * u;
-        bloqueAmbar(r, rad);
-        float pad = 14 * u;
-        float aro = Math.min(r.height() - 22 * u, 84 * u);
-        boolean conAro = aro >= 46 * u && r.width() > 220 * u;
-        Paint l = texto(10.5f, 0xCCFFFFFF, 1);
-        l.setLetterSpacing(.08f);
-        float top = r.top + Math.max(10 * u, r.height() * .11f);
-        dibujarArriba("SALDO TOTAL", r.left + pad, top, l);
-        float chipH = Math.min(22 * u, r.height() * .2f);
-        float chipTop = r.bottom - Math.max(9 * u, r.height() * .1f) - chipH;
-        float maxW = r.width() - 2 * pad - (conAro ? aro + 12 * u : 0);
-        float hueco = chipTop - (top + alto(l)) - 8 * u;
-        Paint n = numero(Math.min(42, hueco / u * .95f), BLANCO);
-        n.setShadowLayer(10 * u, 0, 4 * u, 0x66780A00);
-        ajustar(n, total, maxW);
-        dibujarBase(total, r.left + pad, chipTop - 9 * u, n);
-        float x = r.left + pad;
-        x = chipHero(x, chipTop, chipH, "Falta ", falta, maxW);
-        float resto = r.left + pad + maxW - (x + 6 * u);
-        Paint prueba = texto(10.5f, BLANCO, 1);
-        if (prueba.measureText("Balance " + balance) + 20 * u <= resto) chipHero(x + 6 * u, chipTop, chipH, "Balance ", balance, resto);
-        if (conAro) anillo(r.right - pad - aro / 2, r.centerY(), aro);
-    }
-
-    private void heroCompacto(RectF r, boolean mediano) {
-        float rad = (mediano ? 20 : 18) * u;
-        bloqueAmbar(r, rad);
-        float pad = (mediano ? 13 : 11) * u;
-        Paint l = texto(mediano ? 10.5f : 9.5f, 0xCCFFFFFF, 1);
-        l.setLetterSpacing(.08f);
-        float top = r.top + Math.max(9 * u, r.height() * .1f);
-        dibujarArriba("SALDO TOTAL", r.left + pad, top, l);
-        float chipH = Math.min(22 * u, r.height() * .2f);
-        float chipTop = r.bottom - pad * .85f - chipH;
-        float hueco = chipTop - (top + alto(l)) - 6 * u;
-        Paint n = numero(Math.min(mediano ? 32 : 28, hueco / u * .95f), BLANCO);
-        n.setShadowLayer(8 * u, 0, 3 * u, 0x66780A00);
-        ajustar(n, total, r.width() - 2 * pad);
-        dibujarBase(total, r.left + pad, chipTop - 7 * u, n);
-        chipHero(r.left + pad, chipTop, chipH, "Falta ", falta, r.width() - 2 * pad);
-    }
-
-    private void bloqueAmbar(RectF r, float rad) {
-        Paint sh = aa();
-        sh.setColor(0xFFB8301A);
-        sh.setShadowLayer(14 * u, 0, 7 * u, 0x99FF5A2C);
-        RectF s = new RectF(r);
-        s.inset(4 * u, 2 * u);
-        c.drawRoundRect(s, rad, rad, sh);
+    private void heroCoral(RectF r, boolean conAnillo) {
+        float rad = 18 * u;
         Paint p = aa();
-        p.setShader(new RadialGradient(r.left, r.top, Math.max(r.width(), r.height()) * 1.25f,
-                new int[]{ 0xFFFF8A55, EMBER, 0xFFB8301A }, new float[]{ 0, .4f, 1 }, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, EMBER, EMBER_DARK, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, rad, rad, p);
-        c.save();
-        Path clip = new Path();
-        clip.addRoundRect(r, rad, rad, Path.Direction.CW);
-        c.clipPath(clip);
-        // reflejo curvo arriba
-        Paint sheen = aa();
-        RectF ov = new RectF(r.left - r.width() * .2f, r.top - r.height() * .62f, r.right + r.width() * .2f, r.top + r.height() * .32f);
-        sheen.setShader(new LinearGradient(0, ov.top, 0, ov.bottom, 0x00FFFFFF, 0x47FFFFFF, Shader.TileMode.CLAMP));
-        c.save();
-        c.rotate(-6, r.centerX(), r.top);
-        c.drawOval(ov, sheen);
-        c.restore();
-        // sombra interior abajo
-        Paint fondo = aa();
-        fondo.setShader(new LinearGradient(0, r.bottom - r.height() * .35f, 0, r.bottom, 0x00780A00, 0x40780A00, Shader.TileMode.CLAMP));
-        c.drawRect(r.left, r.bottom - r.height() * .35f, r.right, r.bottom, fondo);
-        c.restore();
-        luzArriba(r, rad, 0x8CFFFFFF);
+        bordeFino(r, rad, 0x33FFFFFF);
+
+        float pad = 12 * u;
+        float aro = conAnillo ? Math.min(r.height() - 18 * u, 68 * u) : 0;
+        boolean verAro = conAnillo && aro >= 40 * u && r.width() > 210 * u;
+        Paint l = texto(9.5f, 0xE6FFFFFF, 1);
+        l.setLetterSpacing(.08f);
+        float top = r.top + Math.max(8 * u, r.height() * .11f);
+        dibujarArriba("DINERO EN CUENTA", r.left + pad, top, l);
+
+        float chipH = Math.min(20 * u, r.height() * .22f);
+        float chipTop = r.bottom - Math.max(8 * u, r.height() * .10f) - chipH;
+        float maxW = r.width() - 2 * pad - (verAro ? aro + 12 * u : 0);
+        float hueco = chipTop - (top + alto(l)) - 6 * u;
+        Paint n = numero(Math.min(conAnillo ? 34 : 26, hueco / u * .95f), BLANCO);
+        ajustar(n, cuenta, maxW);
+        dibujarBase(cuenta, r.left + pad, chipTop - 6 * u, n);
+
+        float x = chipHero(r.left + pad, chipTop, chipH, "Falta ", falta, maxW);
+        if (conAnillo) {
+            float resto = r.left + pad + maxW - (x + 6 * u);
+            Paint prueba = texto(9.5f, BLANCO, 1);
+            if (prueba.measureText("Bal. " + balance) + 18 * u <= resto) {
+                chipHero(x + 6 * u, chipTop, chipH, "Bal. ", balance, resto);
+            }
+        }
+        if (verAro) anillo(r.right - pad - aro / 2, r.centerY(), aro);
+    }
+
+    private void tarjetaCuentaPequena(RectF r) {
+        float rad = 16 * u;
+        tarjetaBento(r, rad);
+        float pad = 11 * u;
+        Paint l = texto(9f, MUT, 1);
+        l.setLetterSpacing(.08f);
+        dibujarArriba("DINERO EN CUENTA", r.left + pad, r.top + pad * .85f, l);
+        Paint n = numero(Math.min(24, (r.height() - 2 * pad - alto(l)) / u * .9f), BLANCO);
+        ajustar(n, cuenta, r.width() - 2 * pad);
+        dibujarBase(cuenta, r.left + pad, r.bottom - pad * .85f, n);
     }
 
     private float chipHero(float x, float top, float h, String etq, String valor, float maxW) {
-        Paint a = texto(10.5f, 0xE6FFFFFF, 1), b = texto(10.5f, BLANCO, 2);
-        float pad = 9 * u;
+        Paint a = texto(9.5f, 0xD9FFFFFF, 0), b = texto(9.5f, BLANCO, 2);
+        float pad = 8 * u;
         float w = pad + a.measureText(etq) + b.measureText(valor) + pad;
         if (w > maxW) { float k = maxW / w; a.setTextSize(a.getTextSize() * k); b.setTextSize(b.getTextSize() * k); w = maxW; }
         RectF r = new RectF(x, top, x + w, top + h);
-        pildora(r, 0x38FFFFFF, 0x24FFFFFF, true);
+        Paint f = aa();
+        f.setColor(0x2E000000);
+        c.drawRoundRect(r, h / 2, h / 2, f);
         dibujarCentro(etq, x + pad, r.centerY(), a);
         dibujarCentro(valor, x + pad + a.measureText(etq), r.centerY(), b);
         return r.right;
     }
 
     private void anillo(float cx, float cy, float d) {
-        float sw = Math.max(5 * u, d * .09f);
+        float sw = Math.max(4.5f * u, d * .09f);
         RectF r = new RectF(cx - d / 2 + sw / 2, cy - d / 2 + sw / 2, cx + d / 2 - sw / 2, cy + d / 2 - sw / 2);
         Paint t = aa();
         t.setStyle(Paint.Style.STROKE);
         t.setStrokeWidth(sw);
-        t.setColor(0x2EFFFFFF);
+        t.setColor(0x33FFFFFF);
         c.drawOval(r, t);
         if (pct > 0) {
             Paint p = aa();
@@ -375,177 +428,175 @@ final class AuroraPintor {
             p.setStrokeWidth(sw);
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setColor(BLANCO);
-            p.setShadowLayer(4 * u, 0, 2 * u, 0x66780A00);
             c.drawArc(r, -90, Math.max(2, pct * 360), false, p);
         }
         String v = pct < 0 ? "—" : Math.round(pct * 100) + "%";
         Paint n = numero(d / u * .22f, BLANCO);
         n.setTextAlign(Paint.Align.CENTER);
-        Paint s = texto(d / u * .1f, 0xCCFFFFFF, 1);
+        Paint s = texto(d / u * .10f, 0xD9FFFFFF, 1);
         s.setTextAlign(Paint.Align.CENTER);
-        s.setLetterSpacing(.06f);
-        float sep = n.getTextSize() * .22f;
-        float bloque = alto(n) + sep + alto(s);
-        float top = cy - bloque / 2;
+        float sep = n.getTextSize() * .2f;
+        float top = cy - (alto(n) + sep + alto(s)) / 2;
         dibujarArriba(v, cx, top, n);
-        dibujarArriba("GASTADO", cx, top + alto(n) + sep, s);
+        dibujarArriba("GASTO", cx, top + alto(n) + sep, s);
     }
 
-    /** Tarjeta de ingresos o gastos: cristal tintado, icono en relieve y cifra en su color. */
-    private void movimiento(RectF r, boolean ingreso, String etiqueta) {
-        float rad = 18 * u;
-        int tono = ingreso ? MINT : ROSE;
-        Paint f = aa();
-        f.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, (tono & 0x00FFFFFF) | 0x40000000, (tono & 0x00FFFFFF) | 0x10000000, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, rad, rad, f);
-        c.save();
-        Path clip = new Path();
-        clip.addRoundRect(r, rad, rad, Path.Direction.CW);
-        c.clipPath(clip);
-        brillo(r.right - 8 * u, r.top + 4 * u, 52 * u, (tono & 0x00FFFFFF) | 0x73000000);
-        c.restore();
-        borde(r, rad, 0x38FFFFFF, 0x0AFFFFFF);
+    private void tarjetaMovimiento(RectF r, boolean ingreso, String etiqueta) {
+        float rad = 16 * u;
+        tarjetaBento(r, rad);
+        float pad = 10 * u, h = r.height();
+        int col = ingreso ? MINT_TXT : ROSE_TXT;
+        int colBg = ingreso ? 0x263BE3A0 : 0x26FF5C7A;
+        Paint l = texto(10f, MUT, 0);
+        Paint n = numero(Math.min(18, (h - 2 * pad) / u * .55f), col);
+        float io = Math.min(20 * u, h * .44f);
+        boolean apilado = h >= io + alto(n) + 2 * pad + 3 * u;
+        String v = ingreso ? ingresos : gastos;
 
-        float pad = 11 * u;
-        float h = r.height();
-        Paint l = texto(10.5f, 0xB3FFFFFF, 0);
-        Paint n = numero(Math.min(21, (h - 2 * pad) / u * .6f), ingreso ? MINT_TXT : ROSE_TXT);
-        float io = Math.min(22 * u, h * .42f);
-        boolean apilado = h >= io + alto(n) + 2 * pad + 4 * u; // icono+etiqueta arriba, número abajo
         if (apilado) {
             float y0 = r.top + pad;
-            iconoCaja(new RectF(r.left + pad, y0, r.left + pad + io, y0 + io), ingreso ? I_UP : I_DOWN, ingreso ? 0xFF5BF0B4 : 0xFFFF8AA0, ingreso ? 0xFF17B576 : 0xFFE0365A, tono);
-            float lx = r.left + pad + io + 7 * u;
+            iconoPastilla(new RectF(r.left + pad, y0, r.left + pad + io, y0 + io), ingreso ? I_UP : I_DOWN, col, colBg);
+            float lx = r.left + pad + io + 6 * u;
             ajustar(l, etiqueta, r.right - pad - lx);
             dibujarCentro(etiqueta, lx, y0 + io / 2, l);
-            String v = ingreso ? ingresos : gastos;
             ajustar(n, v, r.width() - 2 * pad);
             dibujarBase(v, r.left + pad, r.bottom - pad, n);
         } else {
-            io = Math.min(24 * u, h - 2 * pad);
+            io = Math.min(20 * u, h - 2 * pad * .7f);
             float iy = r.centerY() - io / 2;
-            iconoCaja(new RectF(r.left + pad, iy, r.left + pad + io, iy + io), ingreso ? I_UP : I_DOWN, ingreso ? 0xFF5BF0B4 : 0xFFFF8AA0, ingreso ? 0xFF17B576 : 0xFFE0365A, tono);
-            float lx = r.left + pad + io + 8 * u, mw = r.right - pad * .8f - lx;
-            l.setTextSize(Math.min(l.getTextSize(), h * .2f));
-            String v = ingreso ? ingresos : gastos;
-            n.setTextSize(Math.min(n.getTextSize(), (h - 2 * pad * .7f - alto(l) - l.getTextSize() * .32f - 4 * u) / .72f));
+            iconoPastilla(new RectF(r.left + pad * .8f, iy, r.left + pad * .8f + io, iy + io), ingreso ? I_UP : I_DOWN, col, colBg);
+            float lx = r.left + pad * .8f + io + 6 * u, mw = r.right - pad * .8f - lx;
+            l.setTextSize(Math.min(l.getTextSize(), h * .22f));
+            n.setTextSize(Math.min(n.getTextSize(), (h - 2 * pad * .6f - alto(l) - 3 * u) / .72f));
             ajustar(l, etiqueta, mw);
             ajustar(n, v, mw);
-            float sep = l.getTextSize() * .32f + 4 * u; // deja sitio a las letras con rabito (g, p)
-            float bloque = alto(l) + sep + alto(n);
-            float top = r.centerY() - bloque / 2;
+            float sep = 3 * u;
+            float top = r.centerY() - (alto(l) + sep + alto(n)) / 2;
             dibujarArriba(etiqueta, lx, top, l);
             dibujarArriba(v, lx, top + alto(l) + sep, n);
         }
     }
 
-    private void pastilla(RectF r, boolean ingreso) {
-        int tono = ingreso ? MINT : ROSE;
-        float rad = Math.min(r.height() / 2, 14 * u);
-        Paint f = aa();
-        f.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, (tono & 0x00FFFFFF) | 0x47000000, (tono & 0x00FFFFFF) | 0x14000000, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, rad, rad, f);
-        borde(r, rad, 0x33FFFFFF, 0x0AFFFFFF);
-        float io = r.height() * .55f, pad = 7 * u;
-        iconoCaja(new RectF(r.left + pad, r.centerY() - io / 2, r.left + pad + io, r.centerY() + io / 2), ingreso ? I_UP : I_DOWN,
-                ingreso ? 0xFF5BF0B4 : 0xFFFF8AA0, ingreso ? 0xFF17B576 : 0xFFE0365A, tono);
-        String v = (ingreso ? ingresos : gastos);
-        Paint n = numero(Math.min(13, r.height() / u * .45f), ingreso ? MINT_TXT : ROSE_TXT);
-        float lx = r.left + pad + io + 5 * u;
-        ajustar(n, v, r.right - 5 * u - lx);
-        dibujarCentro(v, lx, r.centerY(), n);
-    }
-
-    /** Módulo de trabajo: icono en relieve, número grande, nombre y estado. */
-    private void modulo(RectF r, String icono, int c1, int c2, String num, String etq, String estado, boolean punto) {
+    private void tarjetaTrabajo(RectF r, String icono, int col, String num, String etiqueta) {
         float rad = 16 * u;
-        Paint f = aa();
-        f.setShader(new LinearGradient(r.left, r.top, r.left, r.bottom, 0x1AFFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, rad, rad, f);
-        borde(r, rad, 0x2EFFFFFF, 0x08FFFFFF);
-        float pad = Math.min(9 * u, r.width() * .12f);
-        Paint lab = texto(10.5f, BLANCO, 1), est = texto(9.5f, MUT2, 0);
-        ajustar(lab, etq, r.width() - 2 * pad);
-        ajustar(est, estado, r.width() - 2 * pad);
-        boolean conEstado = r.height() >= 62 * u;
-        float io = Math.min(24 * u, r.height() * .34f);
-        float abajo = alto(lab) + (conEstado ? alto(est) + 1 * u : 0);
-        // fila de arriba: icono a la izquierda y número a la derecha
-        RectF ic = new RectF(r.left + pad, r.top + pad, r.left + pad + io, r.top + pad + io);
-        iconoCaja(ic, icono, c1, c2, c2);
-        boolean vacio = "—".equals(num);
-        Paint n = numero(Math.min(22, (r.height() - 2 * pad - abajo - 4 * u) / u * .85f), vacio ? 0x59FFFFFF : BLANCO);
+        tarjetaBento(r, rad);
+        float pad = 10 * u, h = r.height();
+        float io = Math.min(22 * u, h * .50f);
+        RectF ic = new RectF(r.left + pad, r.centerY() - io / 2, r.left + pad + io, r.centerY() + io / 2);
+        iconoPastilla(ic, icono, col, (col & 0x00FFFFFF) | 0x24000000);
+
+        Paint n = numero(Math.min(18, h / u * .48f), BLANCO);
         n.setTextAlign(Paint.Align.RIGHT);
-        ajustar(n, num, r.width() - 2 * pad - io - 4 * u);
-        float numBase = Math.max(r.top + pad + io / 2 + alto(n) / 2, r.top + pad + alto(n));
-        dibujarBase(num, r.right - pad, numBase, n);
-        float y = r.bottom - pad * .9f - abajo;
-        dibujarArriba(etq, r.left + pad, y, lab);
-        if (conEstado) dibujarArriba(estado, r.left + pad, y + alto(lab) + 1 * u, est);
+        float nw = n.measureText(num);
+        dibujarCentro(num, r.right - pad, r.centerY(), n);
+
+        Paint l = texto(10.5f, MUT, 1);
+        float lx = ic.right + 7 * u;
+        float maxW = r.right - pad - nw - 6 * u - lx;
+        ajustar(l, etiqueta, maxW);
+        dibujarCentro(etiqueta, lx, r.centerY(), l);
+    }
+
+    private void tarjetaTrabajoCompacta(RectF r, String num, String etiqueta, int col) {
+        float rad = 14 * u;
+        tarjetaBento(r, rad);
+        float pad = 8 * u;
+        Paint n = numero(Math.min(17, r.height() / u * .45f), col);
+        Paint l = texto(9.5f, MUT, 0);
+        ajustar(l, etiqueta, r.width() - 2 * pad);
+        float sep = 3 * u;
+        float top = r.centerY() - (alto(n) + sep + alto(l)) / 2;
+        dibujarArriba(num, r.left + pad, top, n);
+        dibujarArriba(etiqueta, r.left + pad, top + alto(n) + sep, l);
+    }
+
+    private void tarjetaInfo(RectF r, String icono, int col, String etiqueta, String valor, boolean punto) {
+        float rad = 15 * u;
+        tarjetaBento(r, rad);
+        float pad = 9 * u, h = r.height();
+        float io = Math.min(20 * u, h * .48f);
+        RectF ic = new RectF(r.left + pad, r.centerY() - io / 2, r.left + pad + io, r.centerY() + io / 2);
+        iconoPastilla(ic, icono, col, (col & 0x00FFFFFF) | 0x24000000);
         if (punto) {
-            Paint p = aa();
-            p.setColor(EMBER);
-            p.setShadowLayer(5 * u, 0, 0, EMBER);
-            c.drawCircle(ic.right + 1 * u, ic.top + 1 * u, 3.5f * u, p);
+            Paint d = aa();
+            d.setColor(EMBER);
+            c.drawCircle(ic.right, ic.top, 3 * u, d);
         }
+        float lx = ic.right + 7 * u, maxW = r.right - pad - lx;
+        Paint l = texto(9.5f, MUT2, 0);
+        Paint v = texto(10.5f, BLANCO, 1);
+        ajustar(l, etiqueta, maxW);
+        ajustar(v, valor, maxW);
+        float sep = 2.5f * u;
+        float top = r.centerY() - (alto(l) + sep + alto(v)) / 2;
+        dibujarArriba(etiqueta, lx, top, l);
+        dibujarArriba(valor, lx, top + alto(l) + sep, v);
     }
 
-    private void pie(RectF r) {
-        Paint a = texto(Math.min(11, r.height() / u * .85f), MUT, 0), b = texto(Math.min(11, r.height() / u * .85f), BLANCO, 2);
-        float cy = r.centerY();
-        if (sinClave) { dibujarCentro("Abre Núcleo para activarlo", r.left, cy, a); return; }
-        String p1 = "Gastado ", v1 = pct < 0 ? "—" : Math.round(pct * 100) + " %", p2 = " de lo ingresado";
-        String q1 = "Balance ";
-        Paint bv = texto(Math.min(11, r.height() / u * .85f), MINT_TXT, 2);
-        float der = a.measureText(q1) + bv.measureText(balance);
-        float izq = a.measureText(p1) + b.measureText(v1) + a.measureText(p2);
-        if (izq + der + 12 * u > r.width()) p2 = "";
-        float x = r.left;
-        dibujarCentro(p1, x, cy, a); x += a.measureText(p1);
-        dibujarCentro(v1, x, cy, b); x += b.measureText(v1);
-        if (!p2.isEmpty()) dibujarCentro(p2, x, cy, a);
-        float xr = r.right - der;
-        dibujarCentro(q1, xr, cy, a);
-        dibujarCentro(balance, xr + a.measureText(q1), cy, bv);
+    private void tarjetaBarra(RectF r, String icono, int col, String etiqueta, String valor) {
+        float rad = 14 * u;
+        tarjetaBento(r, rad);
+        float pad = 10 * u, h = r.height();
+        float io = Math.min(18 * u, h * .54f);
+        RectF ic = new RectF(r.left + pad, r.centerY() - io / 2, r.left + pad + io, r.centerY() + io / 2);
+        iconoPastilla(ic, icono, col, (col & 0x00FFFFFF) | 0x24000000);
+
+        Paint v = texto(10.5f, BLANCO, 1);
+        v.setTextAlign(Paint.Align.RIGHT);
+        float vw = Math.min(r.width() * .42f, v.measureText(valor));
+        ajustar(v, valor, r.width() * .42f);
+        dibujarCentro(valor, r.right - pad, r.centerY(), v);
+
+        Paint l = texto(10f, MUT, 0);
+        float lx = ic.right + 7 * u;
+        float maxW = r.right - pad - vw - 8 * u - lx;
+        ajustar(l, etiqueta, maxW);
+        dibujarCentro(etiqueta, lx, r.centerY(), l);
     }
 
-    private void barra(RectF r) {
-        float rad = r.height() / 2;
-        Paint t = aa();
-        t.setColor(0x17FFFFFF);
-        c.drawRoundRect(r, rad, rad, t);
-        Paint in = aa();
-        in.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0x40000000, 0x00000000, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, rad, rad, in);
-        if (pct <= 0) return;
-        float w = Math.max(r.height(), r.width() * pct);
-        RectF f = new RectF(r.left, r.top, r.left + w, r.bottom);
+    private void tarjetaInfoDoble(RectF r, String icono, int col, String linea1, String linea2) {
+        float rad = 14 * u;
+        tarjetaBento(r, rad);
+        float pad = 8 * u, h = r.height();
+        float io = Math.min(18 * u, h * .46f);
+        RectF ic = new RectF(r.left + pad, r.centerY() - io / 2, r.left + pad + io, r.centerY() + io / 2);
+        iconoPastilla(ic, icono, col, (col & 0x00FFFFFF) | 0x24000000);
+        float lx = ic.right + 6 * u, maxW = r.right - pad - lx;
+        Paint p1 = texto(9.8f, BLANCO, 1);
+        Paint p2 = texto(9.2f, MUT, 0);
+        ajustar(p1, linea1, maxW);
+        ajustar(p2, linea2, maxW);
+        float sep = 3 * u;
+        float top = r.centerY() - (alto(p1) + sep + alto(p2)) / 2;
+        dibujarArriba(linea1, lx, top, p1);
+        dibujarArriba(linea2, lx, top + alto(p1) + sep, p2);
+    }
+
+    private void botonNova(RectF r, String textoBtn) {
+        float rad = Math.min(r.height() / 2, 16 * u);
         Paint p = aa();
-        p.setShader(new LinearGradient(f.left, 0, f.right, 0, ROSE, 0xFFFF9A5C, Shader.TileMode.CLAMP));
-        p.setShadowLayer(6 * u, 0, 0, 0xB3FF5C7A);
-        c.drawRoundRect(f, rad, rad, p);
-        float k = r.height() * .8f;
-        Paint knob = aa();
-        knob.setColor(0x80FF9A5C);
-        c.drawCircle(f.right - rad, r.centerY(), k + 2 * u, knob);
-        knob.setColor(BLANCO);
-        knob.setShadowLayer(3 * u, 0, 1 * u, 0x66000000);
-        c.drawCircle(f.right - rad, r.centerY(), k, knob);
+        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, EMBER, EMBER_DARK, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, rad, rad, p);
+        bordeFino(r, rad, 0x33FFFFFF);
+
+        float io = Math.min(18 * u, r.height() * .48f);
+        Paint t = texto(Math.min(13, r.height() / u * .38f), BLANCO, 2);
+        float maxTw = r.width() - 24 * u - io - 6 * u;
+        ajustar(t, textoBtn, maxTw);
+        float totalW = io + 6 * u + t.measureText(textoBtn);
+        float startX = r.centerX() - totalW / 2;
+        icono(I_MIC, startX + io / 2, r.centerY(), io, BLANCO, 2.2f);
+        dibujarCentro(textoBtn, startX + io + 6 * u, r.centerY(), t);
     }
 
     // =================== Utilidades de dibujo ===================
 
-    private void iconoCaja(RectF r, String icono, int c1, int c2, int sombra) {
-        float rad = r.width() * .34f;
-        Paint sh = aa();
-        sh.setColor(c2);
-        sh.setShadowLayer(5 * u, 0, 2.5f * u, (sombra & 0x00FFFFFF) | 0x99000000);
-        c.drawRoundRect(r, rad, rad, sh);
+    private void iconoPastilla(RectF r, String icono, int colIcono, int colFondo) {
+        float rad = r.width() * .32f;
         Paint p = aa();
-        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, c1, c2, Shader.TileMode.CLAMP));
+        p.setColor(colFondo);
         c.drawRoundRect(r, rad, rad, p);
-        luzArriba(r, rad, 0x80FFFFFF);
-        icono(icono, r.centerX(), r.centerY(), r.width() * .54f, BLANCO, 2.4f);
+        icono(icono, r.centerX(), r.centerY(), r.width() * .56f, colIcono, 2.2f);
     }
 
     private void icono(String datos, float cx, float cy, float tam, int color, float grosor24) {
@@ -566,45 +617,8 @@ final class AuroraPintor {
         } catch (Exception ignored) { }
     }
 
-    private void pildora(RectF r, int arriba, int abajo, boolean luz) {
-        float rad = r.height() / 2;
-        Paint p = aa();
-        p.setShader(new LinearGradient(0, r.top, 0, r.bottom, arriba, abajo, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, rad, rad, p);
-        borde(r, rad, luz ? 0x59FFFFFF : 0x33FFFFFF, 0x0AFFFFFF);
-    }
-
-    private void borde(RectF r, float rad, int arriba, int abajo) {
-        Paint s = aa();
-        s.setStyle(Paint.Style.STROKE);
-        s.setStrokeWidth(Math.max(1f, .9f * u));
-        s.setShader(new LinearGradient(0, r.top, 0, r.bottom, arriba, abajo, Shader.TileMode.CLAMP));
-        RectF b = new RectF(r);
-        b.inset(.45f * u, .45f * u);
-        c.drawRoundRect(b, rad, rad, s);
-    }
-
-    private void luzArriba(RectF r, float rad, int color) {
-        Paint s = aa();
-        s.setStyle(Paint.Style.STROKE);
-        s.setStrokeWidth(Math.max(1f, 1f * u));
-        s.setShader(new LinearGradient(0, r.top, 0, r.top + r.height() * .5f, color, color & 0x00FFFFFF, Shader.TileMode.CLAMP));
-        RectF b = new RectF(r);
-        b.inset(.5f * u, .5f * u);
-        c.drawRoundRect(b, rad, rad, s);
-    }
-
-    private void brillo(float cx, float cy, float radio, int color) {
-        Paint p = aa();
-        int medio = (color & 0x00FFFFFF) | (((color >>> 24) / 3) << 24);
-        p.setShader(new RadialGradient(cx, cy, radio, new int[]{ color, medio, color & 0x00FFFFFF },
-                new float[]{ 0, .45f, 1 }, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, radio, p);
-    }
-
     private static Paint aa() { return new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG); }
 
-    /** peso: 0 normal, 1 seminegrita, 2 negrita fuerte */
     private Paint texto(float dp, int color, int peso) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         p.setTextSize(dp * u);
@@ -631,15 +645,11 @@ final class AuroraPintor {
         if (w > maxW) p.setTextSize(p.getTextSize() * maxW / w);
     }
 
-    /** Alto visual de las mayúsculas (lo que se ve de la línea). */
     private static float alto(Paint p) { return p.getTextSize() * .72f; }
 
-    /** Dibuja con la parte de arriba de las mayúsculas en y. */
     private void dibujarArriba(String s, float x, float y, Paint p) { c.drawText(s, x, y + alto(p), p); }
 
-    /** Dibuja centrado en vertical sobre cy. */
     private void dibujarCentro(String s, float x, float cy, Paint p) { c.drawText(s, x, cy + alto(p) / 2, p); }
 
     private void dibujarBase(String s, float x, float base, Paint p) { c.drawText(s, x, base, p); }
-
 }

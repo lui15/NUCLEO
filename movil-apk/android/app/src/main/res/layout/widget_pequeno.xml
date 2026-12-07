@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aurora: la imagen la dibuja AuroraPintor; encima van zonas táctiles invisibles con el mismo reparto. -->
+<!-- Bento Oscuro: la imagen la dibuja AuroraPintor; encima van zonas táctiles invisibles con el mismo reparto (6/14/4/26/4/22/4/16/4). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_raiz" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/w_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_aurora_vacio" android:contentDescription="Núcleo"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp">
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6"/>
-        <FrameLayout android:id="@+id/z_cab" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16"/>
+        <FrameLayout android:id="@+id/z_cab" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="14"/>
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/>
-        <FrameLayout android:id="@+id/z_din" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="70"/>
+        <FrameLayout android:id="@+id/z_din" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="26"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/>
+        <FrameLayout android:id="@+id/z_trab" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="22"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/>
+        <FrameLayout android:id="@+id/z_nova" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16"/>
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4"/>
     </LinearLayout>
 </FrameLayout>

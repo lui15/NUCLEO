@@ -94,7 +94,13 @@ const directora = crearDirectora({
     return r.result;
   },
   alEvento: (e) => {
-    if (e.tipo === 'estado') { DIR.estado = e.estado; if (e.estado !== 'cerrado') DIR.error = ''; pintarEstado(); }
+    if (e.tipo === 'estado') {
+      DIR.estado = e.estado;
+      if (e.estado !== 'cerrado') DIR.error = '';
+      if (e.estado === 'conectando') WIDGET?.iniciarVozFondo?.().catch(() => {});
+      if (e.estado === 'cerrado') WIDGET?.pararVozFondo?.().catch(() => {});
+      pintarEstado();
+    }
     else if (e.tipo === 'texto') {
       const ult = [...DIR.msgs].reverse().find((m) => m.rol === e.rol);
       if (!e.nuevo && ult && DIR.msgs.indexOf(ult) >= DIR.msgs.length - 3) ult.texto += e.trozo; else DIR.msgs.push({ rol: e.rol, texto: e.trozo.trimStart() });
@@ -287,7 +293,18 @@ const globoAv = () => { const n = pendientes(); $('bAv').hidden = !n; $('bAv').t
 // Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
 const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
 const FILTRO = { todo: 'todo', prop: 'prop', av: 'av', inf: 'inf', resp: 'resp', propuestas: 'prop', avisos: 'av', informes: 'inf', respuestas: 'resp' };
-function ruta() { let [v, q] = location.hash.slice(1).split('?'); if (ALIAS[v]) { agF = FILTRO[new URLSearchParams(q || '').get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; } view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); if (view === 'avisos') leerCampanaPagina(); }
+function ruta() {
+  let [v, q] = location.hash.slice(1).split('?');
+  const params = new URLSearchParams(q || '');
+  const autoVoz = v === 'voz' || params.get('voz') === '1';
+  if (v === 'voz') v = 'hablar';
+  if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
+  view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); if (view === 'avisos') leerCampanaPagina();
+  if (autoVoz && view === 'hablar') {
+    history.replaceState(null, '', '#hablar');
+    if (!directora.enVoz) { directora.empezarVoz(); pintarEstado(); }
+  }
+}
 
 async function cargarAvisos() {
   const hace7 = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -390,15 +407,18 @@ async function arrancar() {
 // (4-12) Widget de la pantalla de inicio: la primera vez pide una clave propia del widget (no usa tu sesión) y se la da a Android
 // Sin @capacitor/core no hay registerPlugin: se llama al plugin nativo directamente con nativePromise
 const CAP = window.Capacitor;
-const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['estado', 'guardar', 'actualizar'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
+const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['estado', 'guardar', 'guardarToken', 'actualizar', 'iniciarVozFondo', 'pararVozFondo'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
 async function prepararWidget() {
   if (!WIDGET) return;
   try {
+    const { data: s } = await sb.auth.getSession();
+    const token = s?.session?.access_token || '';
+    if (token) await WIDGET.guardarToken({ token }).catch(() => {});
     const { tiene } = await WIDGET.estado();
     if (tiene) return WIDGET.actualizar();
     const { data: clave, error } = await sb.rpc('cos_widget_nueva_clave');
     if (error || !clave) return console.warn('Widget: no se pudo crear la clave', error);
-    await WIDGET.guardar({ clave, url: 'https://cheyhtidyfthlgodzrhh.supabase.co', anon: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' });
+    await WIDGET.guardar({ clave, token, url: 'https://cheyhtidyfthlgodzrhh.supabase.co', anon: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' });
   } catch (e) { console.warn('Widget', e); }
 }
 arrancar();
