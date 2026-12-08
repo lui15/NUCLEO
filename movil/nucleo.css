@@ -299,3 +299,10 @@ dialog.nuc{background:linear-gradient(var(--card),var(--soft))}
 .nuc .gi button:not(#x){background:linear-gradient(112deg,transparent 18%,rgba(255,255,255,.2) 33%,rgba(255,255,255,.03) 41%,transparent 56%),radial-gradient(85% 75% at 50% 112%,color-mix(in oklab,var(--m) 74%,#fff) 0,transparent 100%),linear-gradient(165deg,color-mix(in oklab,var(--m) 90%,#fff),var(--m) 36%,color-mix(in oklab,var(--m) 66%,#000))}
 :root,html.dark{--btn:#1c50e8;--btn-tx:#fff;--btnt:#fff}
 #app main:not(.nuc) :is(.btn,.ok,.chips button.on,.voces button.on){background:linear-gradient(112deg,transparent 20%,rgba(255,255,255,.2) 34%,transparent 56%),linear-gradient(165deg,#3f6ff5,#1c50e8 40%,#12349b);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 16px -8px rgba(28,80,232,.7)}
+/* en el ordenador se ve con forma de teléfono, centrado; en el móvil no cambia nada */
+@media(min-width:600px) and (min-height:500px){
+  body{background:#d3dcea;display:grid;place-items:center;min-height:100dvh}html.dark body{background:#1b1e27}
+  #app:not([hidden]){width:390px;height:min(844px,calc(100dvh - 32px));border-radius:40px;overflow:hidden;box-shadow:0 0 0 9px #11131a,0 0 0 11px #3a3f4d,0 40px 80px -30px rgba(10,20,60,.6)}
+  #app main,#app main *,dialog.nuc{scrollbar-width:none}
+  dialog.nuc{width:390px;margin:auto;margin-bottom:calc((100dvh - min(844px,100dvh - 32px))/2);max-height:min(740px,calc(88dvh - 32px));border-radius:30px 30px 40px 40px}
+}
