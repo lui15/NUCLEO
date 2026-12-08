@@ -160,9 +160,10 @@ public abstract class NucleoWidget extends AppWidgetProvider {
                     String h = st.length() >= 5 ? st.substring(0, 5) : "";
                     String tp = jb.optString("job_type", "").trim();
                     if (!tp.isEmpty()) tp = Character.toUpperCase(tp.charAt(0)) + tp.substring(1);
-                    String zn = "mudanza".equalsIgnoreCase(tp) ? jb.optString("pickup_point", "") : jb.optString("work_point", "");
-                    if (zn.isEmpty()) zn = jb.optString("dropoff_point", "");
-                    if (zn.length() > 28) zn = zn.substring(0, 28) + "…";
+                    String campo = "mudanza".equalsIgnoreCase(tp) ? "pickup_point" : "work_point";
+                    String zn = jb.isNull(campo) ? "" : jb.optString(campo, "");
+                    if (zn.trim().isEmpty()) zn = jb.isNull("dropoff_point") ? "" : jb.optString("dropoff_point", "");
+                    zn = zn.trim().replaceAll("\s+", " ").replace(" ,", ","); // el widget recorta lo que no quepa
                     StringBuilder sb = new StringBuilder();
                     if (!dia.isEmpty()) sb.append(dia);
                     if (!h.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(h); }
@@ -185,25 +186,20 @@ public abstract class NucleoWidget extends AppWidgetProvider {
             } catch (Exception ignored) { }
         }
 
-        // 4) Por cobrar / recibos fijos del mes
-        if (!j.has("por_cobrar") && !j.has("recibos_fijos")) {
+        // 4) Trabajos terminados este mes
+        if (!j.has("realizados")) {
             try {
+                TimeZone tz = TimeZone.getTimeZone("Europe/Madrid");
+                SimpleDateFormat fMes = new SimpleDateFormat("yyyy-MM", Locale.US);
+                fMes.setTimeZone(tz);
+                java.util.Calendar sig = java.util.Calendar.getInstance(tz);
+                String ini = fMes.format(sig.getTime());
+                sig.set(java.util.Calendar.DAY_OF_MONTH, 1);
+                sig.add(java.util.Calendar.MONTH, 1);
                 JSONArray arr = NucleoNotifHelper.getJsonArray(
-                        url + "/rest/v1/fin_fijos?activo=eq.true&select=monto,sentido,periodicidad",
+                        url + "/rest/v1/jobs?status=eq.finalizado&job_date=gte." + ini + "-01&job_date=lt." + fMes.format(sig.getTime()) + "-01&select=id&limit=500",
                         anon, token);
-                if (arr != null) {
-                    double cobrar = 0, fijos = 0;
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject fx = arr.optJSONObject(i);
-                        if (fx == null) continue;
-                        if ("anual".equals(fx.optString("periodicidad", ""))) continue;
-                        double m = fx.optDouble("monto", 0);
-                        if ("ingreso".equals(fx.optString("sentido", ""))) cobrar += m;
-                        else fijos += m;
-                    }
-                    j.put("por_cobrar", Math.round(cobrar * 100.0) / 100.0);
-                    j.put("recibos_fijos", Math.round(fijos * 100.0) / 100.0);
-                }
+                if (arr != null) j.put("realizados", arr.length());
             } catch (Exception ignored) { }
         }
 
@@ -299,6 +295,7 @@ public abstract class NucleoWidget extends AppWidgetProvider {
             v.setOnClickPendingIntent(R.id.z_mov, fin);
             v.setOnClickPendingIntent(R.id.z_cerrar, panel(ctx, "#trabajos", 5));
             v.setOnClickPendingIntent(R.id.z_trab, panel(ctx, "#trabajos", 5));
+            v.setOnClickPendingIntent(R.id.z_sol, panel(ctx, "#solicitudes", 9));
             v.setOnClickPendingIntent(R.id.z_webby, panel(ctx, "#webs", 8));
             v.setOnClickPendingIntent(R.id.z_hoy, panel(ctx, "#calendario", 4));
         } else {
