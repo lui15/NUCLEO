@@ -136,18 +136,18 @@ final class AuroraPintor {
         return bmp;
     }
 
-    /** Mediano, solo lo importante. Reparto: 6 / 17 / 4 / 42 / 4 / 22 / 5 = 100 (igual que widget_mediano.xml). */
+    /** Mediano, solo lo importante. Reparto: 7 / 17 / 5 / 37 / 5 / 23 / 6 = 100 (igual que widget_mediano.xml). */
     Bitmap mediano() {
         fondo();
-        float px = 14 * u, g = 8 * u, y = H * .06f, a = W - 2 * px;
+        float px = 14 * u, g = 12 * u, y = H * .07f, a = W - 2 * px;
         cabecera(new RectF(px, y, W - px, y + H * .17f), true);
-        y += H * .21f;
-        float bh = H * .42f, w2 = (a - g) / 2, mh = (bh - 6 * u) / 2;
-        total(new RectF(px, y, px + w2, y + bh), 36);
-        movimiento(new RectF(px + w2 + g, y, W - px, y + mh), true);
-        movimiento(new RectF(px + w2 + g, y + mh + 6 * u, W - px, y + bh), false);
-        y += H * .46f;
-        trabajo(new RectF(px, y, W - px, y + H * .22f), true);
+        y += H * .22f;
+        float bh = H * .37f, w1 = (a - g) * .48f, hueco = 5 * u, mh = (bh - hueco) / 2;
+        total(new RectF(px, y, px + w1, y + bh), 40);
+        movimiento(new RectF(px + w1 + g, y, W - px, y + mh), true);
+        movimiento(new RectF(px + w1 + g, y + mh + hueco, W - px, y + bh), false);
+        y += H * .42f;
+        trabajo(new RectF(px, y, W - px, y + H * .23f), true);
         return bmp;
     }
 
@@ -234,6 +234,7 @@ final class AuroraPintor {
         float tx = l.right + 8 * u;
         Paint t = texto(Math.min(17, h / u * .56f), BLANCO, 2);
         String titulo = sinClave ? "Abre Núcleo" : "Núcleo";
+        if (t.measureText(titulo) > der - tx && !sinClave) return; // no cabe: se queda solo el logo
         ajustar(t, titulo, der - tx);
         dibujarCentro(titulo, tx, cy, t);
     }
@@ -255,12 +256,12 @@ final class AuroraPintor {
         String v = muestra ? "•••• €" : cuenta;
         boolean hayFalta = !muestra && !"—".equals(falta);
         String f = hayFalta ? "Falta por pagar " + falta : "";
-        Paint l = texto(Math.min(13.5f, r.height() / u * .23f), 0xF2FFFFFF, 1), s = new Paint(l);
+        Paint l = texto(Math.min(13.5f, Math.max(12, r.height() / u * .2f)), 0xF2FFFFFF, 1), s = new Paint(l);
         s.setTypeface(fuente(500));
         ajustar(l, "Tienes en total", r.width());
         if (hayFalta) ajustar(s, f, r.width());
         boolean cabe = hayFalta && r.height() >= 52 * u;
-        float sep = 9 * u, hueco = r.height() - alto(l) - sep - (cabe ? alto(s) + sep : 0);
+        float sep = Math.min(9 * u, r.height() * .11f), hueco = r.height() - alto(l) - sep - (cabe ? alto(s) + sep : 0);
         Paint n = numero(Math.min(max, hueco / u / .74f), BLANCO);
         boolean eu = v.endsWith(" €");
         String ent = eu ? v.substring(0, v.length() - 2) : v;
@@ -281,7 +282,7 @@ final class AuroraPintor {
         pieza(r, entra ? 0xFFCFF5EA : ARENA1, entra ? 0xFF7FE0C7 : ARENA2);
         String v = muestra ? "•••• €" : (entra ? ingresos : gastos), et = entra ? "Ingresos" : "Gastos";
         float pad = 13 * u, aw = r.width() - 2 * pad, h = r.height() / u;
-        Paint l = texto(Math.min(13, h * .36f), tinta, 0), n = numero(Math.min(19, h * .46f), tinta);
+        Paint l = texto(Math.min(13, h * .42f), tinta, 0), n = numero(Math.min(19, h * .56f), tinta);
         if (h >= 44) {
             ajustar(n, v, aw);
             float sep = 8 * u, y = r.centerY() - (alto(l) + sep + alto(n)) / 2;
@@ -321,16 +322,11 @@ final class AuroraPintor {
         else if (t.length >= 3) { StringBuilder sb = new StringBuilder(t[2]); for (int i = 3; i < t.length; i++) sb.append(" · ").append(t[i]); l1 = sb.toString(); l2 = t[0] + " · " + t[1]; }
         else { l1 = proximo; l2 = "Próximo trabajo"; }
         float x = ic.right + 10 * u, der = r.right - 13 * u;
-        if (conCuenta && pendientes > 0 && !muestra) {
-            Paint k = texto(12.5f, 0xFFB4380B, 2);
-            k.setTextAlign(Paint.Align.RIGHT);
-            String s = pendientes + " por hacer";
-            dibujarCentro(s, der, r.centerY(), k);
-            der -= k.measureText(s) + 8 * u;
-        }
+        // cuántos quedan, en la segunda línea, para que arriba quepa la dirección
+        if (conCuenta && t.length >= 3 && pendientes > 1 && !muestra) l2 += "  ·  " + pendientes + " por hacer";
         float h = r.height() / u;
-        Paint a = texto(Math.min(14, h * .34f), 0xFF10172A, 2), b = texto(Math.min(12.5f, h * .3f), 0xFF566072, 0);
-        float sep = 7 * u, y = r.centerY() - (alto(a) + sep + alto(b)) / 2;
+        Paint a = texto(Math.min(14.5f, h * .37f), 0xFF10172A, 2), b = texto(Math.min(13f, h * .33f), 0xFF566072, 0);
+        float sep = Math.min(7 * u, r.height() * .16f), y = r.centerY() - (alto(a) + sep + alto(b)) / 2;
         dibujarArriba(recorta(l1, a, der - x), x, y, a);
         dibujarArriba(recorta(l2, b, der - x), x, y + alto(a) + sep, b);
     }
