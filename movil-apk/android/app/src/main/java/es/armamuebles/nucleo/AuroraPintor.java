@@ -16,13 +16,13 @@ import androidx.core.graphics.PathParser;
 import org.json.JSONObject;
 
 /**
- * Dibuja los widgets de Núcleo con el mismo diseño que la app (fondo naranja con franjas, tarjetas de color).
+ * Dibuja los widgets de Núcleo con el mismo diseño que la app (fondo negro con franjas suaves, tarjetas de color).
  * Las medidas van en dp (u = píxeles por dp) y el reparto vertical en % del alto,
  * igual que las zonas táctiles de los layouts (widget_*.xml).
  */
 final class AuroraPintor {
     static final int BLANCO = 0xFFFFFFFF, MARINO = 0xFF14213D;
-    static final int NEGRO1 = 0xFF2A2A2E, NEGRO2 = 0xFF151517;
+    static final int NEGRO1 = 0xFF3C3C43, NEGRO2 = 0xFF151517;
     static final int ORO1 = 0xFFFFBF52, ORO2 = 0xFFF99A06;
     static final int ARENA1 = 0xFFF8EFDD, ARENA2 = 0xFFE6D5B7;
     static final int CIELO1 = 0xFFE1F2FA, CIELO2 = 0xFF98D5EE;
@@ -126,7 +126,7 @@ final class AuroraPintor {
         float w4 = (a - 3 * g) / 4, h4 = H * .19f;
         String[] n = { num(pendientes), num(realizados), num(solicitudes), num(webbyClics) };
         String[] l = { "Por hacer", "Terminados", "Solicitudes", "Clics webs" };
-        int[][] col = { { NEGRO1, NEGRO2, BLANCO }, { ORO1, ORO2, MARINO }, { ARENA1, ARENA2, MARINO }, { CIELO1, CIELO2, MARINO } };
+        int[][] col = { { NEGRO1, 0xFF2B2B30, BLANCO }, { ORO1, ORO2, MARINO }, { ARENA1, ARENA2, MARINO }, { CIELO1, CIELO2, MARINO } };
         for (int i = 0; i < 4; i++) {
             float x = px + i * (w4 + g);
             cifra(new RectF(x, y, x + w4, y + h4), n[i], l[i], col[i]);
@@ -175,7 +175,7 @@ final class AuroraPintor {
         Path borde = new Path();
         borde.addRoundRect(r, 28 * u, 28 * u, Path.Direction.CW);
         Paint b = aa();
-        b.setShader(new LinearGradient(W * .4f, 0, W * .6f, H, new int[]{ 0xFFDD4A10, 0xFF9E300B, 0xFF4A170C, 0xFF1C0F0E }, new float[]{ 0, .32f, .7f, 1 }, Shader.TileMode.CLAMP));
+        b.setShader(new LinearGradient(W * .4f, 0, W * .6f, H, new int[]{ 0xFF2C2C31, 0xFF1D1D20, 0xFF151517, 0xFF0E0E10 }, new float[]{ 0, .32f, .7f, 1 }, Shader.TileMode.CLAMP));
         c.drawPath(borde, b);
         // franjas que se apagan, como el fondo de la app
         c.save();
@@ -189,7 +189,7 @@ final class AuroraPintor {
 
     private void franja(RectF r, boolean aDerecha) {
         Paint p = aa();
-        int col = 0x66FFAB3D, nada = 0x00FFAB3D;
+        int col = 0x14FFFFFF, nada = 0x00FFFFFF;
         p.setShader(new LinearGradient(r.left, 0, r.right, 0, aDerecha ? nada : col, aDerecha ? col : nada, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, r.height() * .3f, r.height() * .3f, p);
     }
@@ -222,9 +222,9 @@ final class AuroraPintor {
             float nw = Math.min(62 * u, h * 1.9f), nh = Math.min(34 * u, h);
             RectF nv = new RectF(der - nw, cy - nh / 2, der, cy + nh / 2);
             Paint n = aa();
-            n.setColor(NEGRO2);
+            n.setShader(new LinearGradient(nv.left, nv.top, nv.right, nv.bottom, ORO1, ORO2, Shader.TileMode.CLAMP));
             c.drawRoundRect(nv, nh / 2, nh / 2, n);
-            onda(nv.centerX(), cy, nh * .5f);
+            onda(nv.centerX(), cy, nh * .5f, NEGRO2);
             der = nv.left - 6 * u;
             der = chip(der, cy, Math.min(30 * u, h), I_BELL, muestra ? "•" : String.valueOf(avisos), avisos > 0) - 6 * u;
             if (propuestas > 0) der = chip(der, cy, Math.min(30 * u, h), I_SPARK, propuestas + (propuestas == 1 ? " espera tu sí" : " esperan tu sí"), true) - 6 * u;
@@ -278,8 +278,8 @@ final class AuroraPintor {
     }
 
     private void movimiento(RectF r, boolean entra) {
-        int tinta = entra ? 0xFF0B1D17 : MARINO;
-        pieza(r, entra ? 0xFFCFF5EA : ARENA1, entra ? 0xFF7FE0C7 : ARENA2);
+        int tinta = entra ? 0xFF0B1D17 : BLANCO; // verde lo que entra, rojo lo que sale
+        pieza(r, entra ? 0xFFA6EEDB : 0xFFDD4510, entra ? 0xFF5FD6B8 : 0xFFB5360B);
         String v = muestra ? "•••• €" : (entra ? ingresos : gastos), et = entra ? "Ingresos" : "Gastos";
         float pad = 13 * u, aw = r.width() - 2 * pad, h = r.height() / u;
         Paint l = texto(Math.min(13, h * .42f), tinta, 0), n = numero(Math.min(19, h * .56f), tinta);
@@ -333,20 +333,20 @@ final class AuroraPintor {
 
     private void botonNova(RectF r) {
         Paint p = aa();
-        p.setColor(NEGRO2);
+        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, 0xFFDD4510, 0xFFB5360B, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
         Paint t = texto(Math.min(14, r.height() / u * .44f), BLANCO, 2);
         float oh = r.height() * .48f, ow = oh * 1.15f, w = ow + 9 * u + t.measureText("Nova"), x = r.centerX() - w / 2;
-        onda(x + ow / 2, r.centerY(), oh);
+        onda(x + ow / 2, r.centerY(), oh, BLANCO);
         dibujarCentro("Nova", x + ow + 9 * u, r.centerY(), t);
     }
 
     /** Las cinco barras de voz de Nova. */
-    private void onda(float cx, float cy, float h) {
+    private void onda(float cx, float cy, float h, int color) {
         float[] k = { .45f, 1f, .65f, .9f, .4f };
         float an = h * .14f, paso = h * .25f;
         Paint p = aa();
-        p.setColor(0xFFFCA311);
+        p.setColor(color);
         for (int i = 0; i < 5; i++) {
             float x = cx + (i - 2) * paso, m = h * k[i] / 2;
             c.drawRoundRect(new RectF(x - an / 2, cy - m, x + an / 2, cy + m), an / 2, an / 2, p);
