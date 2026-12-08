@@ -24,7 +24,12 @@ const signo = (v) => `<span class="${v < 0 ? 'dn' : 'up'}">${v < 0 ? '−' : '+'
 const fallo = (...ks) => (ks.some((k) => N.error[k]) ? '<div class="aviso-fallo" role="alert"><span>No he podido cargar todos los datos. Lo que falta no es cero.</span><button data-recargar>Reintentar</button></div>' : '');
 const cargando = () => '<div class="hueco" role="status" aria-label="Cargando"></div><div class="hueco b"></div><div class="hueco c"></div>';
 const suma = (L) => r2(L.reduce((a, x) => a + x.imp, 0));
-const jobFila = (j, conDia) => fila({ ini: conDia ? dia(j.job_date) : `<span class="dia h">${esc(hora(j.start_time) || '—')}</span>`, t: `${TIPO[j.job_type] || j.job_type} · ${j.client_name || 'Sin nombre'}`, s: [conDia ? hora(j.start_time) : '', lugar(j), equipoDe(j).map((id) => nombre(id).split(' ')[0]).join(', ')].filter(Boolean).join(' · '), r: sinEncargado(j) && j.status !== 'finalizado' ? '<span class="p mal">Sin encargado</span>' : precioJob(j) ? eur(precioJob(j)) : '', hj: 'job:' + j.id, c: COL_TIPO[j.job_type] });
+// Un trabajo: fecha, cliente e importe arriba; las direcciones y el equipo debajo, cada cosa en su línea
+const jobFila = (j, conDia) => {
+  const dirs = (j.job_type === 'mudanza' ? [j.pickup_point, j.dropoff_point] : [j.work_point]).filter(Boolean), eq = equipoDe(j).map((id) => nombre(id).split(' ')[0]).join(', '), h = conDia ? hora(j.start_time) : '';
+  const r = sinEncargado(j) && j.status !== 'finalizado' ? '<span class="p mal">Sin encargado</span>' : precioJob(j) ? eur(precioJob(j)) : '';
+  return `<button class="f job" style="--c:${COL_TIPO[j.job_type] || '#0f6a99'}" data-hj="${esc('job:' + j.id)}"><span class="jc">${conDia ? dia(j.job_date) : `<span class="dia h">${esc(hora(j.start_time) || '—')}</span>`}<span class="t"><b>${esc(j.client_name || 'Sin nombre')}</b><span>${esc([TIPO[j.job_type] || j.job_type, h].filter(Boolean).join(' · '))}</span></span>${r ? `<span class="r num">${r}</span>` : ''}</span>${dirs.length ? `<span class="jl">${dirs.map((d) => `<span>${esc(d)}</span>`).join('')}</span>` : ''}${eq ? `<span class="jp"><span>${esc(eq)}</span></span>` : ''}</button>`;
+};
 const cosaFila = (x) => (x.j ? jobFila(x.j) : fila({ ini: `<span class="dia h">${esc(x.t || '·')}</span>`, t: x.ev.titulo, s: x.ev.lugar || (x.t ? '' : 'Todo el día'), c: '#be185d' }));
 const solFila = (r, pre = '') => fila({ ini: av((r.name || '?')[0].toUpperCase()), t: pre + (r.name || 'Sin nombre'), s: [r.service, WEB[r.source] || r.source].filter(Boolean).join(' · '), hj: 'sol:' + r.id, c: '#15803d' });
 export const nuevas = () => (N.solOk ? N.requests.filter((r) => !r.reviewed_at).length : 0);

@@ -320,6 +320,51 @@ dialog.nuc{background:var(--card)}.nuc .hj h2{font-size:23px;font-weight:800}.nu
 #app .msg.ella{background:var(--card);padding:12px 16px;border-radius:22px 22px 22px 6px}#app .msg.yo{background:var(--oro);color:#14213d}#app .tool{color:#fff;border-color:rgba(255,255,255,.35)}
 #app .hola h1{font-weight:800}#app .sugs button{background:rgba(255,255,255,.14);border:0;color:#fff}#app .barra{border:0}
 #login{background:linear-gradient(170deg,var(--f1),var(--f2))}#login h1,#login>p{color:#fff}
+/* ---- segunda vuelta (Luis, 8-12): barra fina sin letras, fondo de Inicio, filas separadas y tamaños ---- */
+body[data-vista=inicio]{--f1:#d9480f;--f2:#1c0f0e;--hz:#ffab3d}body[data-vista=inicio] #app::before{opacity:.45}
+body[data-vista=inicio] #app{background:linear-gradient(170deg,#dd4a10 0,#b5360b 24%,#5c1c0c 58%,var(--f2))}
+html.dark body[data-vista=inicio] #app{background:linear-gradient(170deg,#7a2608 0,#240b05 45%,#000)}
+.nuc .g3 .k:first-child,html.dark .nuc .g3 .k:first-child{--k1:#2a2a2e;--k2:#141416;--kt:#fff}
+
+/* barra de abajo: píldora negra flotante, solo iconos, el activo en un círculo blanco */
+#pie{position:absolute;left:0;right:0;bottom:0;z-index:5;gap:10px;padding:0 20px calc(16px + var(--safe-b));pointer-events:none;}#pie>*{pointer-events:auto}
+#pie nav,html.dark #pie nav{background:#151517;border-radius:99px;padding:5px 6px;align-items:center;box-shadow:0 14px 28px -12px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.07)}
+#pie nav a{min-height:48px;display:grid;place-items:center;color:#fff}#pie nav a svg{width:46px;height:46px;padding:12px;border-radius:50%;transition:background .2s,color .2s}
+#pie nav .on svg{background:#fff;color:#151517;width:46px;height:46px;padding:12px;border-radius:50%}#pie nav .gl{top:2px;right:8px}
+#pie .mas{width:42px;height:42px}#pie .mas svg{width:24px;height:24px}
+#fab{width:58px;height:58px;font-size:0;gap:0}.onda{height:20px}.onda i{width:3.5px;height:20px}
+main.nuc{padding-bottom:calc(120px + var(--safe-b))}body:not([data-vista=hablar]) .pag{padding-bottom:calc(120px + var(--safe-b))}
+
+/* tarjetas con vida: cabecera teñida del color de la sección */
+.nuc .card{background:linear-gradient(180deg,color-mix(in oklab,var(--c) 20%,var(--card)) 0,var(--card) 132px);padding:18px 14px 14px}
+.nuc .card>.ch{padding:0 4px;margin-bottom:14px}.nuc .ch h2 .ci{background:var(--c);color:#fff}.nuc .ch h2{font-weight:800;gap:12px}
+main.nuc>*+*{margin-top:16px}
+/* filas: cada una es su propia pieza */
+.nuc .f,.nuc .fx{background:color-mix(in oklab,var(--c) 8%,var(--card));border:0;border-radius:20px;padding:13px 14px;min-height:64px}
+.nuc .f+.f,.nuc .fx+.fx,.nuc .mm+.f,.nuc .f+details,.nuc .vacio+details,.nuc .fx+.vt{margin-top:10px}
+.nuc .fx{padding:0}.nuc .fx .f{background:none}.nuc .qui{margin-right:0}.nuc .f:active{background:color-mix(in oklab,var(--c) 18%,var(--card))}
+html.dark .nuc :is(.f,.fx){background:color-mix(in oklab,var(--c) 22%,var(--card))}html.dark .nuc .fx .f{background:none}
+.nuc .f :is(.dia,.av){background:color-mix(in oklab,var(--c) 18%,var(--card))}html.dark .nuc .f :is(.dia,.av){background:color-mix(in oklab,var(--c) 45%,var(--card))}
+.nuc .card .dt{border:0;background:color-mix(in oklab,var(--c) 7%,var(--card));border-radius:16px;padding:13px 14px;align-items:center}.nuc .card .dt+.dt{margin-top:8px}
+.nuc .card .sub,.nuc .card .pre,.nuc .card .bar{margin-left:4px;margin-right:4px}.nuc .card .bar{background:color-mix(in oklab,var(--c) 14%,var(--card))}
+.nuc .cx.no{background:none;border:0}
+/* trabajo */
+.nuc .job{display:block;background:var(--card);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--c) 22%,var(--card)),0 12px 22px -16px color-mix(in oklab,var(--c) 70%,transparent);padding:14px}
+.nuc .job{background:linear-gradient(150deg,color-mix(in oklab,var(--c) 13%,var(--card)),var(--card) 75%)}html.dark .nuc .job{background:linear-gradient(150deg,color-mix(in oklab,var(--c) 38%,var(--card)),var(--card) 80%)}
+.nuc .f+.job{margin-top:14px}.nuc .job .dia,html.dark .nuc .job .dia{background:var(--c);color:#fff}.nuc .job .dia b{color:#fff}
+.nuc .job .jc{display:flex;align-items:center;gap:12px}.nuc .job .r{font-size:19px;font-weight:800}
+.nuc .job .jl{display:grid;gap:10px;margin:14px 2px 0;padding-top:14px;border-top:1px solid color-mix(in oklab,var(--c) 18%,var(--card));position:relative}
+.nuc .job .jl>span{display:block;position:relative;padding-left:24px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.nuc .job .jl>span::before{content:"";position:absolute;left:2px;top:4px;width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:3px solid var(--c)}.nuc .job .jl>span+span::before{background:var(--c)}
+.nuc .job .jl>span:not(:last-child)::after{content:"";position:absolute;left:7px;top:19px;bottom:-11px;border-left:2px dotted color-mix(in oklab,var(--c) 50%,transparent)}
+.nuc .job .jp{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.nuc .job .jp span{background:color-mix(in oklab,var(--c) 14%,var(--card));border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600}
+
+/* tamaños: 13 nota · 14 apoyo · 16 texto · 18 título · 26-44 cifras */
+.cab .cab-tit{font-size:16px}.nuc .hero h1{font-size:30px}.nuc .hero b{font-size:46px}.nuc .hero span{font-size:15px}.nuc .hero small{font-size:13px}.nuc .hero .ring{width:88px;height:88px;font-size:19px}
+.nuc .f .t b{font-size:16px;font-weight:700}.nuc .f .t span{font-size:14px;line-height:1.35}.nuc .f .r{font-size:16px;font-weight:800}.nuc .dia{font-size:12.5px}
+.nuc .g3 .k b{font-size:34px}.nuc .k b{font-size:26px}.nuc .k.neg.ancho b{font-size:44px}.nuc .k span{font-size:14px}.nuc .k i{font-size:13px}
+.nuc .par b{font-size:30px}.nuc .par span{font-size:14px}.nuc .par em{font-size:14px}.nuc .cta .cab2{font-size:17px}.nuc .cta .cab2 b{font-size:26px}.nuc .cta .nu{font-size:14px}.nuc .cta em{font-size:16px}
+.nuc .ch h2{font-size:18px}main.nuc>.suelto h2{font-size:20px}main.nuc>.mesn b{font-size:18px}.nuc .dt{font-size:15px}#app .pag>.sec{font-size:18px}.nuc .rej>*{font-size:14px}
 /* en el ordenador se ve con forma de teléfono, centrado; en el móvil no cambia nada */
 @media(min-width:600px) and (min-height:500px){
   body{background:#d3dcea;display:grid;place-items:center;min-height:100dvh}html.dark body{background:#1b1e27}
