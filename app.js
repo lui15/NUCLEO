@@ -1698,8 +1698,11 @@ function cuentasDatos() {
   const efe = E.length ? { k: 'Efectivo', saldo: r2(sumE(E.filter((x) => x.imp > 0)) + sumE(E.filter((x) => x.imp < 0))),
     ent: sumE(E.filter((x) => x.imp > 0 && x.fecha.startsWith(MES_ACT))), sal: -sumE(E.filter((x) => x.imp < 0 && x.fecha.startsWith(MES_ACT))) }
     : { k: 'Efectivo', saldo: null, ent: 0, sal: 0, sinDatos: true };
-  const total = r2(L.reduce((a, c) => a + (c.saldo || 0), 0) + (efe.saldo || 0));
-  return { L, efe, total, hay: L.some((c) => c.saldo !== null) || efe.saldo !== null };
+  // (8-12, Luis) Ahorro: lo apuntado en la hucha (tipo 'ahorro'; los retiros restan), igual que ahoTotal
+  const A = (D.fin?.ok ? D.fin.movs : []).filter((x) => x.tipo === 'ahorro'), sumA = (ret, m) => r2(A.filter((x) => (x.sub === 'Retiro') === ret && (!m || x.mes === m)).reduce((a, x) => a + n(x.monto), 0));
+  const aho = { k: 'Ahorro', saldo: A.length ? r2(sumA(false) - sumA(true)) : null, ent: sumA(false, MES_ACT), sal: sumA(true, MES_ACT), sinDatos: !A.length };
+  const total = r2(L.reduce((a, c) => a + (c.saldo || 0), 0) + (efe.saldo || 0) + (aho.saldo || 0));
+  return { L, efe, aho, total, hay: [...L, efe, aho].some((c) => c.saldo !== null) };
 }
 // Movimientos del efectivo con signo: + entra en mano, − sale de la mano
 function efectivoMovs() {
@@ -1712,9 +1715,9 @@ function efectivoMovs() {
   return L.sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 function tarjetaCuenta(c, { baja = false, filtro = false } = {}) {
-  const clase = c.k === 'Efectivo' ? 'efe2' : CTA[c.k][0], mesC = mesCorto(MES_ACT);
-  const cab = `<div class="fila"><span class="banco">${c.k}</span>${c.k === 'Efectivo' ? SVGI('i-billete', 'i billete') : '<span class="chip-tarjeta" aria-hidden="true"></span>'}</div>`;
-  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : 'Sin extractos aún'}</small></div>`;
+  const clase = c.k === 'Efectivo' ? 'efe2' : c.k === 'Ahorro' ? 'aho' : CTA[c.k][0], mesC = mesCorto(MES_ACT);
+  const cab = `<div class="fila"><span class="banco">${c.k}</span>${c.k === 'Ahorro' ? '<span aria-hidden="true" style="font-size:24px;line-height:1">🐷</span>' : c.k === 'Efectivo' ? SVGI('i-billete', 'i billete') : '<span class="chip-tarjeta" aria-hidden="true"></span>'}</div>`;
+  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Ahorro' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes apartado') : c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : 'Sin extractos aún'}</small></div>`;
   // (Mi dinero v3) pie con dos cajitas alineadas, sin iconos
   const mc = mesC.toLowerCase();
   const pie = baja || c.sinDatos ? '' : `<div class="pie-t">${c.viejo ? `<span class="extracto-viejo">Extracto de hace ${c.dias} días</span>` : ''}<div class="mes2"><div><small>Entró en ${esc(mc)}.</small><b class="num">${eur(c.ent)}</b></div><div><small>Salió en ${esc(mc)}.</small><b class="num">${eur(c.sal)}</b></div></div></div>`;
@@ -1722,13 +1725,14 @@ function tarjetaCuenta(c, { baja = false, filtro = false } = {}) {
   return `<${tag} class="tarjeta ${clase}${baja ? ' baja' : ''}${on ? ' on' : ''}"${filtro ? ` data-bkf="${on ? 'todos' : c.k}" aria-pressed="${on}"` : ''} aria-label="${c.k}: ${c.saldo === null ? 'sin saldo' : eur(c.saldo)}${filtro ? '. Toca para ver solo sus movimientos' : ''}">${cab}${saldo}${pie}</${tag}>`;
 }
 function misCuentasHTML() {
-  const C = cuentasDatos(), todas = [...C.L, C.efe];
+  const C = cuentasDatos(), todas = [...C.L, C.efe, C.aho];
+  const colC = (k) => (k === 'Efectivo' ? 'efe-bar' : k === 'Ahorro' ? 'aho-bar' : CTA[k][0]);
   const seg = todas.filter((c) => c.saldo > 0);
   return `<div class="seccion"><div><h2 id="tCuentas">Mis cuentas</h2><div class="sub">Lo que tienes ahora en cada sitio</div></div><label class="btn2 sm">${SVGI('i-plus')}Subir extracto<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="Santander" hidden></label></div>
   <section class="card" aria-labelledby="tCuentas">
     <div class="total-c"><div><div class="xs mut">Tienes en total</div><div class="cifra num">${C.hay ? eur(C.total) : '—'}</div></div>
-      <div class="barra-total" aria-hidden="true">${seg.map((c) => `<span style="flex:${c.saldo};background:var(--${c.k === 'Efectivo' ? 'efe-bar' : CTA[c.k][0]})"></span>`).join('')}</div>
-      <div class="leyenda">${todas.map((c) => `<span><i style="background:var(--${c.k === 'Efectivo' ? 'efe-bar' : CTA[c.k][0]})"></i>${c.k} ${c.saldo === null ? '—' : eur(c.saldo)}</span>`).join('')}</div></div>
+      <div class="barra-total" aria-hidden="true">${seg.map((c) => `<span style="flex:${c.saldo};background:var(--${colC(c.k)})"></span>`).join('')}</div>
+      <div class="leyenda">${todas.map((c) => `<span><i style="background:var(--${colC(c.k)})"></i>${c.k} ${c.saldo === null ? '—' : eur(c.saldo)}</span>`).join('')}</div></div>
     <div class="tarjetas">${todas.map((c) => tarjetaCuenta(c)).join('')}</div></section>`;
 }
 // ---------- extractos (Excel/CSV de Santander e Imagin) ----------
@@ -2199,7 +2203,7 @@ function vFinanzas() {
   const nf = faltan.length;
   return `${srcErr('finanzas')}${h}
   <div class="md-kpis">
-    ${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'El dinero que hay ahora en Santander, Imagin y en mano', ' dest')}
+    ${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'Lo que hay ahora en Santander, Imagin, en mano y en ahorro', ' dest')}
     ${kpi('Gastos fijos que faltan', eur(tFal), nf ? `${nf} ${nf === 1 ? 'recibo' : 'recibos'} por pagar este mes${C.hay ? ` · después te quedan ${eur(r2(C.total - tFal))}` : ''}` : 'Todo pagado este mes', ' amar')}
     ${kpi('Ingresos del mes', `<span class="entra">${eur(p.rec)}</span>`, `Todo lo que te ha entrado${ingD ? ': ' + ingD : ': nada todavía'}${ant ? vs(p.rec, ant.rec) : ''}`)}
     ${kpi('Gastos del mes', `<span class="sale">${eur(p.gas)}</span>`, `Todo lo que ha salido${gasD ? ': ' + gasD : ': nada todavía'}${ant ? vs(p.gas, ant.gas, true) : ''}`)}

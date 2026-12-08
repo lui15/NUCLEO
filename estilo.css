@@ -1758,7 +1758,7 @@ button.cuenta.sin{cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}b
 .tarjeta{position:relative;aspect-ratio:1.586;border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden;min-height:190px;border:0;text-align:left;font:inherit}
 .tarjeta.san{background:linear-gradient(135deg,var(--san-1),var(--san-2))}
 .tarjeta.ima{background:linear-gradient(135deg,var(--ima-1),var(--ima-2))}
-.tarjeta.efe2{background:linear-gradient(135deg,#4d7c0f,#1a2e05)}
+.tarjeta.efe2{background:linear-gradient(135deg,#4d7c0f,#1a2e05)}.tarjeta.aho{background:linear-gradient(135deg,#7c3aed,#2e1065)}:root{--aho-bar:#7c3aed}
 .tarjeta::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
 .tarjeta .fila{display:flex;justify-content:space-between;align-items:center;gap:8px;position:relative;z-index:1;flex-wrap:wrap}
 .tarjeta .banco{font-weight:700;font-size:16px;letter-spacing:.2px}
