@@ -229,15 +229,15 @@ function tarjeta(i) {
     acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : `<button class="ok" data-aghecho="${i.k}">${i.tipo === 'inf' ? 'Hecho' : 'Entendido'}</button>`;
   }
   const resumen = i.tabla === 'cos_informes' ? esc(x.resumen || '') : i.tabla === 'cos_oportunidades' ? esc(x.beneficio || '') : '';
-  return `<article class="card${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}"><div class="meta"><span>${a.i} ${esc(a.n)}${x.web && WEB_OPP[x.web] ? ' · ' + esc(WEB_OPP[x.web]) : ''} · ${fechaCorta(i.fecha)}${i.estado === 'nuevo' && !['prop', 'subir'].includes(i.tipo) ? ' · <b class="ag-nuevo">Nuevo</b>' : ''}</span><span class="pill ${PILL[cls] || 'est-neutro'}">${et}</span></div><h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="sm mut">${resumen}</div>` : ''}
-    <div class="acc" style="align-items:center"><button class="lnk" style="flex:none" data-abrir="${i.k}">${ab ? 'Cerrar' : i.tipo === 'inf' ? 'Leer entero' : 'Ver'}</button><span style="flex:1"></span>${acc}</div></article>`;
+  return `<article class="card ag${ab ? ' abierta' : ''}${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}" style="--a:${a.c}"><div class="ag-cab"><span class="ag-ic" aria-hidden="true">${a.i}</span><span class="ag-q"><b>${esc(a.n)}</b><small>${x.web && WEB_OPP[x.web] ? esc(WEB_OPP[x.web]) + ' · ' : ''}${fechaCorta(i.fecha)}${i.estado === 'nuevo' && !['prop', 'subir'].includes(i.tipo) ? ' · <b class="ag-nuevo">Nuevo</b>' : ''}</small></span></div><h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="sm mut">${resumen}</div>` : ''}
+    <div class="acc"><span class="pill ${PILL[cls] || 'est-neutro'}">${et}</span><button class="lnk" style="flex:none" data-abrir="${i.k}">${ab ? 'Cerrar' : i.tipo === 'inf' ? 'Leer entero' : 'Ver'}</button>${acc ? `<span class="fin">${acc}</span>` : ''}</div></article>`;
 }
 function vAvisos() {
   const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   const L = vivos.filter((i) => enFiltro(agF, i)).sort(ordenAg);
   let lista = '', g = -1;
   for (const i of L) { if (grupoAg(i) !== g) { g = grupoAg(i); lista += `<div class="sec">${GRUPOS_AG[g]}</div>`; } lista += tarjeta(i); }
-  const chips = `<div class="chips ag-chips">${FILTROS_AG.map(([k, l]) => `<button class="${agF === k ? 'on' : ''}" data-agf="${k}">${l} ${vivos.filter((i) => enFiltro(k, i)).length}</button>`).join('')}</div>`;
+  const chips = `<div class="chips ag-chips">${FILTROS_AG.map(([k, l]) => `<button class="${agF === k ? 'on' : ''}" data-agf="${k}">${l} <b>${vivos.filter((i) => enFiltro(k, i)).length}</b></button>`).join('')}</div>`;
   const hechas = D.tareas.length ? `<div class="sec">Tu equipo ha terminado</div>${D.tareas.map((t) => `<div class="card"><div class="meta"><span>Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</div>`).join('')}` : '';
   return `<section class="pag">${chips}${lista || vacio('Todo al día ✓', `No tienes nada pendiente de tus agentes${agF === 'todo' ? '' : ' en este apartado'}.`)}
     <details class="ag-hechos"><summary>Hecho y archivado (30 días) · ${hechos.length}</summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
@@ -289,6 +289,7 @@ function pintar() {
   m.className = nuc ? 'nuc' + (nueva ? ' entra' : '') : '';
   m.innerHTML = VISTAS[view][0](); m.scrollTop = nuc && !nueva ? y : 0;
   const pag = m.querySelector('.pag'); if (pag && !nueva) pag.scrollTop = yPag;
+  if (view === 'avisos') m.querySelector('.ag-chips .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   pintada = view;
   document.body.dataset.vista = view;
   document.documentElement.style.setProperty('--c', CO[view]);
@@ -371,7 +372,7 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
   if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
   if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
-  if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0c0c0f' : '#f4f5f7'); return pintar(); }
+  if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0a0b10' : '#2a3060'); return pintar(); }
   if (el.dataset.abrir) {
     abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir;
     const i = abierto && bandejaAgentes(datosAg()).find((x) => x.k === abierto); if (i) verAg(i);

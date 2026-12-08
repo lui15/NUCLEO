@@ -3,7 +3,7 @@ import { N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNom, shiftMes, dAdd, fech
 
 const P={inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5'};
 export const I = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
-export const CO = { inicio: '#d9411a', mas: '#d9411a', negocio: '#1d4ed8', dinero: '#047857', avisos: '#c2410c', hablar: '#d93a12', notas: '#9d174d', ajustes: '#475569' };
+export const CO = { inicio: '#d9430f', mas: '#a85f00', negocio: '#0f6a99', dinero: '#0f6b5b', avisos: '#0a6fb8', hablar: '#d9430f', notas: '#0a6fb8', ajustes: '#a85f00' };
 const $ = (id) => document.getElementById(id);
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let X = null; // lo que presta app.js: toast, pintar, agentes(), porDecidir() y notas()
@@ -11,12 +11,12 @@ const E = { mes: mesAct(), cart: null, abierto: new Set() };
 const G = { t: 'gasto', v: '', cat: 'Comida', cta: 'Efectivo' };
 
 // ---------- piezas ----------
-const COL_ICO = { bell: '#cf1230', calendario: '#c21593', informe: '#6a26e0', equipo: '#08788f', trabajos: '#1c50e8', solicitudes: '#067a51', tarea: '#067a51', dinero: '#1c50e8', archivo: '#b0610a', ahorro: '#067a51', meta: '#d8430b', proyectos: '#08788f' };
-const card = (ico, t, h, x = '', id = '') => `<section class="card" style="--c:${COL_ICO[ico] || '#1c50e8'}"${id ? ` id="${id}"` : ''}><div class="ch"><h2><span class="ci">${I(ico)}</span>${esc(t)}</h2>${x}</div><div class="lista">${h}</div></section>`;
+const COL_ICO = { bell: '#d9430f', calendario: '#0f6a99', informe: '#1e2f66', equipo: '#0f6b5b', trabajos: '#0f6a99', solicitudes: '#0f6b5b', tarea: '#0f6b5b', dinero: '#0f6a99', archivo: '#d9430f', ahorro: '#0f6b5b', meta: '#a85f00', proyectos: '#1e2f66' };
+const card = (ico, t, h, x = '', id = '') => `<section class="card" style="--c:${COL_ICO[ico] || '#0f6a99'}"${id ? ` id="${id}"` : ''}><div class="ch"><h2><span class="ci">${I(ico)}</span>${esc(t)}</h2>${x}</div><div class="lista">${h}</div></section>`;
 const fila = ({ ini = '', t, s = '', r = '', hj = '', href = '', c = '' }) => { const tag = href ? 'a' : hj ? 'button' : 'div'; return `<${tag} class="f"${c ? ` style="--c:${c}"` : ''}${href ? ` href="${href}"` : hj ? ` data-hj="${esc(hj)}"` : ''}>${ini}<span class="t"><b>${esc(t)}</b><span>${esc(s)}</span></span>${r ? `<span class="r num">${r}</span>` : ''}</${tag}>`; };
 const av = (t) => `<span class="av">${esc(t)}</span>`;
 const dia = (s) => { const [d, m] = fechaDM(s).replace('.', '').split(' '); return `<span class="dia"><b>${d}</b>${m}</span>`; };
-const kpi = (l, v, i = '', cl = '') => `<div class="k ${cl}"><span>${esc(l)}</span><b class="num">${v}</b><i>${i}</i></div>`;
+const kpi = (l, v, i = '', cl = '') => `<div class="k ${cl}"><span>${esc(l)}</span><b class="num">${cif(v)}</b><i>${i}</i></div>`;
 const vacio = (t) => `<div class="vacio">${esc(t)}</div>`;
 const barra = (p) => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></div>`;
 const anillo = (p) => `<div class="ring" role="img" aria-label="${p} % de la meta"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="34"/><circle cx="38" cy="38" r="34" pathLength="100" stroke-dasharray="${Math.min(100, p)} 100"${p ? '' : ' style="display:none"'}/></svg>${p} %</div>`;
@@ -67,7 +67,7 @@ function vNegocio() {
   if (!N.ok) return cargando();
   const H = hoy(), prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
   const sol = N.requests.filter((r) => !r.reviewed_at);
-  return `${fallo('negocio', 'sol')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${eur(prox.reduce((a, j) => a + precioJob(j), 0))}</b><span>en ${prox.length} trabajo${prox.length === 1 ? '' : 's'} por hacer</span></div></section>
+  return `${fallo('negocio', 'sol')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${cif(eur(prox.reduce((a, j) => a + precioJob(j), 0)))}</b><span>en ${prox.length} trabajo${prox.length === 1 ? '' : 's'} por hacer</span></div></section>
   ${card('trabajos', 'Trabajos por hacer', prox.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer.'))}`}
   ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Las solicitudes tienen su propia clave. De momento, míralas en Núcleo del ordenador.'))}
   ${N.error.negocio ? '' : card('tarea', 'Últimos terminados', fin.map((j) => jobFila(j, true)).join('') || vacio('Ninguno todavía.'))}
@@ -75,7 +75,9 @@ function vNegocio() {
 }
 
 // ---------- MI DINERO ----------
-const METAL = { Santander: '#cf1230', Imagin: '#08788f', Efectivo: '#067a51', Ahorro: '#6a26e0' };
+const COL_CTA = { Santander: '#d8062c', Imagin: '#0f6a99', Efectivo: '#0d7a66', Ahorro: '#fca311' };
+// Cifra grande con los céntimos y el € más pequeños
+const cif = (t) => String(t).replace(/(,\d+)?(\s?€)$/, '<u>$1$2</u>');
 const tic = (L) => `<div class="tic" aria-hidden="true">${[...L].sort((a, b) => Number(b.ok) - Number(a.ok)).map((x) => `<i class="${x.ok ? 'si' : ''}"></i>`).join('')}</div>`;
 const MARCA = ['fijo', 'var', 'nomina', 'deuda']; // casa y adelantos los da el banco: no se marcan a mano
 const pagoFila = (l, x) => `<div class="f ${x.ok ? 'hecho' : ''}">${MARCA.includes(x.k) ? `<button class="cx" role="checkbox" aria-checked="${!!x.ok}" aria-label="${esc(x.nombre)}" data-cx="${l}|${x.k}|${esc(x.id)}"></button>` : '<span class="cx no" aria-hidden="true"></span>'}<span class="t"><b>${esc(x.nombre)}</b><span>${x.tarde ? '<em class="dn">Atrasado · </em>' : ''}${esc(x.sub || '')}</span></span><span class="r num">${eur(x.imp)}</span></div>`;
@@ -84,8 +86,8 @@ function listaPagos(l, L, txt) {
   return (no.map((x) => pagoFila(l, x)).join('') || vacio(l === 'sale' ? 'Todo pagado este mes.' : 'Todo cobrado este mes.')) + (si.length ? `<details data-det="${l}"${E.abierto.has(l) ? ' open' : ''}><summary>${txt} (${si.length}) · ${eur(suma(si))}</summary>${si.map((x) => pagoFila(l, x)).join('')}</details>` : '');
 }
 function cartera(L) {
-  const est = (c, i) => `style="--c:${METAL[c.k]};view-transition-name:cta${i}"`, mc = mesNom(mesAct()).slice(0, 3);
-  const cara = (c) => `<span class="cab2"><span>${c.k}</span><b class="num">${c.saldo === null ? '—' : eur(c.saldo)}</b></span><span class="nu">${esc(c.nota)}</span><span class="mv"><span>Entró en ${mc}.<em class="num">${eur(c.ent)}</em></span><span>Salió en ${mc}.<em class="num">${eur(c.sal)}</em></span></span>`;
+  const est = (c, i) => `style="--c:${COL_CTA[c.k]};view-transition-name:cta${i}"`, mc = mesNom(mesAct()).slice(0, 3);
+  const cara = (c) => `<span class="cab2"><span>${c.k}</span><b class="num">${c.saldo === null ? '—' : cif(eur(c.saldo))}</b></span><span class="nu">${esc(c.nota)}</span><span class="mv"><span>Entró en ${mc}.<em class="num">${eur(c.ent)}</em></span><span>Salió en ${mc}.<em class="num">${eur(c.sal)}</em></span></span>`;
   if (E.cart === null) return `<div class="pila" id="pila">${L.map((c, i) => `<button class="cta" ${est(c, i)} data-cart="${i}" aria-label="Abrir ${c.k}, ${c.saldo === null ? 'sin saldo' : eur(c.saldo)}">${cara(c)}</button>`).join('')}</div>`;
   return `<div><div class="cuentas" id="carr" tabindex="0" aria-label="Mis tarjetas, desliza">${L.map((c, i) => `<article class="cta" ${est(c, i)}>${cara(c)}<div class="bl${c.k === 'Ahorro' ? ' tres' : ''}">${c.k === 'Ahorro' ? '<button data-hj="aho:Apartar">Apartar</button><button data-hj="aho:Sacar">Sacar</button>' : ''}<button data-hj="movs:${c.k}">Movimientos</button></div></article>`).join('')}</div><div class="punt" aria-hidden="true">${L.map((c, i) => `<i class="${i === E.cart ? 'on' : ''}"></i>`).join('')}</div></div>`;
 }
@@ -122,9 +124,9 @@ function vDinero() {
 // ---------- MÁS ----------
 function vMas() {
   const W = 'https://nucleopro.netlify.app/#';
-  const L = [['', [['#avisos', 'Agentes', 'agentes', '#c2410c', X.agentes().length], ['#hablar', 'Nova', 'nova', '#d93a12'], ['#notas', 'Notas', 'nota', '#9d174d'], ['#ajustes', 'Ajustes', 'ajustes', '#475569']]],
-    ['Negocio y dinero', [['#negocio', 'Negocio', 'negocio', '#1d4ed8', nuevas()], ['#dinero', 'Mi dinero', 'dinero', '#047857']]],
-    ['De momento, en Núcleo web', [['calendario', 'Calendario', 'calendario', '#be185d'], ['equipo', 'Equipo', 'equipo', '#0e7490'], ['empresa-dinero', 'Empresa', 'empresa', '#b45309'], ['webs', 'Webs', 'webs', '#0369a1'], ['anuncios', 'Anuncios', 'anuncios', '#be123c'], ['proyectos', 'Proyectos', 'proyectos', '#8a5a06']].map((x) => [W + x[0], ...x.slice(1)])]];
+  const L = [['', [['#avisos', 'Agentes', 'agentes', '#0a6fb8', X.agentes().length], ['#hablar', 'Nova', 'nova', '#d9430f'], ['#notas', 'Notas', 'nota', '#b45309'], ['#ajustes', 'Ajustes', 'ajustes', '#1e2f66']]],
+    ['Negocio y dinero', [['#negocio', 'Negocio', 'negocio', '#0f6a99', nuevas()], ['#dinero', 'Mi dinero', 'dinero', '#0f6b5b']]],
+    ['De momento, en Núcleo web', [['calendario', 'Calendario', 'calendario', '#0a6fb8'], ['equipo', 'Equipo', 'equipo', '#0f6b5b'], ['empresa-dinero', 'Empresa', 'empresa', '#b45309'], ['webs', 'Webs', 'webs', '#0f6a99'], ['anuncios', 'Anuncios', 'anuncios', '#c8102e'], ['proyectos', 'Proyectos', 'proyectos', '#1e2f66']].map((x) => [W + x[0], ...x.slice(1)])]];
   return L.map(([t, l]) => `${t ? `<p class="gr">${t}</p>` : ''}<section class="rej">${l.map((x) => `<a style="--c:${x[3]}" href="${x[0]}"><span class="tile">${I(x[2])}</span>${x[1].toUpperCase()}${x[4] ? `<span class="gl">${x[4]}</span>` : ''}</a>`).join('')}</section>`).join('');
 }
 export const PANTALLAS = { inicio: [vInicio, 'INICIO'], negocio: [vNegocio, 'NEGOCIO'], dinero: [vDinero, 'MI DINERO'], mas: [vMas, 'MÁS'] };

@@ -766,12 +766,12 @@ function grafEmpresa(meses, E, nIng = 'Facturado') {
   const max = niceTop(Math.max(1, ...E.flatMap((x) => [x.ing, x.gas, x.margen]))), min = Math.min(0, ...E.map((x) => x.margen));
   const bajo = min < 0 ? -niceTop(-min) : 0, y = (v) => T + (H - T - B) * ((max - v) / (max - bajo));
   const gw = (W - L - R) / meses.length, bw = Math.min(20, gw * 0.28);
-  let g = '<defs><linearGradient id="brilloBarra"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-opacity=".25"/></linearGradient></defs>';
+  let g = '';
   [bajo, 0, max / 2, max].filter((v, i, a) => a.indexOf(v) === i).forEach((v) => { g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)"${v ? ' stroke-dasharray="3 4"' : ''}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" style="fill:var(--mut)">${esc(v < 0 ? '−' + fmtEje(-v, true) : fmtEje(v, true))}</text>`; });
   const pts = [];
   meses.forEach((m, i) => {
     const cx = L + gw * i + gw / 2, x = E[i];
-    const barra = (v, x0, col, nom) => { const h = Math.max(0, y(0) - y(v)); return h ? `<rect class="br" x="${x0}" y="${y(v)}" width="${bw}" height="${h}" rx="6" style="fill:var(${col})" data-tip="${esc(`${mesLabel(m)} · ${nom}: ${eur(v)}`)}"/><rect x="${x0}" y="${y(v)}" width="${bw}" height="${h}" rx="6" fill="url(#brilloBarra)" pointer-events="none"/>` : ''; };
+    const barra = (v, x0, col, nom) => { const h = Math.max(0, y(0) - y(v)); return h ? `<rect class="br" x="${x0}" y="${y(v)}" width="${bw}" height="${h}" rx="6" style="fill:var(${col})" data-tip="${esc(`${mesLabel(m)} · ${nom}: ${eur(v)}`)}"/>` : ''; };
     g += barra(x.ing, cx - bw - 2, '--entra-bar', nIng) + barra(x.gas, cx + 2, '--sale-bar', 'Gastos');
     g += `<text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="11" style="fill:var(--mut)">${esc(mesCorto(m))}</text>`;
     pts.push([cx, y(x.margen), m, x.margen]);
