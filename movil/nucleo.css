@@ -198,3 +198,104 @@ dialog.nuc{border:0;padding:0;width:min(560px,100%);max-width:none;margin:auto a
 dialog.nuc::backdrop{background:rgba(10,12,20,0);transition:background .3s,overlay .3s allow-discrete,display .3s allow-discrete}dialog.nuc[open]::backdrop{background:rgba(10,12,20,.5)}@starting-style{dialog.nuc[open]{transform:translateY(100%)}dialog.nuc[open]::backdrop{background:rgba(10,12,20,0)}}
 ::view-transition-group(*){animation-duration:.42s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important}}
+
+/* =====================================================================
+   METAL (Luis, 8-12-2026): colores vivos con brillo y relieve, nada plano.
+   Una sola receta: cada pieza pone su color en --m y hereda brillo, canto y sombra.
+   Referencias en NÚCLEO - AGENTES/15 Diseño/referencias/metalico-2026-12-08
+   ===================================================================== */
+:root{--bg:#e9eff9;--line:#e1e7f1;--soft:#eef2f9;--mut:#566074;--ink:#10162a;--tx:#10162a;
+  --cobalto:#1c50e8;--magenta:#c21593;--violeta:#6a26e0;--fuego:#dc460a;--esmeralda:#067a51;--turquesa:#08788f;--ambar:#b96400;--rubi:#cf1230;--noche:#12245e;
+  --alto:0 1px 0 #fff inset,0 1px 2px rgba(24,39,84,.07),0 12px 28px -14px rgba(24,39,84,.3)}
+html.dark{--bg:#07080d;--line:#262a37;--soft:#1c1f2a;--card:#12141c;--mut:#a5abbd;--ink:#f4f6fc;--tx:#f4f6fc;
+  --alto:0 1px 0 rgba(255,255,255,.09) inset,0 0 0 1px rgba(255,255,255,.04) inset,0 14px 30px -14px #000}
+#app{background:radial-gradient(120% 46% at 50% -8%,#c9dcff 0,transparent 70%),linear-gradient(#eef3fc,#e6edf8)}
+html.dark #app{background:radial-gradient(110% 42% at 50% -8%,#15224d 0,transparent 70%),#07080d}
+
+.nuc .hero,.nuc .k,.nuc .par button,.nuc .cta,.nuc .rej>*,.nuc .gi button,.nuc .btn,.tile,.nuc .ch h2 .ci,.nuc .av,#pie nav .on svg,#fab,#pie .mas,.nuc .b2.wa,.nuc .dos [aria-pressed=true],.nuc .chips [aria-pressed=true]{
+  --m:var(--c,var(--fuego));position:relative;color:#fff;border:0;
+  background:
+    linear-gradient(112deg,transparent 18%,rgba(255,255,255,.17) 33%,rgba(255,255,255,.03) 41%,transparent 56%),
+    radial-gradient(85% 75% at 50% 112%,color-mix(in oklab,var(--m) 76%,#fff) 0,transparent 100%),
+    linear-gradient(165deg,color-mix(in oklab,var(--m) 92%,#fff) 0,var(--m) 34%,color-mix(in oklab,var(--m) 66%,#000) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.14),inset 0 -2px 3px rgba(0,0,0,.22),0 1px 2px rgba(10,20,60,.2),0 12px 22px -10px color-mix(in oklab,var(--m) 62%,transparent)}
+html.dark .nuc :is(.hero,.k,.par button,.rej>*){--m2:color-mix(in oklab,var(--m) 78%,#000);
+  background:linear-gradient(112deg,transparent 18%,rgba(255,255,255,.1) 33%,transparent 52%),radial-gradient(95% 90% at 50% 115%,var(--m) 0,transparent 100%),linear-gradient(165deg,color-mix(in oklab,var(--m) 52%,#0a0c14),color-mix(in oklab,var(--m) 22%,#07080d))}
+
+/* tarjetas blancas: se despegan del fondo */
+.nuc .card{border:0;border-radius:24px;padding:18px;box-shadow:var(--alto)}
+html.dark .nuc .card{background:linear-gradient(180deg,#191c27,#11131b)}
+.nuc .card .ch{margin-bottom:10px}.nuc .ch h2{font-size:16px;font-weight:700}
+.nuc .ch h2 .ci{--m:var(--c,var(--fuego));width:34px;height:34px;border-radius:11px}
+
+/* cabecera de Inicio y Negocio */
+.nuc .hero{border-radius:28px;padding:22px 20px;min-height:132px;overflow:hidden}
+.nuc .hero :is(b,h1,span,small,strong),html.dark .nuc .hero :is(b,h1){color:#fff}
+.nuc .hero h1{font-size:27px;margin-bottom:4px}.nuc .hero b{font-size:38px}.nuc .hero small{opacity:.92}
+.nuc .hero .ring{--ctx:#fff;color:#fff;font-size:17px;width:84px;height:84px}
+.nuc .hero .ring circle{stroke:rgba(0,0,0,.24)}.nuc .hero .ring circle+circle{stroke:#fff;filter:drop-shadow(0 0 4px rgba(255,255,255,.6))}
+
+/* cifras: cada una con su metal */
+.nuc .k{--m:var(--cobalto);border-radius:22px;padding:14px 14px 13px}
+.nuc .k:nth-child(2){--m:var(--magenta)}.nuc .k:nth-child(3){--m:var(--violeta)}.nuc .k:nth-child(4){--m:var(--turquesa)}
+.nuc .k.ver{--m:var(--esmeralda)!important}.nuc .k.ver+.k{--m:var(--fuego)}
+.nuc .k.neg{--m:var(--noche)!important}
+.nuc .k.neg,html.dark .nuc .k.neg{background:linear-gradient(112deg,transparent 22%,rgba(255,255,255,.14) 36%,rgba(255,255,255,.02) 44%,transparent 58%),radial-gradient(90% 100% at 88% 120%,#2f6bff 0,transparent 100%),linear-gradient(160deg,#1d3784,#0c1a4c 45%,#050a24)!important}
+.nuc .k b,html.dark .nuc .k b{color:#fff}.nuc .k span,.nuc .k i{color:#fff}.nuc .k i{font-size:12.5px;line-height:1.3;display:block;margin-top:3px}
+.nuc .k b{font-size:25px;font-weight:700}.nuc .g3 .k b{font-size:30px;line-height:1.1}.nuc .g3 .k span{font-size:12.5px;margin-top:2px}
+.nuc .k.ancho{padding:20px}.nuc .k.ancho b{font-size:40px;line-height:1.15}
+.nuc .k :is(.up,.dn){display:inline-block;color:#fff!important;background:rgba(0,0,0,.24);border-radius:99px;padding:1px 7px;font-weight:700}
+
+/* por pagar / por cobrar */
+.nuc .par button{border-radius:26px;padding:18px 16px 16px}.nuc .par b{color:#fff;font-size:31px}
+.nuc .par button:first-child{--m:var(--ambar)}.nuc .par button:last-child{--m:var(--esmeralda)}
+.nuc .tic i{background:rgba(0,0,0,.28);opacity:1;box-shadow:inset 0 1px 1px rgba(0,0,0,.3)}
+.nuc .tic i.si{background:linear-gradient(#fff,#e2e8f2);box-shadow:0 0 8px rgba(255,255,255,.45)}
+
+/* tarjetas de banco apiladas */
+.nuc .cta{border-radius:24px;padding:18px;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+.nuc .pila{padding-top:2px;border-radius:26px;overflow:visible}
+.nuc .pila .cta{height:200px;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.14),0 -10px 20px -6px rgba(5,10,40,.42)}
+.nuc .pila .cta:last-child{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.14),0 -10px 20px -6px rgba(5,10,40,.42),0 18px 26px -14px color-mix(in oklab,var(--m) 70%,transparent)}
+.nuc .cuentas{padding-bottom:22px;margin-bottom:-12px}
+.nuc .cta .cab2 b{font-size:26px;letter-spacing:-.02em}.nuc .cta .mv>span{background:rgba(0,0,0,.24);box-shadow:inset 0 1px 2px rgba(0,0,0,.25),0 1px 0 rgba(255,255,255,.14)}
+.nuc .cta .bl button{text-shadow:none;background:linear-gradient(#fff,#e9eef7);box-shadow:0 1px 0 #fff inset,0 3px 8px rgba(0,0,0,.22)}
+
+/* Más, hoja del «+» y botones */
+.nuc .rej>*{border-radius:22px;padding:14px;min-height:76px;letter-spacing:.01em}
+.nuc .rej .tile,.nuc .rej .tile svg{color:#fff}.nuc .rej .tile{background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.12)}
+.nuc .rej .gl{background:#fff;color:#b4123a;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.nuc .gi button{border-radius:26px}.nuc .gi .g,html.dark .nuc .gi .g{--m:var(--rubi);color:#fff}.nuc .gi .n{--m:var(--esmeralda);color:#fff}.nuc .gi .g span{color:#fff}
+.nuc .sub4>*{background:var(--soft);box-shadow:var(--alto);border-radius:20px}
+.nuc .btn,.nuc .dos [aria-pressed=true],.nuc .chips [aria-pressed=true]{--m:var(--cobalto);color:#fff}
+.nuc .btn{border-radius:16px}.nuc .b2{border:0;border-radius:16px;background:linear-gradient(#fff,#f0f4fb);box-shadow:inset 0 0 0 1px var(--line),0 2px 5px rgba(24,39,84,.08)}html.dark .nuc .b2{background:linear-gradient(#262a37,#1c1f2a)}
+.nuc .b2.wa,html.dark .nuc .b2.wa{--m:var(--esmeralda);color:#fff;background:linear-gradient(112deg,transparent 18%,rgba(255,255,255,.17) 33%,transparent 56%),linear-gradient(165deg,#089a66,#067a51 40%,#044b32)}
+.nuc .tec button{background:linear-gradient(#fff,#eaf0f9);box-shadow:inset 0 0 0 1px var(--line),0 2px 4px rgba(24,39,84,.1)}html.dark .nuc .tec button{background:linear-gradient(#262a37,#1a1d27)}
+.nuc .tec button:active,html.dark .nuc .tec button:active{background:var(--cobalto);color:#fff}
+
+/* listas, barras y casillas */
+.nuc .av{width:44px;height:44px;border-radius:15px;font-size:17px}
+.nuc .dia{border-radius:14px;background:linear-gradient(180deg,color-mix(in oklab,var(--ctx) 5%,var(--card)),color-mix(in oklab,var(--ctx) 17%,var(--card)));box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px color-mix(in oklab,var(--ctx) 16%,transparent),0 2px 5px rgba(24,39,84,.09)}
+html.dark .nuc .dia{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.05)}
+.nuc .bar{height:13px;background:var(--soft);box-shadow:inset 0 1px 3px rgba(20,30,70,.2)}
+.nuc .bar i{--b:var(--c,var(--fuego));background:linear-gradient(180deg,rgba(255,255,255,.5),transparent 48%,rgba(0,0,0,.18)),linear-gradient(90deg,var(--b),color-mix(in oklab,var(--b) 70%,#fff));box-shadow:0 0 10px color-mix(in oklab,var(--b) 45%,transparent)}
+.nuc .cx[aria-checked=true]::before{background:linear-gradient(160deg,#12b981,#067a51);border-color:#067a51;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+
+/* mes a mes */
+.nuc .mm{display:flex;align-items:flex-end;justify-content:space-around;gap:10px;height:150px;padding:6px 0 4px}
+.nuc .mm>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
+.nuc .mm p{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:5px;min-height:0}
+.nuc .mm i{width:min(24px,38%);min-height:4px;border-radius:9px 9px 4px 4px;--b:var(--esmeralda);background:linear-gradient(90deg,rgba(255,255,255,.4),transparent 45%,rgba(0,0,0,.22)),linear-gradient(color-mix(in oklab,var(--b) 70%,#fff),var(--b));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 10px -4px color-mix(in oklab,var(--b) 60%,transparent)}
+.nuc .mm i+i,.nuc .ley span+span::before{--b:var(--fuego)}
+.nuc .ley{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-bottom:4px}.nuc .ley span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:4px;--b:var(--esmeralda);background:var(--b);margin-right:6px}
+
+/* barra de abajo */
+#pie nav{border-radius:28px;background:linear-gradient(#fff,#f1f5fc);box-shadow:inset 0 1px 0 #fff,0 10px 28px -8px rgba(24,39,84,.35)}html.dark #pie nav{background:linear-gradient(#222635,#151822);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 10px 28px -8px #000}
+#pie nav .on svg{color:#fff;width:46px;height:30px;padding:4px 0;border-radius:12px}
+#pie .mas{--m:var(--lima);color:#141517;background:linear-gradient(112deg,transparent 20%,rgba(255,255,255,.6) 36%,transparent 55%),linear-gradient(165deg,#e2ff6b,#c0ec2b 45%,#86b000);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 16px -6px rgba(134,176,0,.8)}
+#fab{--m:#1b2033;background:linear-gradient(112deg,transparent 20%,rgba(255,255,255,.22) 36%,transparent 55%),linear-gradient(165deg,#3b4258,#151926 50%,#05070c)}
+dialog.nuc{background:linear-gradient(var(--card),var(--soft))}
+/* ajustes: botones del «+» y botones negros de Agentes, Notas y Ajustes */
+.nuc .gi button:not(#x){background:linear-gradient(112deg,transparent 18%,rgba(255,255,255,.2) 33%,rgba(255,255,255,.03) 41%,transparent 56%),radial-gradient(85% 75% at 50% 112%,color-mix(in oklab,var(--m) 74%,#fff) 0,transparent 100%),linear-gradient(165deg,color-mix(in oklab,var(--m) 90%,#fff),var(--m) 36%,color-mix(in oklab,var(--m) 66%,#000))}
+:root,html.dark{--btn:#1c50e8;--btn-tx:#fff;--btnt:#fff}
+#app main:not(.nuc) :is(.btn,.ok,.chips button.on,.voces button.on){background:linear-gradient(112deg,transparent 20%,rgba(255,255,255,.2) 34%,transparent 56%),linear-gradient(165deg,#3f6ff5,#1c50e8 40%,#12349b);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 16px -8px rgba(28,80,232,.7)}

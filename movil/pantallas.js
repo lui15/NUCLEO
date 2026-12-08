@@ -11,7 +11,8 @@ const E = { mes: mesAct(), cart: null, abierto: new Set() };
 const G = { t: 'gasto', v: '', cat: 'Comida', cta: 'Efectivo' };
 
 // ---------- piezas ----------
-const card = (ico, t, h, x = '', id = '') => `<section class="card"${id ? ` id="${id}"` : ''}><div class="ch"><h2><span class="ci">${I(ico)}</span>${esc(t)}</h2>${x}</div><div class="lista">${h}</div></section>`;
+const COL_ICO = { bell: '#cf1230', calendario: '#c21593', informe: '#6a26e0', equipo: '#08788f', trabajos: '#1c50e8', solicitudes: '#067a51', tarea: '#067a51', dinero: '#1c50e8', archivo: '#b0610a', ahorro: '#067a51', meta: '#d8430b', proyectos: '#08788f' };
+const card = (ico, t, h, x = '', id = '') => `<section class="card" style="--c:${COL_ICO[ico] || '#1c50e8'}"${id ? ` id="${id}"` : ''}><div class="ch"><h2><span class="ci">${I(ico)}</span>${esc(t)}</h2>${x}</div><div class="lista">${h}</div></section>`;
 const fila = ({ ini = '', t, s = '', r = '', hj = '', href = '', c = '' }) => { const tag = href ? 'a' : hj ? 'button' : 'div'; return `<${tag} class="f"${c ? ` style="--c:${c}"` : ''}${href ? ` href="${href}"` : hj ? ` data-hj="${esc(hj)}"` : ''}>${ini}<span class="t"><b>${esc(t)}</b><span>${esc(s)}</span></span>${r ? `<span class="r num">${r}</span>` : ''}</${tag}>`; };
 const av = (t) => `<span class="av">${esc(t)}</span>`;
 const dia = (s) => { const [d, m] = fechaDM(s).replace('.', '').split(' '); return `<span class="dia"><b>${d}</b>${m}</span>`; };
@@ -74,7 +75,7 @@ function vNegocio() {
 }
 
 // ---------- MI DINERO ----------
-const FONDO = { Santander: '#d81f26,#8f0c12', Imagin: '#0e7c86,#07454d', Efectivo: '#2f7d4f,#14452a', Ahorro: '#5b4bc4,#2d2373' };
+const METAL = { Santander: '#cf1230', Imagin: '#08788f', Efectivo: '#067a51', Ahorro: '#6a26e0' };
 const tic = (L) => `<div class="tic" aria-hidden="true">${[...L].sort((a, b) => Number(b.ok) - Number(a.ok)).map((x) => `<i class="${x.ok ? 'si' : ''}"></i>`).join('')}</div>`;
 const MARCA = ['fijo', 'var', 'nomina', 'deuda']; // casa y adelantos los da el banco: no se marcan a mano
 const pagoFila = (l, x) => `<div class="f ${x.ok ? 'hecho' : ''}">${MARCA.includes(x.k) ? `<button class="cx" role="checkbox" aria-checked="${!!x.ok}" aria-label="${esc(x.nombre)}" data-cx="${l}|${x.k}|${esc(x.id)}"></button>` : '<span class="cx no" aria-hidden="true"></span>'}<span class="t"><b>${esc(x.nombre)}</b><span>${x.tarde ? '<em class="dn">Atrasado · </em>' : ''}${esc(x.sub || '')}</span></span><span class="r num">${eur(x.imp)}</span></div>`;
@@ -83,12 +84,16 @@ function listaPagos(l, L, txt) {
   return (no.map((x) => pagoFila(l, x)).join('') || vacio(l === 'sale' ? 'Todo pagado este mes.' : 'Todo cobrado este mes.')) + (si.length ? `<details data-det="${l}"${E.abierto.has(l) ? ' open' : ''}><summary>${txt} (${si.length}) · ${eur(suma(si))}</summary>${si.map((x) => pagoFila(l, x)).join('')}</details>` : '');
 }
 function cartera(L) {
-  const est = (c, i) => `style="background:linear-gradient(135deg,${FONDO[c.k]});view-transition-name:cta${i}"`, mc = mesNom(mesAct()).slice(0, 3);
+  const est = (c, i) => `style="--c:${METAL[c.k]};view-transition-name:cta${i}"`, mc = mesNom(mesAct()).slice(0, 3);
   const cara = (c) => `<span class="cab2"><span>${c.k}</span><b class="num">${c.saldo === null ? '—' : eur(c.saldo)}</b></span><span class="nu">${esc(c.nota)}</span><span class="mv"><span>Entró en ${mc}.<em class="num">${eur(c.ent)}</em></span><span>Salió en ${mc}.<em class="num">${eur(c.sal)}</em></span></span>`;
   if (E.cart === null) return `<div class="pila" id="pila">${L.map((c, i) => `<button class="cta" ${est(c, i)} data-cart="${i}" aria-label="Abrir ${c.k}, ${c.saldo === null ? 'sin saldo' : eur(c.saldo)}">${cara(c)}</button>`).join('')}</div>`;
   return `<div><div class="cuentas" id="carr" tabindex="0" aria-label="Mis tarjetas, desliza">${L.map((c, i) => `<article class="cta" ${est(c, i)}>${cara(c)}<div class="bl${c.k === 'Ahorro' ? ' tres' : ''}">${c.k === 'Ahorro' ? '<button data-hj="aho:Apartar">Apartar</button><button data-hj="aho:Sacar">Sacar</button>' : ''}<button data-hj="movs:${c.k}">Movimientos</button></div></article>`).join('')}</div><div class="punt" aria-hidden="true">${L.map((c, i) => `<i class="${i === E.cart ? 'on' : ''}"></i>`).join('')}</div></div>`;
 }
 const movFila = (m) => fila({ ini: dia(m.fecha), t: m.nombre, s: [m.sub, m.cta === 'Otro' ? '' : m.cta].filter(Boolean).join(' · '), r: signo(m.imp) + (m.duda ? '<br><span class="p av2">¿Qué fue?</span>' : '') });
+function mesBarras(L) {
+  const top = Math.max(1, ...L.flatMap((x) => [x.rec, x.gas])), alto = (v) => Math.round((v / top) * 100);
+  return `<div class="ley"><span>Ingresos</span><span>Gastos</span></div><div class="mm" aria-hidden="true">${[...L].reverse().map((x) => `<div><p><i style="height:${alto(x.rec)}%"></i><i style="height:${alto(x.gas)}%"></i></p>${cap(mesNom(x.m).slice(0, 3))}</div>`).join('')}</div>`;
+}
 function vDinero() {
   if (!N.ok) return cargando();
   if (!N.fin) return fallo('dinero') || vacio('No hay datos de dinero.');
@@ -111,7 +116,7 @@ function vDinero() {
   ${card('informe', 'Gasto del día a día', presupuestos(m).map((b) => `<div class="ch pre"><span>${esc(b.nombre)}</span><b class="num${b.usado > b.tope ? ' dn' : ''}">${eur(b.usado)} de ${eur(b.tope)}</b></div>${barra(b.tope ? (b.usado / b.tope) * 100 : 0)}`).join('') || vacio('Sin límites puestos.'))}
   ${inv.length ? card('meta', 'Inversiones', inv.slice(0, 4).map((x) => fila({ ini: x.fecha ? dia(x.fecha) : '', t: x.concepto || 'Inversión', s: x.categoria || '', r: eur(x.importe ?? x.monto) })).join('')) : ''}
   ${card('proyectos', 'De dónde entra y a dónde va', dt('Nómina', pm.nomina) + dt('Te pagaron lo que te debían', pm.cob) + dt('Otros ingresos', r2(pm.varC + pm.ingF)) + dt('Gastos fijos', -pm.fijP) + dt('Comida, ocio y demás', -pm.extP) + dt('Apartado al ahorro', -pm.ahoMes) || vacio('Nada todavía este mes.'))}
-  ${meses.length ? card('calendario', 'Mes a mes', meses.map((x) => fila({ t: mesLabel(x.m), s: `Ingresos ${eur(x.rec)} · gastos ${eur(x.gas)}`, r: signo(r2(x.rec - x.gas)) })).join('')) : ''}`;
+  ${meses.length ? card('calendario', 'Mes a mes', mesBarras(meses) + meses.map((x) => fila({ t: mesLabel(x.m), s: `Ingresos ${eur(x.rec)} · gastos ${eur(x.gas)}`, r: signo(r2(x.rec - x.gas)) })).join('')) : ''}`;
 }
 
 // ---------- MÁS ----------
