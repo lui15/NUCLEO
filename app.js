@@ -1225,6 +1225,145 @@ function vProyectos() {
   <div class="mt">${card('Invertido por proyecto', 'Lo apuntado en Inversiones con un proyecto asignado', hbars(conInv))}</div>`;
 }
 
+function vInforme() {
+  const em = empresaMes(MES_ACT);
+  const P = personalMes(MES_ACT);
+  const w7 = websResumen(7);
+  const A = anunciosDatos();
+
+  // 1. Tramo: trabajos hoy, próximos y gastos
+  const trabHoy = (D.jobs || []).filter((j) => j.job_date === HOYS && j.status !== 'cancelado');
+  const visitasHoy = (D.eventos || []).filter((e) => e.categoria === 'visita' && ocurre(e, HOYS));
+  const proxJobs = (D.jobs || []).filter((j) => j.job_date > HOYS && ['confirmado', 'en_curso'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date) || (a.start_time || '').localeCompare(b.start_time || ''));
+  const proxTotal = r2(proxJobs.reduce((s, j) => s + previstoJob(j), 0));
+  const metaObj = n(D.metas?.[MES_ACT]?.objetivo);
+  const metaPct = metaObj ? pct(em.ing, metaObj) : 0;
+  const metaConPrevPct = metaObj ? pct(em.ing + proxTotal, metaObj) : 0;
+  const empGastos = Object.entries(em.porTipo).map(([k, val]) => ({ label: `${GASTO[k] || cap(k)} (${em.gas ? Math.round(pct(val, em.gas)) : 0} %)`, val, col: COL_GASTO[k] || '--s8' })).sort((a, b) => b.val - a.val);
+  const serieTramo7 = Array.from({ length: 7 }, (_, i) => { const d = dAdd(HOYS, i - 6); return (D.jobs || []).filter((j) => j.job_date === d && j.status === 'finalizado').reduce((s, j) => s + ingresoJob(j), 0); });
+
+  // 2. Finanzas personales y ahorros
+  const fijosSinMarcar = P ? fijosMes(MES_ACT, P.pag).filter((f) => typeof P.pag[f.id] !== 'number') : [];
+  const fijosPagPct = P && P.fijT ? Math.round(pct(P.fijP, P.fijT)) : 0;
+  const gasVsRecPct = P && P.rec ? Math.round(pct(P.gas, P.rec)) : 0;
+  const ahoPct = P && P.obj ? Math.round(pct(P.ahoMes, P.obj)) : 0;
+  const ultSaldo = (b) => (D.banco?.importes || []).find((x) => x.banco === b);
+  const segFin = P ? [
+    { label: 'Fijos pagados', val: P.fijP, col: '--s7' },
+    { label: 'Gastos extra', val: P.extP, col: '--s2' },
+    { label: 'Ahorro (hucha)', val: Math.max(0, P.ahoMes), col: '--s4' },
+  ] : [];
+  const deudasAct = (P?.deudas || []).filter((d) => d.pend > 0);
+  const serieFin7 = Array.from({ length: 7 }, (_, i) => { const d = dAdd(HOYS, i - 6); return (D.fin?.movs || []).filter((x) => x.fecha === d && x.tipo !== 'extra').reduce((s, x) => s + n(x.monto), 0); });
+
+  // 3. Webs y solicitudes
+  const reqs = D.requests || [];
+  const solHoy = reqs.filter((r) => (r.created_at || '').startsWith(HOYS)).length;
+  const solPend = reqs.filter((r) => !r.reviewed_at).length;
+  const reqPorWeb = [['armamuebles', 'ArmaMuebles', '--c-arma'], ['obralocalmadrid', 'ObraLocal', '--c-obra'], ['mudanzas360', 'Mudanzas360', '--c-mud']].map(([k, label, col]) => ({ label, val: reqs.filter((r) => r.source === k).length, col }));
+  const convWeb7 = w7.sitios.map((s) => ({ label: s.nombre, val: s.conv, col: s.col }));
+  const impWeb7 = w7.sitios.map((s) => ({ label: `${s.nombre} (${w7.sitios.reduce((t, x) => t + x.imp, 0) ? Math.round(pct(s.imp, w7.sitios.reduce((t, x) => t + x.imp, 0))) : 0} %)`, val: s.imp, col: s.col }));
+  const serieConv7 = w7.dias.map((d) => D.metrics.filter((m) => m.fecha === d).reduce((s, m) => s + n(m.conversiones), 0));
+
+  // 4. Anuncios (Google Ads y Meta Ads)
+  const gCuentas = A.ok ? A.cuentas.filter((c) => c.plataforma === 'google') : [];
+  const mCuentas = A.ok ? A.cuentas.filter((c) => c.plataforma === 'meta') : [];
+  const gCamp = A.ok ? A.campanas.filter((c) => c.plataforma === 'google') : [];
+  const mCamp = A.ok ? A.campanas.filter((c) => c.plataforma === 'meta') : [];
+  const gBarras = gCuentas.map((cu) => {
+    const L = gCamp.filter((c) => c.cuenta_id === cu.cuenta_id);
+    const g = r2(L.reduce((s, c) => s + c.t.gasto, 0));
+    const p = A.tot.gasto ? Math.round(pct(g, A.tot.gasto)) : 0;
+    return { label: `${NEG_AN[cu.negocio] || cu.nombre} (${p} %)`, val: g, col: { armamuebles: '--c-arma', mudanzas360: '--c-mud', obralocal: '--c-obra' }[cu.negocio] || '--s1' };
+  });
+  const serieAds7 = Array.from({ length: 7 }, (_, i) => { const d = dAdd(HOYS, i - 6); return (D.anun?.filas || []).filter((x) => x.fecha === d).reduce((s, x) => s + n(x.gasto), 0); });
+  const faltaGoogle = [];
+  if (!A.ok) faltaGoogle.push('Conectar las cuentas de Google Ads con Núcleo.');
+  else {
+    if (A.tot.gasto > 0 && A.tot.cont === 0) faltaGoogle.push('Medir contactos: las campañas marcan 0 conversiones (faltan formularios, WhatsApp y llamadas).');
+    gCuentas.forEach((cu) => { const im = gCamp.filter((c) => c.cuenta_id === cu.cuenta_id).reduce((s, c) => s + c.t.impr, 0); if (im < 10) faltaGoogle.push(`${NEG_AN[cu.negocio] || cu.nombre} casi no se muestra (${im} impresiones): revisar pujas o palabras clave.`); });
+    if (!A.ult || A.ult.slice(0, 10) < HOYS) faltaGoogle.push('Automatizar la carga diaria: aún no hay datos de hoy.');
+    faltaGoogle.push('Vincular las cuentas en Webby y decidir si activas Servicios Locales (5 €/día).');
+  }
+  const faltaMeta = [];
+  if (!mCamp.length) faltaMeta.push('No hay ninguna campaña creada ni activa (0 € gastados).');
+  if (mCuentas.some((c) => !c.negocio)) faltaMeta.push('Asignar la cuenta de Meta a tus negocios.');
+  faltaMeta.push('Preparar creatividades (vídeos/fotos) y medición de clics a WhatsApp o web antes de invertir.');
+  faltaMeta.push('Completar la conexión de Meta para los avisos automáticos por WhatsApp de Tramo.');
+
+  return `${srcErr('tramo', 'finanzas', 'webby', 'solicitudes')}${head('Informe diario', `${cap(fechaL(HOYS))} · resumen en directo de todo tu negocio y finanzas`, '<button class="btn2" data-act="reintentar">↻ Actualizar</button>')}
+  <div class="grid g4">
+    ${kpi('kc', '🚚', 'Tramo hoy', `${trabHoy.length} ${trabHoy.length === 1 ? 'trabajo' : 'trabajos'}`, `${proxJobs.length} próximos · ${eur(proxTotal)}`, serieTramo7)}
+    ${kpi('kg', '💰', 'Mi dinero (mes)', P ? eur(P.rec) : '—', P ? `gastado ${eur(P.gas)} (${gasVsRecPct} %)` : 'Sin datos', serieFin7)}
+    ${kpi('ka', '📩', 'Solicitudes web', `${solHoy} hoy`, `${solPend} sin revisar · ${reqs.length} total`, serieConv7)}
+    ${kpi('kv', '📣', `Anuncios (${mesCorto(MES_ACT)})`, A.ok ? eur(A.tot.gasto) : '—', A.ok ? `${A.tot.clics} clics · ${r2(A.tot.cont)} contactos` : 'Sin conectar', serieAds7)}
+  </div>
+
+  <div class="inf-sec"><span>1 · Tramo</span><a href="#trabajos" class="sm">Abrir Trabajos →</a></div>
+  <div class="grid g2">
+    ${card('Trabajos de hoy y próximos', `${trabHoy.length} hoy · ${proxJobs.length} confirmados`, `
+      <div class="inf-box">${trabHoy.length ? trabHoy.map((j) => `<div class="item"><span class="ico">${ICO_JOB[j.job_type] || '🔧'}</span><div class="grow"><b class="sm">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name)}</b><div class="xs mut">${esc(hora(j.start_time) || 'Sin hora')} · ${esc(lugar(j))}</div></div><b class="num sm">${eur(previstoJob(j))}</b></div>`).join('') : '<div class="sm mut">Hoy no hay trabajos en Tramo.</div>'}
+      ${visitasHoy.length ? `<div class="xs mut" style="margin-top:6px">Visitas hoy: ${visitasHoy.map((v) => `${esc(hora(v.hora_ini))} ${esc(v.titulo)}`).join(' · ')}</div>` : ''}</div>
+      <div class="list" style="margin-top:10px">${proxJobs.slice(0, 5).map((j) => `<div class="item"><span class="ico">${ICO_JOB[j.job_type] || '🚚'}</span><div class="grow"><b class="sm">${esc(fecha(j.job_date))}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''} · ${esc(j.client_name)}</b><div class="xs mut">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(lugar(j))}</div></div><b class="num sm">${eur(previstoJob(j))}</b></div>`).join('') || '<div class="empty">Sin próximos trabajos confirmados.</div>'}</div>
+    `)}
+    ${card(`Meta y gastos de ${mesCorto(MES_ACT)}`, `${em.nFin} finalizados · margen ${eur(em.margen)}`, `
+      <div class="inf-anillo">
+        ${anillo(metaPct, `${Math.round(metaPct)} %`, metaObj ? `de ${eur(metaObj)}` : 'Sin meta', '--c-mud', 132)}
+        <div class="grow">
+          <div class="inf-dato"><span>Ingresos cerrados</span><b class="num">${eur(em.ing)}</b></div>
+          <div class="inf-dato"><span>Confirmados próximos</span><b class="num">${eur(proxTotal)} <span class="xs mut">(${Math.round(metaConPrevPct)} % meta)</span></b></div>
+          <div class="inf-dato"><span>Gastos apuntados</span><b class="num">${eur(em.gas)}</b></div>
+          <div class="inf-dato"><span>Margen parcial</span><b class="num ${em.margen >= 0 ? 'pos' : 'neg'}">${eur(em.margen)}</b></div>
+        </div>
+      </div>
+      <div style="margin-top:14px">${empGastos.length ? hbars(empGastos) : '<div class="xs mut">Sin gastos apuntados este mes.</div>'}</div>
+    `)}
+  </div>
+
+  <div class="inf-sec"><span>2 · Finanzas personales y ahorros</span><a href="#finanzas" class="sm">Abrir Mi dinero →</a></div>
+  <div class="grid g2">
+    ${card(`Reparto de ${mesCorto(MES_ACT)} y ahorros`, P ? `Recibido ${eur(P.rec)} · fijos pagados ${fijosPagPct} %` : '', P ? `
+      ${donut(segFin, `${gasVsRecPct} %`, 'gastado s/ ingreso', { money: true })}
+      <div class="inf-box" style="margin-top:12px">
+        <div class="row between sm"><span>🐷 Ahorro este mes (objetivo ${eur(P.obj)})</span><b class="num pos">${eur(P.ahoMes)} · ${ahoPct} %</b></div>
+        <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, Math.max(0, ahoPct))}%;background:var(--s4)"></i></div>
+        <div class="row between xs mut" style="margin-top:8px"><span>Bancos: ${['Santander', 'Imagin'].map((b) => { const u = ultSaldo(b); return `${b} ${u ? eur(u.saldo_final) : '—'}`; }).join(' · ')}</span><span>Hucha total: <b>${eur(P.ahoTotal)}</b></span></div>
+      </div>
+    ` : '<div class="empty">Sin datos de finanzas.</div>')}
+    ${card('Fijos pendientes y te deben', P ? `Faltan ${fijosSinMarcar.length} partidas · te deben ${eur(P.debenT)}` : '', P ? `
+      <div class="list">${fijosSinMarcar.length ? fijosSinMarcar.map((f) => `<div class="item"><span class="ico">📌</span><div class="grow"><b class="sm">${esc(f.nombre)}</b><div class="xs mut">${P.fijT ? Math.round(pct(f.monto, P.fijT)) : 0} % del total de fijos</div></div><b class="num sm">${eur(f.monto)}</b></div>`).join('') : '<div class="sm pos">Todos los fijos del mes están marcados.</div>'}</div>
+      <div class="inf-subh">Te deben (${eur(P.debenT)})</div>
+      ${deudasAct.length ? hbars(deudasAct.map((d) => ({ label: `${d.nombre} (${d.total ? Math.round(pct(d.pend, d.total)) : 0} % pend.)`, val: d.pend, col: '--s5' }))) : '<div class="xs mut">Nadie te debe dinero ahora mismo.</div>'}
+    ` : '<div class="empty">Sin datos.</div>')}
+  </div>
+
+  <div class="inf-sec"><span>3 · Webs y solicitudes</span><a href="#webs" class="sm">Abrir Webs →</a></div>
+  <div class="grid g2">
+    ${card('Visibilidad y contactos (7 días)', w7.max ? `Datos hasta el ${esc(fecha(w7.max))}` : 'Sin datos', w7.sitios.length ? `
+      ${hbars(impWeb7, { money: false })}
+      <div class="inf-subh">Contactos GA4 (últimos 7 días)</div>
+      ${apilada(convWeb7)}
+      <div class="list" style="margin-top:10px">${w7.sitios.map((s) => `<div class="item"><span class="dot" style="background:var(${s.col})"></span><div class="grow"><b class="sm">${esc(s.nombre)}</b><div class="xs mut">${nf(s.clics)} clics · ${nf(s.usuarios)} visitantes · pos. ${s.pos ? s.pos.toFixed(0) : '—'}</div></div>${cambio(s.imp, s.impPrev)}</div>`).join('')}</div>
+    ` : '<div class="empty">Sin datos de webs.</div>')}
+    ${card('Solicitudes de las webs', `${solHoy} hoy · ${solPend} sin revisar · ${reqs.length} total`, `
+      ${apilada(reqPorWeb)}
+      <div class="list" style="margin-top:12px">${reqs.slice(0, 4).map((r) => `<div class="item"><span class="ico">${r.reviewed_at ? '✅' : '🆕'}</span><div class="grow"><b class="sm">${esc(r.name)} · ${esc(WEB[r.source] || r.source)}</b><div class="xs mut">${esc(r.service || '')} · ${esc(fechaCorta(r.created_at))}</div></div><span class="pill ${r.reviewed_at ? 'est-bien' : 'est-atencion'}">${r.reviewed_at ? 'Revisada' : 'Pendiente'}</span></div>`).join('') || '<div class="empty">Sin solicitudes todavía.</div>'}</div>
+    `)}
+  </div>
+
+  <div class="inf-sec"><span>4 · Qué falta en anuncios (Google Ads y Meta Ads)</span><a href="#anuncios" class="sm">Abrir Anuncios →</a></div>
+  <div class="grid g2">
+    ${card('Google Ads', A.ok ? `Gastado ${eur(A.tot.gasto)} · ${A.tot.clics} clics · ${r2(A.tot.cont)} contactos` : 'Sin conectar', `
+      ${gBarras.length ? hbars(gBarras) : '<div class="xs mut">Sin gasto en Google Ads.</div>'}
+      <ul class="inf-chk">${faltaGoogle.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    `)}
+    ${card('Meta Ads (Facebook e Instagram)', `${mCamp.length} campañas activas`, `
+      <div class="inf-box"><div class="row between sm"><span>Estado de la cuenta</span><span class="pill ${mCamp.length ? 'est-bien' : 'est-atencion'}">${mCamp.length ? 'Con campañas' : 'Sin campañas activas'}</span></div></div>
+      <ul class="inf-chk">${faltaMeta.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    `)}
+  </div>`;
+}
+
 // ---------- banco (Enable Banking, solo lectura) ----------
 const URL_BANCO_FN = `${TRAMO.url}/functions/v1/banco`;
 const DEST_B = { personal: '🛒 Gasto del día a día', fijo: '📌 Uno de mis pagos fijos', casa: '🏠 Casa (lo que te pasan tus hermanos para pagarla)', cobro: '🤝 Me devolvieron un préstamo', adelanto: '👵 Pago por otra persona (me lo devuelve)', empresa: '🏗️ Empresa', inversion: '📈 Inversión', ingreso: '💶 Ingreso', nomina: '💼 Nómina', transferencia: '🔁 Entre mis cuentas', ignorar: '🙈 Ignorar' };
@@ -4664,7 +4803,7 @@ function vAvisosAg() {
   ${L.length ? porAg.map((ag) => `<section class="card mt"><h2>${ICO_AG[agentePorNombre(ag)?.clave] || '🤖'} ${esc(ag)}</h2><div class="list" style="margin-top:8px">${L.filter((x) => x.agente === ag).slice(0, 8).map((x) => `<div class="item" style="align-items:flex-start"><span class="ico">${x.nivel === 'urgente' ? '🔴' : x.nivel === 'atencion' ? '🟠' : '🔵'}</span><div class="grow"><b class="sm">${esc(x.titulo)}${x.leido ? '' : ' <span class="pill est-test">nuevo</span>'}</b>${x.texto ? `<div class="sm">${esc(x.texto)}</div>` : ''}<div class="xs mut">${esc(fechaHora(x.created_at))}${x.area ? ' · ' + esc(x.area) : ''}${x.fuente ? ' · ' + esc(x.fuente) : ''}</div></div></div>`).join('')}</div></section>`).join('') : '<section class="card"><div class="empty">Aún no hay avisos. Cada agente deja los suyos en su turno.</div></section>'}`;
 }
 // ================= render y rutas =================
-const VISTAS = { 'empresa-dinero': vEmpresaDinero, anuncios: vAnuncios, inicio: vInicio, calendario: vCalendario, cerebro: vCerebro, trabajos: vTrabajos, solicitudes: vSolicitudes, clientes: vSolicitudes, equipo: vEquipo, webs: vWebs, proyectos: vProyectos, finanzas: vFinanzasHub, banco: vBanco, inversiones: vInversiones, agentes: vAgentes, torre: vTorre, directora: vDirectora, propuestas: vPropuestas, mejoras: vMejoras };
+const VISTAS = { 'empresa-dinero': vEmpresaDinero, anuncios: vAnuncios, inicio: vInicio, informe: vInforme, 'informe-diario': vInforme, calendario: vCalendario, cerebro: vCerebro, trabajos: vTrabajos, solicitudes: vSolicitudes, clientes: vSolicitudes, equipo: vEquipo, webs: vWebs, proyectos: vProyectos, finanzas: vFinanzasHub, banco: vBanco, inversiones: vInversiones, agentes: vAgentes, torre: vTorre, directora: vDirectora, propuestas: vPropuestas, mejoras: vMejoras };
 let vistaPintada = null;
 function globo(id, n, titulo) { const el = $(id); if (!el) return; el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = titulo || ''; }
 function insignia(id, clave, aqui, ids, titulo) {

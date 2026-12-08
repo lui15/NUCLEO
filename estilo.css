@@ -2314,3 +2314,12 @@ html.dark .mas-g a.on{background:#FFFFFF;color:#141517}
   .topbar>*,.row>*{min-width:0;max-width:100%}
   .tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
+
+/* Informe diario */
+.inf-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 2px 10px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--mut)}
+.inf-box{background:var(--soft);border-radius:14px;padding:12px 14px}
+.inf-anillo{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.inf-dato{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.inf-dato:last-child{border-bottom:0}
+.inf-subh{margin:16px 0 8px;font-size:12.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.inf-chk{margin:14px 0 0;padding-left:18px;display:grid;gap:8px;font-size:13.5px;line-height:1.45;color:var(--ink)}
