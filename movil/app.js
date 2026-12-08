@@ -6,6 +6,8 @@ import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
+import { conectar, cargar } from './datos.js';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja } from './pantallas.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -184,7 +186,7 @@ async function subir(files) {
 }
 
 // ================= vistas =================
-let view = 'hablar';
+let view = 'inicio';
 function vHablar() {
   return `<section class="gem">
     <div class="hilo" id="hilo">${hiloHTML()}</div>
@@ -280,16 +282,28 @@ function vAjustes() {
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     <p class="sm mut">Trabajos nuevos, solicitudes de las webs y documentos: en Núcleo del ordenador.</p></section>`;
 }
-const VISTAS = { hablar: [vHablar, 'Nova'], avisos: [vAvisos, 'Avisos'], notas: [vNotas, 'Notas'], ajustes: [vAjustes, 'Ajustes'] };
+const VISTAS = { ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
+let pintada = '';
 function pintar() {
-  $('main').innerHTML = VISTAS[view][0](); $('cabTit').textContent = VISTAS[view][1];
+  const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view];
+  m.className = nuc ? 'nuc' + (nueva ? ' entra' : '') : '';
+  m.innerHTML = VISTAS[view][0](); m.scrollTop = nuc && !nueva ? y : 0;
+  const pag = m.querySelector('.pag'); if (pag && !nueva) pag.scrollTop = yPag;
+  pintada = view;
   document.body.dataset.vista = view;
+  document.documentElement.style.setProperty('--c', CO[view]);
   globoAv();
-  document.querySelectorAll('.cajon-panel a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + view));
   if (view === 'hablar') { pintarEstado(); principal(); }
   if (view === 'ajustes') sb.auth.getUser().then(({ data }) => { const q = $('quien'); if (q) q.textContent = data.user?.email || ''; });
 }
-const globoAv = () => { const n = pendientes(); $('bAv').hidden = !n; $('bAv').textContent = n > 99 ? '99+' : n; };
+// Cabecera y barra de abajo, con sus globos
+const ICO_V = { hablar: 'nova', avisos: 'agentes', notas: 'nota' };
+function globoAv() {
+  const av = pendientes(), globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
+  $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(ICO_V[view] || view)}</span><span class="cab-tit">${VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#avisos" aria-label="Avisos de los agentes: ${av}">${IC('bell')}${globo(av)}</a>`;
+  const b = PANTALLAS[view] ? view : 'mas';
+  $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''}>${IC(x[0])}${x[1]}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
+}
 // Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
 const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
 const FILTRO = { todo: 'todo', prop: 'prop', av: 'av', inf: 'inf', resp: 'resp', propuestas: 'prop', avisos: 'av', informes: 'inf', respuestas: 'resp' };
@@ -299,7 +313,7 @@ function ruta() {
   const autoVoz = v === 'voz' || params.get('voz') === '1';
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
-  view = VISTAS[v] ? v : 'hablar'; $('cajon').hidden = true; if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); if (view === 'avisos') leerCampanaPagina();
+  view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
     if (!directora.enVoz) { directora.empezarVoz(); pintarEstado(); }
@@ -323,10 +337,25 @@ async function cargarAvisos() {
   if (view !== 'hablar') pintar(); else globoAv();
 }
 
+// ================= datos de las pantallas nuevas =================
+conectar(sb);
+let refrescado = 0;
+async function refrescar() {
+  if (Date.now() - refrescado < 30000) return; // como mucho, cada medio minuto
+  refrescado = Date.now();
+  await cargar();
+  if (PANTALLAS[view]) pintar(); else globoAv();
+}
+iniciar({
+  toast, pintar, notas: () => cargarAvisos(),
+  porDecidir: () => D.opps.length,
+  agentes: () => pendientesAgentes(datosAg()).sort(ordenAg).map((i) => ({ k: i.k, titulo: i.titulo || 'Sin título', icono: agenteDe(i.agente).i, sub: `${agenteDe(i.agente).n} · ${TIPO_AG[i.tipo][0].replace(/^\S+ /, '')}` })),
+});
+
 // ================= eventos =================
 document.addEventListener('click', async (e) => {
-  const el = e.target.closest('button, .cajon'); if (!el) return;
-  if (el.id === 'cajon' && e.target === el) { el.hidden = true; return; }
+  const el = e.target.closest('button'); if (!el) return;
+  if ('nova' in el.dataset) { if (view !== 'hablar') location.hash = '#hablar'; directora.empezarVoz(); return pintarEstado(); }
   const a = el.dataset.a;
   if (a === 'mas') return $('archivo').click();
   if (a === 'dictar') return dictar();
@@ -337,13 +366,12 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.sug) return enviar(el.dataset.sug);
   if (el.dataset.acc === 'si') { const r = await guardarAcciones(); DIR.msgs.push({ rol: 'ella', texto: r.every((x) => x.ok) ? 'Hecho, guardado.' : 'No he podido guardarlo todo.' }); return pintarHilo(); }
   if (el.dataset.acc === 'no') { ACC = []; return pintarHilo(); }
-  if (el.dataset.act === 'menu') { $('cajon').hidden = false; return; }
   if (el.dataset.act === 'nueva') { directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
   if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut(); location.reload(); return; }
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
   if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
   if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
-  if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0c0c0f' : '#ebebee'); return pintar(); }
+  if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0c0c0f' : '#f4f5f7'); return pintar(); }
   if (el.dataset.abrir) {
     abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir;
     const i = abierto && bandejaAgentes(datosAg()).find((x) => x.k === abierto); if (i) verAg(i);
@@ -392,9 +420,9 @@ document.addEventListener('submit', async (e) => {
   }
 });
 addEventListener('hashchange', ruta);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) { cargarAvisos(); WIDGET?.actualizar?.().catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) { cargarAvisos(); refrescar(); WIDGET?.actualizar?.().catch(() => {}); } });
 // Botón «atrás» de Android: cierra la voz o el menú antes de salir
-window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (!$('cajon').hidden) $('cajon').hidden = true; else if (view !== 'hablar') location.hash = '#hablar'; else window.Capacitor.Plugins.App.exitApp(); });
+window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (hojaAbierta()) cerrarHoja(); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
 
 async function arrancar() {
   const { data } = await sb.auth.getSession();
@@ -402,7 +430,7 @@ async function arrancar() {
   const { data: dueno } = await sb.rpc('es_dueno_finanzas');
   if (!dueno) { await sb.auth.signOut(); $('login').hidden = false; $('lErr').textContent = 'Este asistente es solo para Luis.'; return; }
   $('login').hidden = true; $('app').hidden = false;
-  ruta(); cargarAvisos(); prepararWidget();
+  ruta(); if (view === 'hablar') cargarAvisos(); prepararWidget();
 }
 // (4-12) Widget de la pantalla de inicio: la primera vez pide una clave propia del widget (no usa tu sesión) y se la da a Android
 // Sin @capacitor/core no hay registerPlugin: se llama al plugin nativo directamente con nativePromise

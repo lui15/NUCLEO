@@ -12,10 +12,10 @@ await build({
   } }],
   platform: 'browser', mainFields: ['browser', 'module', 'main'], conditions: ['browser'],
 });
-for (const f of ['estilo.css', 'icono.svg', 'icono-192.png', 'icono-512.png']) cpSync(`${src}/${f}`, `${out}/${f}`);
+for (const f of ['estilo.css', 'nucleo.css', 'icono.svg', 'icono-192.png', 'icono-512.png']) cpSync(`${src}/${f}`, `${out}/${f}`);
 cpSync('../voz-worklet.js', `${out}/voz-worklet.js`);
 let html = readFileSync(`${src}/index.html`, 'utf8')
   .replace(/<link rel="manifest"[^>]*>\n?/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '')
-  .replace(/app\.js\?v=\d+/, 'app.js').replace(/estilo\.css\?v=\d+/, 'estilo.css');
+  .replace(/app\.js\?v=\d+/, 'app.js').replace(/(estilo|nucleo)\.css\?v=\d+/g, '$1.css');
 writeFileSync(`${out}/index.html`, html);
 console.log('www listo');
