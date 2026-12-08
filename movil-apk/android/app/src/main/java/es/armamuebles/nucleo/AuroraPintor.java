@@ -278,8 +278,8 @@ final class AuroraPintor {
     }
 
     private void movimiento(RectF r, boolean entra) {
-        int tinta = entra ? 0xFF0B1D17 : BLANCO; // verde lo que entra, rojo lo que sale
-        pieza(r, entra ? 0xFFA6EEDB : 0xFFDD4510, entra ? 0xFF5FD6B8 : 0xFFB5360B);
+        int tinta = BLANCO; // verde lo que entra, rojo lo que sale
+        pieza(r, entra ? 0xFF1E9A45 : 0xFFDD4510, entra ? 0xFF0F672D : 0xFFB5360B);
         String v = muestra ? "•••• €" : (entra ? ingresos : gastos), et = entra ? "Ingresos" : "Gastos";
         float pad = 13 * u, aw = r.width() - 2 * pad, h = r.height() / u;
         Paint l = texto(Math.min(13, h * .42f), tinta, 0), n = numero(Math.min(19, h * .56f), tinta);
@@ -307,9 +307,9 @@ final class AuroraPintor {
         dibujarArriba(et, x, y + alto(n) + sep, l);
     }
 
-    /** Próximo trabajo en una tarjeta blanca: qué es y, debajo, cuándo. */
+    /** Próximo trabajo en una tarjeta crema con degradado: qué es y, debajo, cuándo. */
     private void trabajo(RectF r, boolean conCuenta) {
-        pieza(r, BLANCO, 0xFFF6EEE9);
+        pieza(r, 0xFFF8EBD3, 0xFFEBBF85);
         float pad = 9 * u, d = Math.min(34 * u, r.height() - 12 * u);
         RectF ic = new RectF(r.left + pad, r.centerY() - d / 2, r.left + pad + d, r.centerY() + d / 2);
         Paint f = aa();
@@ -325,7 +325,7 @@ final class AuroraPintor {
         // cuántos quedan, en la segunda línea, para que arriba quepa la dirección
         if (conCuenta && t.length >= 3 && pendientes > 1 && !muestra) l2 += "  ·  " + pendientes + " por hacer";
         float h = r.height() / u;
-        Paint a = texto(Math.min(14.5f, h * .37f), 0xFF10172A, 2), b = texto(Math.min(13f, h * .33f), 0xFF566072, 0);
+        Paint a = texto(Math.min(14.5f, h * .37f), 0xFF10172A, 2), b = texto(Math.min(13f, h * .33f), 0xFF54432E, 0);
         float sep = Math.min(7 * u, r.height() * .16f), y = r.centerY() - (alto(a) + sep + alto(b)) / 2;
         dibujarArriba(recorta(l1, a, der - x), x, y, a);
         dibujarArriba(recorta(l2, b, der - x), x, y + alto(a) + sep, b);
