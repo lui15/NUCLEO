@@ -135,18 +135,18 @@ final class AuroraPintor {
                 : (din != null && din.has("falta") && !din.isNull("falta") ? din.optDouble("falta", Double.NaN) : Double.NaN));
         String cobStr = Double.isNaN(porCobrar) ? "—" : NucleoWidget.euros(porCobrar);
         String fijStr = Double.isNaN(fijosMes) ? falta : NucleoWidget.euros(fijosMes);
-        if (!"—".equals(cobStr) && !"—".equals(fijStr)) cobrarFijosTxt = cobStr + " / " + fijStr;
+        if (!"—".equals(cobStr) && !"—".equals(fijStr)) cobrarFijosTxt = "Cobrar " + cobStr + " · Fijos " + fijStr;
         else if (!"—".equals(cobStr)) cobrarFijosTxt = "Cobrar " + cobStr;
         else if (!"—".equals(fijStr)) cobrarFijosTxt = "Fijos " + fijStr;
         else cobrarFijosTxt = "—";
 
-        // 5) Pulso rápido de Webs (Webby — clics de ayer)
+        // 5) Pulso rápido de Webs (Webby — clics de ayer / último día disponible)
         JSONObject wb = d.optJSONObject("webby");
         if (d.has("webby_clics") && !d.isNull("webby_clics")) webbyClics = d.optInt("webby_clics");
         else if (d.has("clics_ayer") && !d.isNull("clics_ayer")) webbyClics = d.optInt("clics_ayer");
         else if (wb != null && wb.has("clics_ayer") && !wb.isNull("clics_ayer")) webbyClics = wb.optInt("clics_ayer");
         else webbyClics = null;
-        webbyTxt = webbyClics == null ? "Sin datos aún" : webbyClics + (webbyClics == 1 ? " clic ayer" : " clics ayer");
+        webbyTxt = webbyClics == null ? "Sin datos" : webbyClics + (webbyClics == 1 ? " clic" : " clics");
 
         Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("Europe/Madrid"));
         if (at > 0) cal.setTimeInMillis(at);
@@ -157,83 +157,39 @@ final class AuroraPintor {
 
     // =================== Los tres tamaños ===================
 
-    /** Grande: cabecera · hero coral · generado/gastado · realizados/pendientes · próxima cita/solicitudes · propuestas/por cobrar · webby · botón Nova.
-     *  Reparto: 2.5 / 8 / 1.5 / 18.5 / 1.5 / 11.5 / 1.5 / 10.5 / 1.5 / 10.5 / 1.5 / 10.5 / 1.5 / 8.5 / 1.5 / 8.5 / 2 = 100. */
+    /** Grande y Mediano comparten el diseño Bento 4×6 (cabecera con Nova + 3 filas amplias y legibles).
+     *  Reparto: 3.5 / 13.5 / 2.5 / 34.5 / 2.5 / 24.5 / 2.5 / 13.0 / 3.5 = 100. */
     Bitmap grande() {
-        fondo();
-        float px = 14 * u, y = H * .025f, gap = 8 * u;
-
-        float hh = H * .08f;
-        cabecera(new RectF(px, y, W - px, y + hh), true, false);
-        y += hh + H * .015f;
-
-        float heroH = H * .185f;
-        heroCoral(new RectF(px, y, W - px, y + heroH), true);
-        y += heroH + H * .015f;
-
-        float mh = H * .115f, cw = (W - 2 * px - gap) / 2;
-        tarjetaMovimiento(new RectF(px, y, px + cw, y + mh), true, "Dinero generado");
-        tarjetaMovimiento(new RectF(px + cw + gap, y, W - px, y + mh), false, "Dinero gastado");
-        y += mh + H * .015f;
-
-        float th = H * .105f;
-        tarjetaTrabajo(new RectF(px, y, px + cw, y + th), I_CHECK, MINT_TXT, String.valueOf(realizados), "Realizados");
-        tarjetaTrabajo(new RectF(px + cw + gap, y, W - px, y + th), I_TRUCK, AMBER, String.valueOf(pendientes), "Pendientes");
-        y += th + H * .015f;
-
-        float ah = H * .105f;
-        tarjetaInfo(new RectF(px, y, px + cw, y + ah), I_CAL, MINT_TXT, "Próximo trabajo", proximo, hoy > 0);
-        boolean haySol = solicitudes != null && solicitudes > 0;
-        tarjetaInfo(new RectF(px + cw + gap, y, W - px, y + ah), I_INBOX, haySol ? EMBER : BLANCO, "Solicitudes webs", solicitudesTxt, haySol);
-        y += ah + H * .015f;
-
-        boolean hayProp = propuestas > 0 || avisos > 0;
-        tarjetaInfo(new RectF(px, y, px + cw, y + ah), I_SPARK, hayProp ? EMBER : BLANCO, "Propuestas agentes", propuestasTxt, hayProp);
-        tarjetaInfo(new RectF(px + cw + gap, y, W - px, y + ah), I_WALLET, AMBER, "Cobrar / Fijos mes", cobrarFijosTxt, false);
-        y += ah + H * .015f;
-
-        float wh = H * .085f;
-        tarjetaBarra(new RectF(px, y, W - px, y + wh), I_GLOBE, MINT_TXT, "Pulso Webs (Webby)", webbyTxt);
-        y += wh + H * .015f;
-
-        float nh = H * .085f;
-        botonNova(new RectF(px, y, W - px, y + nh), "Hablar con mi agente (Nova)");
-        return bmp;
+        return bento4x6();
     }
 
-    /** Mediano: cabecera · hero coral + generado/gastado · realizados/pendientes · info compacta (cita/cobros + webs/propuestas) · botón Nova.
-     *  Reparto: 3.5 / 11.5 / 2.5 / 27.5 / 2.5 / 14 / 2.5 / 18.5 / 2.5 / 12.5 / 2.5 = 100. */
     Bitmap mediano() {
-        fondo();
-        float px = 14 * u, y = H * .035f, gap = 8 * u;
+        return bento4x6();
+    }
 
-        float hh = H * .115f;
-        cabecera(new RectF(px, y, W - px, y + hh), false, true);
+    private Bitmap bento4x6() {
+        fondo();
+        float px = 12 * u, y = H * .035f, gap = 8 * u;
+
+        float hh = H * .135f;
+        cabeceraConNova(new RectF(px, y, W - px, y + hh));
         y += hh + H * .025f;
 
-        float bh = H * .275f;
-        float hw = (W - 2 * px - gap) * .54f;
-        heroCoral(new RectF(px, y, px + hw, y + bh), false);
-        float rx = px + hw + gap, rh = (bh - gap) / 2;
-        tarjetaMovimiento(new RectF(rx, y, W - px, y + rh), true, "Generado");
-        tarjetaMovimiento(new RectF(rx, y + rh + gap, W - px, y + bh), false, "Gastado");
+        float bh = H * .345f, cw = (W - 2 * px - gap) / 2;
+        heroCoral4x6(new RectF(px, y, px + cw, y + bh));
+        tarjetaResumenDinero(new RectF(px + cw + gap, y, W - px, y + bh));
         y += bh + H * .025f;
 
-        float th = H * .14f, cw = (W - 2 * px - gap) / 2;
-        tarjetaTrabajo(new RectF(px, y, px + cw, y + th), I_CHECK, MINT_TXT, String.valueOf(realizados), "Realizados");
-        tarjetaTrabajo(new RectF(px + cw + gap, y, W - px, y + th), I_TRUCK, AMBER, String.valueOf(pendientes), "Pendientes");
+        float th = H * .245f;
+        float avail = W - 2 * px - 2 * gap;
+        float w1 = avail * (1f / 3.35f);
+        tarjetaEstadoTrabajo(new RectF(px, y, px + w1, y + th), I_CHECK, MINT_TXT, String.valueOf(realizados), "Realizados");
+        tarjetaEstadoTrabajo(new RectF(px + w1 + gap, y, px + 2 * w1 + gap, y + th), I_TRUCK, AMBER, String.valueOf(pendientes), "Pendientes");
+        tarjetaWebsSi(new RectF(px + 2 * w1 + 2 * gap, y, W - px, y + th));
         y += th + H * .025f;
 
-        float ih = H * .185f;
-        tarjetaInfoDoble(new RectF(px, y, px + cw, y + ih), I_CAL, MINT_TXT,
-                "Próx. trabajo: " + proximo, "Cobrar/Fijos: " + cobrarFijosTxt);
-        String solProp = (solicitudes == null ? "—" : solicitudes) + " sol · " + (propuestas >= 0 ? propuestas + " prop" : avisos + " av");
-        tarjetaInfoDoble(new RectF(px + cw + gap, y, W - px, y + ih), I_GLOBE, (solicitudes != null && solicitudes > 0) || propuestas > 0 ? EMBER : BLANCO,
-                solProp, "Webby: " + webbyTxt);
-        y += ih + H * .025f;
-
-        float nh = H * .125f;
-        botonNova(new RectF(px, y, W - px, y + nh), "Hablar con Nova");
+        float ph = H * .130f;
+        tarjetaProximoTrabajo(new RectF(px, y, W - px, y + ph));
         return bmp;
     }
 
@@ -259,6 +215,150 @@ final class AuroraPintor {
         float nh = H * .16f;
         botonNova(new RectF(px, y, W - px, y + nh), "Hablar con Nova");
         return bmp;
+    }
+
+    // =================== Piezas Bento Oscuro (4x6) ===================
+
+    private void cabeceraConNova(RectF r) {
+        float h = r.height();
+        float logoSz = Math.min(25 * u, h * .88f);
+        float ly = r.centerY() - logoSz / 2;
+        logo(new RectF(r.left, ly, r.left + logoSz, ly + logoSz));
+        float tx = r.left + logoSz + 7 * u;
+        Paint t = texto(Math.min(14.5f, h / u * .50f), BLANCO, 2);
+        dibujarCentro("Núcleo", tx, r.centerY(), t);
+
+        // Botón coral 🎙️ Nova arriba a la derecha (alineado con z_nova de 92dp)
+        float novaW = Math.min(84 * u, r.width() * .30f);
+        float novaH = Math.min(26 * u, h * .90f);
+        RectF novaR = new RectF(r.right - novaW, r.centerY() - novaH / 2, r.right, r.centerY() + novaH / 2);
+        botonNova(novaR, "Nova");
+
+        // Chips 🔔 y ✉️ justo a la izquierda del botón Nova
+        float ch = Math.min(22 * u, h * .80f);
+        float x = chip(novaR.left - 6 * u, r.centerY(), ch, I_INBOX, solicitudes == null ? "0" : String.valueOf(solicitudes), solicitudes == null, false);
+        chip(x - 5 * u, r.centerY(), ch, I_BELL, String.valueOf(avisos), false, avisos > 0);
+    }
+
+    private void heroCoral4x6(RectF r) {
+        float rad = 16 * u;
+        Paint p = aa();
+        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, EMBER, EMBER_DARK, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, rad, rad, p);
+        bordeFino(r, rad, 0x33FFFFFF);
+
+        float pad = 11 * u;
+        Paint l = texto(10f, 0xEBFFFFFF, 1);
+        l.setLetterSpacing(.06f);
+        float top = r.top + Math.max(8 * u, r.height() * .13f);
+        dibujarArriba("DINERO EN CUENTA", r.left + pad, top, l);
+
+        float chipH = Math.min(20 * u, r.height() * .26f);
+        float chipTop = r.bottom - Math.max(8 * u, r.height() * .12f) - chipH;
+        float maxW = r.width() - 2 * pad;
+        float hueco = chipTop - (top + alto(l)) - 4 * u;
+        Paint n = numero(Math.min(24f, hueco / u * .92f), BLANCO);
+        ajustar(n, cuenta, maxW);
+        dibujarCentro(cuenta, r.left + pad, (top + alto(l) + chipTop) / 2, n);
+
+        chipHero(r.left + pad, chipTop, chipH, "Falta ", falta, maxW);
+    }
+
+    private void tarjetaResumenDinero(RectF r) {
+        float rad = 16 * u;
+        tarjetaBento(r, rad);
+        float pad = 11 * u, mw = r.width() - 2 * pad;
+
+        Paint etqGen = texto(10.5f, MUT, 0);
+        Paint valGen = numero(14f, MINT_TXT);
+        valGen.setTextAlign(Paint.Align.RIGHT);
+
+        Paint etqGas = texto(10.5f, MUT, 0);
+        Paint valGas = numero(14f, ROSE_TXT);
+        valGas.setTextAlign(Paint.Align.RIGHT);
+
+        Paint pie = texto(10.5f, BLANCO, 0);
+        ajustar(pie, cobrarFijosTxt, mw);
+
+        float yGen = r.top + r.height() * .23f;
+        float yGas = r.top + r.height() * .50f;
+        float ySep = r.top + r.height() * .66f;
+        float yPie = r.top + r.height() * .82f;
+
+        float maxValW = mw * .56f;
+        ajustar(valGen, ingresos, maxValW);
+        ajustar(valGas, gastos, maxValW);
+
+        dibujarCentro("Generado", r.left + pad, yGen, etqGen);
+        dibujarCentro(ingresos, r.right - pad, yGen, valGen);
+
+        dibujarCentro("Gastado", r.left + pad, yGas, etqGas);
+        dibujarCentro(gastos, r.right - pad, yGas, valGas);
+
+        Paint div = aa();
+        div.setColor(0x14FFFFFF);
+        div.setStrokeWidth(Math.max(1f, u));
+        c.drawLine(r.left + pad, ySep, r.right - pad, ySep, div);
+
+        dibujarCentro(cobrarFijosTxt, r.left + pad, yPie, pie);
+    }
+
+    private void tarjetaEstadoTrabajo(RectF r, String icono, int col, String num, String etiqueta) {
+        float rad = 15 * u;
+        tarjetaBento(r, rad);
+        float pad = 10 * u, mw = r.width() - 2 * pad;
+
+        float io = Math.min(18 * u, r.height() * .34f);
+        RectF ic = new RectF(r.right - pad - io, r.top + pad * .85f, r.right - pad, r.top + pad * .85f + io);
+        iconoPastilla(ic, icono, col, (col & 0x00FFFFFF) | 0x24000000);
+
+        Paint n = numero(Math.min(17f, r.height() / u * .38f), BLANCO);
+        dibujarArriba(num, r.left + pad, r.top + pad * .85f, n);
+
+        Paint l = texto(10.5f, MUT, 1);
+        ajustar(l, etiqueta, mw);
+        dibujarBase(etiqueta, r.left + pad, r.bottom - pad * .85f, l);
+    }
+
+    private void tarjetaWebsSi(RectF r) {
+        float rad = 15 * u;
+        tarjetaBento(r, rad);
+        float pad = 10 * u, mw = r.width() - 2 * pad;
+
+        boolean hayPend = (solicitudes != null && solicitudes > 0) || propuestas > 0;
+        String linea1 = (solicitudes == null ? "0" : solicitudes) + " sol · " + (propuestas >= 0 ? propuestas : avisos) + " sí";
+        String linea2 = "Webby: " + webbyTxt;
+
+        Paint p1 = texto(10.5f, hayPend ? EMBER : BLANCO, 2);
+        Paint p2 = texto(10.5f, webbyClics != null ? MINT_TXT : MUT, 1);
+        ajustar(p1, linea1, mw);
+        ajustar(p2, linea2, mw);
+
+        float sep = 5 * u;
+        float top = r.centerY() - (alto(p1) + sep + alto(p2)) / 2;
+        dibujarArriba(linea1, r.left + pad, top, p1);
+        dibujarArriba(linea2, r.left + pad, top + alto(p1) + sep, p2);
+    }
+
+    private void tarjetaProximoTrabajo(RectF r) {
+        float rad = 14 * u;
+        tarjetaBento(r, rad);
+        float pad = 10 * u, h = r.height();
+        float io = Math.min(17 * u, h * .56f);
+        RectF ic = new RectF(r.left + pad, r.centerY() - io / 2, r.left + pad + io, r.centerY() + io / 2);
+        iconoPastilla(ic, I_CAL, MINT_TXT, (MINT_TXT & 0x00FFFFFF) | 0x24000000);
+
+        float tx = ic.right + 7 * u;
+        Paint pref = texto(10.5f, MINT_TXT, 2);
+        String prefTxt = "PRÓX. TRABAJO: ";
+        float prefW = pref.measureText(prefTxt);
+
+        Paint val = texto(11.5f, BLANCO, 1);
+        float maxValW = r.right - pad - (tx + prefW);
+        ajustar(val, proximo, maxValW);
+
+        dibujarCentro(prefTxt, tx, r.centerY(), pref);
+        dibujarCentro(proximo, tx + prefW, r.centerY(), val);
     }
 
     // =================== Piezas Bento Oscuro ===================
