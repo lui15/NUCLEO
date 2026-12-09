@@ -31,6 +31,7 @@ public class NovaVozService extends Service {
         Intent abrir = new Intent(this, MainActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("ruta", "#hablar");
+        if (!esApp()) abrir = new Intent(this, NovaMini.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent volverPi = PendingIntent.getActivity(this, 4121, abrir, piFlags);
 
@@ -52,6 +53,9 @@ public class NovaVozService extends Service {
         catch (Exception e) { activa = false; stopSelf(); } // sin permiso de micrófono: la app sigue viva
         return START_NOT_STICKY;
     }
+
+    static volatile boolean mini = false;
+    private boolean esApp() { return !mini; }
 
     @Override
     public void onDestroy() {

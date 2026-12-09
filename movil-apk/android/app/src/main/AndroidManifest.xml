@@ -24,6 +24,16 @@
 
         </activity>
 
+        <!-- Nova sobre la pantalla de inicio, sin abrir la app (widget del micrófono) -->
+        <activity
+            android:name=".NovaMini"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="es.armamuebles.nucleo.nova"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false" />
+
         <service
             android:name=".NovaVozService"
             android:foregroundServiceType="microphone"

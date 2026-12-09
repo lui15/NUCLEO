@@ -11,6 +11,8 @@ import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irPar
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
+// Ventanita de Nova sobre la pantalla de inicio (widget del micrófono, 9-12): otra WebView sin la app abierta
+const MINI = /[?&]mini=1/.test(location.search), MB = window.NovaMini;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -197,7 +199,11 @@ const directora = crearDirectora({
       pintarEstado();
     }
     // el aviso «en llamada» solo cuando el micrófono ya está abierto: antes, Android cierra la app
-    else if (e.tipo === 'micro') { (e.abierto ? WIDGET?.iniciarVozFondo?.() : WIDGET?.pararVozFondo?.())?.catch(() => {}); pintarEstado(); }
+    else if (e.tipo === 'micro') {
+      if (MB) MB.micro(!!e.abierto); else (e.abierto ? WIDGET?.iniciarVozFondo?.() : WIDGET?.pararVozFondo?.())?.catch(() => {});
+      if (MINI && !e.abierto) setTimeout(() => { if (!DIR.error && !directora.enVoz && !ACC.length) MB?.cerrar(); }, 1600); // al colgar se va sola
+      pintarEstado();
+    }
     else if (e.tipo === 'texto') {
       const ult = [...DIR.msgs].reverse().find((m) => m.rol === e.rol);
       if (!e.nuevo && ult && DIR.msgs.indexOf(ult) >= DIR.msgs.length - 3) ult.texto += e.trozo; else DIR.msgs.push({ rol: e.rol, texto: e.trozo.trimStart() });
@@ -232,6 +238,7 @@ function pintarEstado() {
   const capa = $('capa'); if (capa) { capa.hidden = !voz; capa.dataset.estado = DIR.estado; }
   let pl = $('vozPill'); if (!pl) { pl = document.createElement('div'); pl.id = 'vozPill'; document.body.append(pl); }
   pl.hidden = !voz || view === 'hablar'; pl.innerHTML = `<a href="#hablar">Nova · ${esc(EST[DIR.estado] || 'Te escucho')}</a><button data-a="colgar" aria-label="Terminar">✕</button>`;
+  const me = $('miniEst'); if (me) me.textContent = directora.silenciado ? 'Micrófono silenciado' : EST[DIR.estado] || (DIR.error ? 'No he podido' : voz ? 'Te escucho' : 'Listo');
   const st = $('capaEstado'); if (st) st.textContent = directora.silenciado ? 'Micrófono silenciado' : (EST[DIR.estado] || '');
   const mu = $('capaMute'); if (mu) mu.classList.toggle('on', directora.silenciado);
   const s2 = $('estado'); if (s2) s2.textContent = voz ? '' : DIR.dictando ? 'Te escucho…' : (EST[DIR.estado] || '');
@@ -419,7 +426,7 @@ function vAjustes() {
 // Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
 const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'BANCO', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
-const URL_PANEL = window.Capacitor?.isNativePlatform?.() ? 'panel/index.html' : '../index.html';
+const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.html' : '../index.html';
 let marco = null, panelAl = 0;
 function abrirSeccion() {
   if (!marco) { marco = document.createElement('iframe'); marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now(); marco.src = `${URL_PANEL}?enapp=1${location.hash}`; $('main').after(marco); return; }
@@ -523,6 +530,8 @@ document.addEventListener('click', async (e) => {
   if (a === 'dictar') return dictar();
   if (a === 'vivo') { directora.empezarVoz(); return pintarEstado(); }
   if (a === 'enviar') return enviar($('txt').value);
+  if (a === 'abrirApp') { directora.cerrar(); return MB?.abrirApp(); }
+  if (a === 'colgar' && MINI && !directora.enVoz) return MB?.cerrar();
   if (a === 'colgar') { directora.pararVoz(); return pintarEstado(); }
   if (a === 'mute') { directora.silenciar(!directora.silenciado); return pintarEstado(); }
   if (el.dataset.sug) return enviar(el.dataset.sug);
@@ -590,7 +599,18 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Botón «atrás» de Android: cierra la voz o el menú antes de salir
 window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (hojaAbierta()) cerrarHoja(); else if (view === 'panel' && marco) marco.contentWindow.postMessage({ atras: 1 }, location.origin); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
 
+async function arrancarMini() {
+  document.body.classList.add('mini');
+  const m = document.createElement('div'); m.id = 'mini';
+  m.innerHTML = `<div class="velo" data-a="colgar"></div><section class="hoja-mini" role="dialog" aria-label="Nova"><div class="orbe" id="orbe"><i></i><i></i><i></i><span class="nucleo"></span></div><div class="mini-est" id="miniEst" aria-live="polite">Conectando…</div><div class="hilo" id="hilo"></div><div class="capa-ctrl"><button class="r" id="capaMute" data-a="mute" aria-label="Silenciar micrófono">${I.mic}</button><button class="x" data-a="colgar" aria-label="Terminar">✕</button></div><button class="abrir" data-a="abrirApp">Abrir Núcleo ›</button></section>`;
+  document.body.append(m);
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { DIR.error = 'Abre Núcleo e inicia sesión una vez; luego el micrófono ya funciona.'; pintarHilo(); return pintarEstado(); }
+  history.replaceState(null, '', '?mini=1#inicio'); view = 'inicio';
+  window.nucleoListo = 1; directora.empezarVoz(SAL_NOTA); pintarEstado();
+}
 async function arrancar() {
+  if (MINI) return arrancarMini();
   const { data } = await sb.auth.getSession();
   if (!data.session) { $('login').hidden = false; $('app').hidden = true; return; }
   const { data: dueno } = await sb.rpc('es_dueno_finanzas');

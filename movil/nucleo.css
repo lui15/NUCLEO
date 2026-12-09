@@ -386,3 +386,17 @@ body.con-ventana #pie{display:none}
 .nota-mas{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline}
 #vozPill{position:fixed;z-index:40;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#14213d;color:#fff;border-radius:99px;box-shadow:0 8px 24px #0005;white-space:nowrap}#vozPill[hidden]{display:none}
 #vozPill a{color:#fff;text-decoration:none;font-weight:700;padding:13px 6px 13px 20px}#vozPill button{width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;font-size:18px}
+
+/* Ventanita de Nova sobre la pantalla de inicio (widget del micrófono) */
+html:has(body.mini),body.mini{background:transparent!important}
+body.mini #app{display:block!important;position:fixed;left:-300vw;top:0;width:100vw;height:100vh;visibility:hidden}
+body.mini #vozPill,body.mini .toast{display:none!important}
+#mini .velo{position:fixed;inset:0;background:#0008}
+#mini .hoja-mini{position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));max-height:78vh;display:flex;flex-direction:column;align-items:center;background:#14182a;color:#f3f4f8;border-radius:32px;padding:18px 16px 14px;box-shadow:0 -10px 40px #0009;animation:sube .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes sube{from{transform:translateY(40px);opacity:0}}
+#mini .orbe{width:132px}
+#mini .mini-est{font-weight:800;font-size:19px;margin:2px 0 8px}
+#mini .hilo{align-self:stretch;flex:0 1 auto;max-height:34vh;padding:4px 2px;--tx:#f3f4f8;--burbuja:#2b3150;--card:#1d2238;--mut:#aab0c4;--line2:#353b55}
+#mini .hilo .hola{display:none}#mini .msg.yo{color:#fff}#mini .msg.ella{background:#ffffff14;padding:10px 14px;border-radius:18px}
+#mini .capa-ctrl{position:static;margin-top:10px}
+#mini .abrir{border:0;background:none;color:#ffb020;font:inherit;font-weight:800;font-size:15px;min-height:44px;margin-top:4px}
