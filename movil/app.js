@@ -342,7 +342,10 @@ let abierto = null, agF = 'todo';
 const WEB_OPP = { armamuebles: 'ArmaMuebles', obralocal: 'ObraLocal Madrid', mudanzas360: 'Mudanzas360', todas: 'Las 3 webs' };
 const PILL = { 'p-prop': 'est-atencion', 'p-av': 'est-info', 'p-urg': 'est-mal', 'p-inf': 'est-neutro', 'p-esp': 'est-neutro', 'p-resp': 'est-bien' };
 const datosAg = () => ({ opps: D.opps, avisos: D.avisos, informes: D.informes, encargos: D.encargos });
-const pendientes = () => pendientesAgentes(datosAg()).length;
+// Lo que ya viste en Agentes no vuelve a contar como pendiente (Luis, 9-12); sigue en la lista
+const VISTOS = () => { try { return JSON.parse(localStorage.getItem('ag-vistos') || '[]'); } catch { return []; } };
+const sinVer = (L) => { const v = VISTOS(); return L.filter((i) => !v.includes(i.k)); };
+const pendientes = () => sinVer(pendientesAgentes(datosAg())).length;
 const vacio = (t, l) => `<div class="vacio"><b>${esc(t)}</b>${esc(l)}</div>`;
 function tarjeta(i) {
   const a = agenteDe(i.agente), [et, cls] = TIPO_AG[i.tipo], ab = abierto === i.k, x = i.x, hecho = i.estado === 'hecho';
@@ -376,7 +379,18 @@ function marcarCampana(ids) {
   if (!ids.length) return;
   sb.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => { if (!error) { const ya = new Date().toISOString(); D.campana.forEach((a) => { if (ids.includes(a.id)) a.read_at = ya; }); } });
 }
-const leerCampanaPagina = () => marcarCampana(D.campana.filter((a) => !a.read_at && !a.data?.id && RUTAS_AG.includes(String(a.data?.ruta || '').split('?')[0])).map((a) => a.id));
+// Lo que ya has visto deja de estar pendiente (Luis, 9-12): al abrir la app, la campana; al entrar en Agentes, avisos, informes y respuestas
+const leerCampana = () => { const ids = D.campana.filter((a) => !a.read_at).map((a) => a.id); if (ids.length) { marcarCampana(ids); setTimeout(() => WIDGET?.actualizar?.().catch(() => {}), 1500); } };
+function leerCampanaPagina() {
+  leerCampana();
+  localStorage.setItem('ag-vistos', JSON.stringify([...new Set([...VISTOS(), ...pendientesAgentes(datosAg()).map((i) => i.k)])].slice(-400)));
+  const por = {};
+  for (const i of bandejaAgentes(datosAg())) if (i.estado === 'nuevo' && ['av', 'urg', 'inf', 'resp'].includes(i.tipo) && i.ids?.length) (por[i.tabla] ||= []).push(...i.ids);
+  for (const [t, ids] of Object.entries(por)) sb.from(t).update({ leido: true }).in('id', ids).then(({ error }) => {
+    if (error) return;
+    for (const x of [...D.avisos, ...D.informes, ...D.encargos]) if (ids.includes(x.id)) x.leido = true;
+  });
+}
 const leerCampanaDe = (id) => marcarCampana(D.campana.filter((a) => !a.read_at && a.data?.id === id).map((a) => a.id));
 async function verAg(i) {
   leerCampanaDe(i.id);
@@ -403,16 +417,76 @@ async function volverNota(id) {
   if (D.hechas) D.hechas = D.hechas.filter((x) => x.id !== id);
   cargarAvisos();
 }
+// Notas (Luis, 9-12): escribir arriba, colores al azar, tocar = editar/borrar, deslizar a la izquierda = borrar
+const COL_N = ['#ffd9a8', '#bfe6ff', '#fff3a3', '#d9ccff', '#c4f2d3', '#ffc9c9', '#ffd6ec', '#c9f0ec'];
+const colorNota = (id) => COL_N[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COL_N.length];
+const ICO_N = [[/llam|tel[eé]f|whats/i, '📞'], [/pag|factur|seguro|banco|recibo|€/i, '🧾'], [/compr|tienda|tornill/i, '🛒'], [/idea/i, '💡'], [/ruta|furgo|mudanza|transport|camion/i, '🚚'], [/cita|reuni|m[eé]dic|dentist/i, '📅'], [/mont|mueble|obra|reform/i, '🔧'], [/correo|email|mand/i, '✉️']];
+const icoNota = (t) => (ICO_N.find(([r]) => r.test(t)) || [0, '📝'])[1];
+const cuandoTxt = (iso) => { const f = new Date(iso), d = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })) + ', ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
 function vNotas() {
-  const av = (x) => { const f = new Date(x.recordar_en); return `<span class="cuando${f < new Date() ? ' ya' : ''}">${IC('bell')}${f.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}, ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>`; };
-  const fila = (x, h) => `<div class="card nota${h ? ' hecha' : ''}"><button class="chk" data-${h ? 'vuelve' : 'hecha'}="${x.id}" aria-label="${h ? 'Volver a pendiente' : 'Marcar hecha'}"></button><div class="tx">${esc(x.texto)}<div class="meta">${x.recordar_en && !h ? av(x) : fechaCorta(x.created_at)}${x.prioridad === 'alta' ? ' · Importante' : ''}</div></div></div>`;
+  const fila = (x, b) => `<button class="nt${b ? ' borrada' : ''}" data-${b ? 'vuelve' : 'nota'}="${x.id}" style="--c:${colorNota(x.id)}"><span class="ic" aria-hidden="true">${icoNota(x.texto)}</span><span class="t">${esc(x.texto)}${x.recordar_en && !b ? `<small class="${new Date(x.recordar_en) < new Date() ? 'ya' : ''}">🔔 ${cuandoTxt(x.recordar_en)}</small>` : ''}${b ? '<small>Toca para recuperarla</small>' : ''}</span></button>`;
   const rec = D.notas.filter((x) => x.recordar_en).sort((a, b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
-  return `<section class="pag notas"><button class="nota-voz" data-nova="nota">${I.mic}<span><b>Dilo y Nova lo apunta</b>«Recuérdame llamar a Ana mañana a las 10»</span></button>
-    <form id="fNota"><div class="nueva-nota"><input id="tNota" maxlength="2000" placeholder="O escríbelo aquí" aria-label="Nota nueva" autocomplete="off"><button class="btn" aria-label="Guardar nota">+</button></div><label class="nota-av">Avisarme <input type="datetime-local" id="tCuando"></label></form>
+  const dia = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<section class="pag notas"><div class="nt-dia">${dia[0].toUpperCase() + dia.slice(1)}</div>
+    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off"><button class="mas" aria-label="Agregar nota">+</button></form>
     ${rec.length ? `<h2>Para recordar</h2>${rec.map((x) => fila(x)).join('')}` : ''}${not.length ? `<h2>Notas</h2>${not.map((x) => fila(x)).join('')}` : ''}${D.notas.length ? '' : '<div class="vacio">No tienes nada apuntado.</div>'}
-    <button class="nota-mas" data-act="hechas">${D.hechas ? 'Ocultar las hechas' : 'Ver las hechas'}</button>${(D.hechas || []).map((x) => fila(x, true)).join('')}
-    ${WIDGET ? '<button class="nota-mas" data-act="micro">Poner el micrófono en mi pantalla de inicio</button>' : ''}</section>`;
+    <button class="nota-mas" data-act="hechas">${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>${(D.hechas || []).map((x) => fila(x, true)).join('')}</section>`;
 }
+// Borrar = se guarda como hecha (se puede recuperar en «Ver las borradas»)
+async function borrarNota(id) {
+  const { error } = await sb.from('cos_notas').update({ hecha: true, hecha_en: new Date().toISOString() }).eq('id', id);
+  if (error) { toast('No se ha borrado', true); return pintar(); }
+  const x = D.notas.find((y) => y.id === id); D.notas = D.notas.filter((y) => y !== x); if (x && D.hechas) D.hechas.unshift(x);
+  pintar(); toast('Nota borrada', false, { texto: 'Deshacer', hacer: () => volverNota(id) });
+}
+const AV_N = [['no', 'No'], ['tarde', 'Hoy 18:00'], ['manana', 'Mañana 9:00'], ['elegir', 'Elegir…']];
+function editarNota(id) {
+  const x = D.notas.find((y) => y.id === id); if (!x) return;
+  let dl = document.getElementById('dNota'); if (!dl) { dl = document.createElement('dialog'); dl.id = 'dNota'; dl.className = 'hoja-nota'; document.body.append(dl); dl.addEventListener('click', (e) => { if (e.target === dl) dl.close(); }); }
+  const loc = (f) => new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  dl.innerHTML = `<form method="dialog" id="fEdit" data-id="${x.id}"><div class="asa"></div><h3>Editar nota</h3>
+    <textarea id="eTxt" maxlength="2000" rows="3" style="--c:${colorNota(x.id)}">${esc(x.texto)}</textarea>
+    <div class="et">Avisarme</div><div class="chips-av">${AV_N.map(([k, l]) => `<button type="button" data-av="${k}" class="${(x.recordar_en ? 'elegir' : 'no') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <input type="datetime-local" id="eCuando" value="${x.recordar_en ? loc(new Date(x.recordar_en)) : ''}" ${x.recordar_en ? '' : 'hidden'}>
+    <div class="bts"><button type="button" class="b" data-borra="${x.id}">🗑️ Borrar</button><button class="g" value="ok">Guardar</button></div></form>`;
+  dl.showModal();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#dNota [data-av]'); if (!b) return;
+  const dl = $('dNota'), c = $('eCuando'), f = new Date();
+  dl.querySelectorAll('[data-av]').forEach((y) => y.classList.toggle('on', y === b));
+  if (b.dataset.av === 'no') { c.value = ''; c.hidden = true; return; }
+  if (b.dataset.av === 'tarde') f.setHours(18, 0, 0, 0); else if (b.dataset.av === 'manana') { f.setDate(f.getDate() + 1); f.setHours(9, 0, 0, 0); }
+  c.hidden = b.dataset.av !== 'elegir'; if (b.dataset.av !== 'elegir' || !c.value) c.value = new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  if (b.dataset.av === 'elegir') c.showPicker?.();
+});
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'fEdit') return;
+  $('dNota').close();
+  const id = e.target.dataset.id, t = $('eTxt').value.trim(), en = $('eCuando').hidden ? null : cuando($('eCuando').value);
+  if (!t) return borrarNota(id);
+  const p = { texto: t.slice(0, 2000), recordar_en: en, tipo: en ? 'recordatorio' : 'nota' };
+  const { error } = await sb.from('cos_notas').update(p).eq('id', id);
+  if (error) return toast('No se ha guardado: ' + errMsg(error), true);
+  Object.assign(D.notas.find((y) => y.id === id) || {}, p); pintar(); toast('Guardada');
+});
+// Deslizar una nota a la izquierda la borra
+let arrastre = null;
+document.addEventListener('pointerdown', (e) => { const n = e.target.closest('.nt[data-nota]'); if (n) arrastre = { n, x: e.clientX, y: e.clientY, dx: 0, movio: false }; });
+document.addEventListener('pointermove', (e) => {
+  if (!arrastre) return; const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+  if (!arrastre.movio && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { arrastre = null; return; }
+  if (Math.abs(dx) > 8) arrastre.movio = true;
+  if (arrastre.movio) { arrastre.dx = Math.min(0, dx); arrastre.n.style.transition = 'none'; arrastre.n.style.transform = `translateX(${arrastre.dx}px)`; arrastre.n.classList.toggle('va', arrastre.dx < -110); }
+});
+const soltar = () => {
+  if (!arrastre) return; const { n, dx, movio } = arrastre; arrastre = null;
+  if (!movio) return;
+  n.dataset.movido = '1'; setTimeout(() => delete n.dataset.movido, 350);
+  n.style.transition = 'transform .22s ease, opacity .22s';
+  if (dx < -110) { n.style.transform = 'translateX(-110%)'; n.style.opacity = '0'; setTimeout(() => borrarNota(n.dataset.nota), 200); } else n.style.transform = '';
+};
+document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
 function vAjustes() {
   const voces = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
   const actual = localStorage.getItem('nv-voz') || 'Kore';
@@ -501,7 +575,7 @@ async function cargarAvisos() {
   ]);
   if (i.error || o.error || n.error || t.error) { if (view === 'avisos' && !D.cargado) toast('No he podido cargar los avisos. Revisa internet.', true); return; }
   D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data; D.avisos = a.error ? [] : a.data; D.encargos = e.error ? [] : e.data; D.campana = c.error ? [] : c.data; D.cargado = true;
-  if (view === 'avisos') leerCampanaPagina();
+  if (view === 'avisos') leerCampanaPagina(); else if (document.visibilityState === 'visible') leerCampana();
   if (view !== 'hablar' && !document.activeElement?.closest?.('#fNota')) pintar(); else globoAv();
 }
 
@@ -517,7 +591,7 @@ async function refrescar() {
 iniciar({
   toast, pintar, notas: () => cargarAvisos(),
   porDecidir: () => D.opps.length,
-  agentes: () => pendientesAgentes(datosAg()).sort(ordenAg).map((i) => ({ k: i.k, titulo: i.titulo || 'Sin título', icono: agenteDe(i.agente).i, sub: `${agenteDe(i.agente).n} · ${TIPO_AG[i.tipo][0].replace(/^\S+ /, '')}` })),
+  agentes: () => sinVer(pendientesAgentes(datosAg())).sort(ordenAg).map((i) => ({ k: i.k, titulo: i.titulo || 'Sin título', icono: agenteDe(i.agente).i, sub: `${agenteDe(i.agente).n} · ${TIPO_AG[i.tipo][0].replace(/^\S+ /, '')}` })),
 });
 
 // ================= eventos =================
@@ -565,10 +639,11 @@ document.addEventListener('click', async (e) => {
     D.opps = D.opps.filter((x) => x.id !== o.id); pintar();
     return toast(dec === 'aprobada' ? `Aprobada. Apuntado para ${nombreAgente(quien || 'desarrollo')}: pídeselo en Claude.` : dec === 'publicando' ? 'Apuntado para Desarrollo: pídeselo en Claude.' : 'Rechazada. No se volverá a proponer.');
   }
+  if (el.dataset.nota) { if (!el.dataset.movido) editarNota(el.dataset.nota); return; }
+  if (el.dataset.borra) { $('dNota')?.close(); return borrarNota(el.dataset.borra); }
   if (el.dataset.hecha) { const { error } = await sb.from('cos_notas').update({ hecha: true, hecha_en: new Date().toISOString() }).eq('id', el.dataset.hecha); if (error) return toast('No se ha guardado', true); const x = D.notas.find((y) => y.id === el.dataset.hecha); D.notas = D.notas.filter((y) => y !== x); if (x && D.hechas) D.hechas.unshift(x); pintar(); return toast('Hecha', false, { texto: 'Deshacer', hacer: () => volverNota(el.dataset.hecha) }); }
   if (el.dataset.vuelve) return volverNota(el.dataset.vuelve);
   if (el.dataset.act === 'hechas') { if (D.hechas) D.hechas = null; else { const { data, error } = await sb.from('cos_notas').select('id,texto,tipo,prioridad,fijada,recordar_en,created_at').eq('hecha', true).order('hecha_en', { ascending: false }).limit(50); if (error) return toast('No han cargado', true); D.hechas = data; } return pintar(); }
-  if (el.dataset.act === 'micro') { const r = await WIDGET.ponerMicro().catch(() => null); if (!r?.ok) toast('Mantén pulsada la pantalla de inicio, entra en Widgets y busca Núcleo · micrófono.'); }
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'txt') { ajustar(e.target); principal(); } });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'txt' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(e.target.value); } });
@@ -578,10 +653,10 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'fTxt') return enviar($('txt').value);
   if (e.target.id === 'fNota') {
     const t = $('tNota').value.trim(); if (!t) return;
-    const av = $('tCuando').value;
+    const av = $('tCuando')?.value;
     const { data, error } = await sb.from('cos_notas').insert({ texto: t.slice(0, 2000), tipo: av ? 'recordatorio' : 'nota', para: 'bandeja', prioridad: 'media', recordar_en: av ? cuando(av) : null }).select('id,texto,tipo,prioridad,fijada,recordar_en,created_at').single();
     if (error) return toast('No se ha guardado: ' + errMsg(error), true);
-    D.notas.unshift(data); pintar();
+    D.notas.unshift(data); pintar(); $('tNota')?.focus();
   }
   if (e.target.id === 'loginForm') {
     $('lErr').textContent = ''; $('lBtn').disabled = true;
