@@ -1695,7 +1695,8 @@ function cuentasDatos() {
   const diasExt = D.ajustes?.extracto_dias || 7;
   const L = BANCOS_EXT.map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b);
     const dias = u ? Math.floor((Date.now() - new Date(u.created_at)) / 864e5) : null;
-    return { k: b, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? n(u.saldo_final) : null, desde: u ? u.created_at.slice(0, 10) : null, viejo: dias !== null && dias >= diasExt, dias,
+    const tras = r2((D.fin?.movs || []).filter((x) => x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === b && u && String(x.creado || '') > u.created_at).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
+    return { k: b, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + tras) : null, desde: u ? u.created_at.slice(0, 10) : null, viejo: dias !== null && dias >= diasExt, dias,
       ent: r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0)), sal: r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)) }; });
   // Efectivo: lo apuntado en Mi dinero con cuenta «Efectivo» (cobros, ingresos y gastos) y los fijos que se pagan en efectivo
   const E = efectivoMovs(), sumE = (L) => r2(L.reduce((a, x) => a + x.imp, 0));

@@ -174,10 +174,13 @@ function efectivoMovs() {
   for (const [mes, me] of Object.entries(F.meses)) for (const [id, v] of Object.entries(me.pagados || {})) if (efe.has(id) && typeof v === 'number') L.push({ fecha: mes + '-01', nombre: F.fijos.find((f) => f.id === id)?.nombre || id, imp: -n(v), cta: 'Efectivo' });
   return L;
 }
+// Lo apuntado a mano en un banco después de su último extracto (Nova, Mi dinero): baja o sube ya el saldo.
+// Al importar el extracto siguiente deja de sumarse, porque el saldo del banco ya lo incluye (Luis, 9-12).
+export const trasExtracto = (k, u) => r2(N.fin.movs.filter((x) => x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === k && (!u || String(x.creado || '') > u.created_at)).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
 export function cuentas() {
   const M = mesAct(), B = N.banco, mes = B.movs.filter((x) => x.fecha.startsWith(M) && !['transferencia', 'ignorar', 'casa'].includes(x.destino));
   const suma = (L, s, v) => r2(L.filter((x) => s * n(x[v]) > 0).reduce((a, x) => a + s * n(x[v]), 0));
-  const L = ['Santander', 'Imagin'].map((k) => { const u = B.importes.find((x) => x.banco === k), Mb = mes.filter((x) => bkDe(x.banco) === k); return { k, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? n(u.saldo_final) : null, nota: u ? `Según el extracto del ${fechaDM(u.created_at)}` : 'Sin extractos aún', ent: suma(Mb, 1, 'importe'), sal: suma(Mb, -1, 'importe') }; });
+  const L = ['Santander', 'Imagin'].map((k) => { const u = B.importes.find((x) => x.banco === k), Mb = mes.filter((x) => bkDe(x.banco) === k); return { k, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + trasExtracto(k, u)) : null, nota: u ? `Según el extracto del ${fechaDM(u.created_at)}` : 'Sin extractos aún', ent: suma(Mb, 1, 'importe'), sal: suma(Mb, -1, 'importe') }; });
   const E = efectivoMovs(), Em = E.filter((x) => x.fecha.startsWith(M));
   L.push({ k: 'Efectivo', saldo: E.length ? r2(E.reduce((a, x) => a + x.imp, 0)) : null, nota: 'En mano', ent: suma(Em, 1, 'imp'), sal: suma(Em, -1, 'imp') });
   const A = N.fin.movs.filter((x) => x.tipo === 'ahorro').map((x) => ({ mes: x.mes, imp: (x.sub === 'Retiro' ? -1 : 1) * n(x.monto) })), Am = A.filter((x) => x.mes === M);
@@ -193,7 +196,7 @@ export function movimientos() {
   return [
     ...N.banco.movs.filter((x) => x.destino !== 'ignorar').map((x) => ({ fecha: x.fecha, nombre: corto(x.contraparte || x.concepto), sub: x.categoria || CAT[x.destino] || '', cta: bkDe(x.banco), imp: n(x.importe), duda: x.clasif === 'pendiente' })),
     ...efectivoMovs(),
-    ...N.fin.movs.filter((x) => x.hecho && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) !== 'Efectivo' && !unidos.has(x.id)).map((x) => ({ fecha: x.fecha, nombre: x.concepto || x.sub, sub: 'Apuntado a mano', cta: bkDe(x.banco), imp: x.tipo === 'extra' ? -n(x.monto) : n(x.monto) })),
+    ...N.fin.movs.filter((x) => x.hecho && ['extra', 'variable', 'cobro'].includes(x.tipo) && !['Efectivo', 'Otro'].includes(bkDe(x.banco)) && !unidos.has(x.id)).map((x) => ({ fecha: x.fecha, nombre: x.concepto || x.sub, sub: 'Apuntado a mano', cta: bkDe(x.banco), imp: x.tipo === 'extra' ? -n(x.monto) : n(x.monto) })),
     ...N.fin.movs.filter((x) => x.tipo === 'ahorro' && !unidos.has(x.id)).map((x) => ({ fecha: x.fecha, nombre: x.concepto || 'Ahorro', cta: 'Ahorro', imp: (x.sub === 'Retiro' ? -1 : 1) * n(x.monto) })),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha));
 }

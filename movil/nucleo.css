@@ -418,3 +418,4 @@ body.mini #vozPill,body.mini .toast{display:none!important}
 .hoja-nota .bts{display:flex;gap:10px;margin-top:22px}.hoja-nota .bts button{flex:1;height:52px;border:0;border-radius:26px;font:inherit;font-weight:800;font-size:16px}
 .hoja-nota .b{background:#fde8e8;color:#d22d2d;flex:.7!important}.hoja-nota .g{background:#4fd286;color:#fff}
 .hoja-nota textarea:focus{outline:2px solid #16171c33}
+.nt-nueva .mas{display:grid;place-items:center;padding:0}.nt-nueva .mas svg{width:26px;height:26px;display:block}

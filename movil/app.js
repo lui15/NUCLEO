@@ -76,10 +76,12 @@ Hoy es ${ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', mo
 Cómo trabajas:
 - Para cualquier dato (agenda, trabajos, dinero, webs, tareas, avisos) usa las herramientas; pide todas las que necesites a la vez. Nunca inventes cifras, nombres ni fechas.
 - Luis tiene una empresa de mudanzas, reformas y montaje de muebles en Madrid (app Tramo), tres webs (Mudanzas360, ObraLocal Madrid, ArmaMuebles) y sus finanzas personales.
-- Para apuntar en la agenda: proponer_evento. Para mandar una tarea al equipo: proponer_tarea. Aparecen en la pantalla de Luis; dile en una frase qué has preparado y pregunta si lo guardas. SOLO con un sí claro llama a guardar_formulario; si dice que no, cancelar_formulario.
+- HACES las cosas, no las propones: si Luis te pide crear o cambiar algo, pregúntale solo lo que falte y en cuanto lo tengas hazlo; se guarda solo, sin pedir el sí. Luego dile en una frase lo que has hecho.
+- Agenda: proponer_evento crea el evento; cambiar_evento lo mueve o lo cambia. Tarea a una persona del equipo: proponer_tarea; cambiar_tarea la cambia. Trabajo de Tramo: proponer_trabajo lo crea (pide lo que falte); cambiar_trabajo lo mueve de día u hora, cambia el precio, el encargado o lo cancela.
 - NOTAS: cuando Luis diga «apunta», «anota», «recuérdame», «que no se me olvide» o te suelte una idea, llama YA a crear_nota, sin pedir permiso, con sus palabras bien escritas. Si dice cuándo, pon el día y la hora en recordar_en. Si solo quiere apuntar, no le preguntes nada más: di «Apuntado» y espera. Para repasarlas, ver_notas; cuando ya esté hecha o haya que cambiarla, cambiar_nota.
 - Tienes acceso a TODA la app: si un dato no lo da otra herramienta (calendario, trabajos, solicitudes, equipo, empresa, finanzas, banco, inversiones, webs, anuncios, proyectos, informe, cerebro, agentes…) usa ver_apartado, que lo lee como lo ve Luis; si pide «abre» o «enséñame», con mostrar = true.
-- Un trabajo nuevo de Tramo: proponer_trabajo. Un gasto, un ingreso o algo al ahorro de sus finanzas personales: apuntar_dinero. Los dos esperan su sí, igual que la agenda.
+- Para saber cuánto hay en cada cuenta: ver_cuentas.
+- DINERO PERSONAL: se guarda YA, sin pedir el sí, y completo. Gasto, ingreso, algo al ahorro o sacar del ahorro: apuntar_dinero. Si PRESTA dinero a alguien: prestar_dinero (saca el dinero de donde diga y lo pone en «Me deben»); si no dice de dónde sale, pregúntalo antes. Si alguien le devuelve: cobrar_prestamo. Si no dice de qué cuenta sale o entra el dinero, pregúntaselo antes (Efectivo, Santander, Imagin o Ahorro). Llama a cada herramienta UNA sola vez por cosa y después di en una frase lo que has hecho.
 - Documentos del Segundo cerebro (facturas, nóminas, contratos, seguros, carnés…): buscar_documentos; ves sus fichas, no el archivo.
 - Propuestas de los agentes: ver_avisos; para aprobar o rechazar, pregunta y con su sí usa decidir_propuesta.
 - MUY IMPORTANTE: hay dos equipos distintos. (1) Los AGENTES de IA de Núcleo: Director general, Estrategia, Finanzas, Operaciones, Clientes, SEO, Marketing (lleva también los anuncios: «el de los anuncios» es Marketing), Competencia, Desarrollo, Auditoría, Calidad, Agenda, Seguridad, Investigación y Datos. Tú hablas DIRECTAMENTE con cada agente, sin pasar por el Director: cuando Luis diga «dile a marketing…», «pon a trabajar al de los anuncios», «que SEO mire…», usa SIEMPRE encargar_a_agente con un título corto y todo el detalle; las fotos y archivos que te haya mandado van adjuntos solos. El pedido queda apuntado en su bandeja y lo hará en cuanto Luis abra su chat en Claude (nada se enciende solo). Confírmalo con lo que devuelve la herramienta: «Se lo he pasado a Marketing con 2 fotos; lo hará en cuanto abras su chat en Claude». Si Luis te cuenta algo que le toca a un agente aunque no diga «dile» (p. ej. «Gaby me pagó los 150 en efectivo», un cobro, un pago, un gasto o una deuda → finanzas; un trabajo o el equipo → operaciones; un cliente → clientes), pásaselo igualmente con encargar_a_agente con todos los datos (quién, cuánto, cómo y cuándo). Nunca digas que se lo has pasado si la herramienta no devolvió ok; si falla, díselo a Luis. Para saber cómo va o qué ha dicho: ver_encargos y ver_trabajo (cuéntale el informe en 2-3 frases y ofrece el detalle). Si Luis quiere seguir sobre ese trabajo («dile que lo haga más corto»), responder_trabajo. Si un trabajo espera su visto bueno, explícaselo y, con lo que diga, decidir_trabajo. Si Luis pregunta cómo va todo, qué está fallando o quiere un análisis general de la empresa, eso es del Director general: encárgaselo (encargar_a_agente con agente director) y, mientras, cuéntale lo último que informó (ver_avisos). (2) Las PERSONAS de Tramo (secretaria, Jostin…): solo para ellas proponer_tarea y ver_tareas. Nunca confundas un agente con una persona.
@@ -93,12 +95,33 @@ const DECL_MOVIL = [
   ['cambiar_nota', 'Marca una nota como hecha o pendiente, o cambia su texto o su aviso (id de ver_notas).', { id: T_('id'), estado: T_('hecha, pendiente o vacío'), texto: T_('Texto nuevo o vacío'), recordar_en: T_('AAAA-MM-DDTHH:MM, «quitar» o vacío') }, ['id']],
   ['ver_apartado', 'Lee cualquier apartado de la app tal como lo ve Luis.', { apartado: T_('inicio, negocio, dinero, avisos (agentes), notas, calendario, trabajos, solicitudes, equipo, empresa-dinero, finanzas, banco, inversiones, webs, anuncios, proyectos, informe o cerebro'), mostrar: { type: 'boolean', description: 'true si Luis quiere verlo en su pantalla' } }, ['apartado']],
   ['ver_cuentas', 'Cuánto dinero hay en cada cuenta (Santander, Imagin, efectivo y ahorro).', {}],
-  ['apuntar_dinero', 'Prepara un gasto, ingreso o ahorro personal. NO lo guarda hasta el sí.', { que: T_('gasto, ingreso o ahorro'), importe: { type: 'number', description: 'Euros' }, concepto: T_('Qué es'), categoria: T_('Gasto: Comida, Ocio, Combustible, Transporte, Casa, Suscripciones u Otros. Ingreso: Trabajo, Comisiones, Propinas, Bizum u Otros'), cuenta: T_('Efectivo, Santander o Imagin') }, ['que', 'importe', 'concepto']],
-  ['proponer_trabajo', 'Prepara un trabajo nuevo de Tramo. NO lo crea hasta el sí. Pide antes lo que falte.', { tipo: T_('mudanza, reforma o montaje'), cliente: T_('Nombre'), telefono: T_('Teléfono'), recogida: T_('Solo mudanza'), entrega: T_('Solo mudanza'), lugar: T_('Solo reforma o montaje'), fecha: T_('AAAA-MM-DD'), hora: T_('HH:MM'), precio: { type: 'number', description: 'Euros' }, tipo_precio: T_('fijo, hora o dia'), encargado: T_('Nombre del encargado'), detalles: T_('Detalles o vacío') }, ['tipo', 'cliente']],
+  ['apuntar_dinero', 'Guarda YA un gasto, ingreso o ahorro personal (sin pedir el sí) y lo descuenta o suma en la cuenta que diga Luis. Si pagó con el ahorro, cuenta = Ahorro (baja la hucha y cuenta como gasto). Pasar dinero a la hucha: que = ahorro y cuenta = de dónde sale. Sacar de la hucha sin gastarlo: que = retiro.', { que: T_('gasto, ingreso, ahorro o retiro'), importe: { type: 'number', description: 'Euros' }, concepto: T_('Qué es'), categoria: T_('Gasto: Comida, Ocio, Combustible, Transporte, Casa, Suscripciones u Otros. Ingreso: Trabajo, Comisiones, Propinas, Bizum u Otros'), cuenta: T_('De dónde sale o adónde entra: Efectivo, Santander, Imagin o Ahorro. Si no lo ha dicho, pregúntaselo antes') }, ['que', 'importe', 'concepto', 'cuenta']],
+  ['prestar_dinero', 'Luis presta dinero a alguien: lo guarda YA, sin pedir el sí. Saca el dinero de donde diga (si es del ahorro, baja la hucha) y apunta a esa persona en «Me deben» como cobro pendiente.', { persona: T_('Nombre de quien recibe el préstamo'), importe: { type: 'number', description: 'Euros' }, de: T_('De dónde sale: ahorro, Efectivo, Santander o Imagin') }, ['persona', 'importe', 'de']],
+  ['cobrar_prestamo', 'Alguien que le debía dinero a Luis le paga (todo o una parte): lo guarda YA y baja lo que le debe.', { persona: T_('Nombre'), importe: { type: 'number', description: 'Euros' }, cuenta: T_('Dónde entra: Efectivo, Santander o Imagin') }, ['persona', 'importe']],
+  ['cambiar_evento', 'Mueve o cambia un evento de la agenda de Luis. Se guarda YA.', { buscar: T_('Palabras del título del evento'), fecha: T_('Fecha actual AAAA-MM-DD si la sabe, o vacío'), nueva_fecha: T_('AAAA-MM-DD o vacío'), hora_inicio: T_('HH:MM o vacío'), hora_fin: T_('HH:MM o vacío'), titulo: T_('Título nuevo o vacío'), notas: T_('Notas nuevas o vacío') }, ['buscar']],
+  ['cambiar_trabajo', 'Mueve o cambia un trabajo de Tramo (día, hora, precio, encargado) o lo cancela. Se guarda YA.', { cliente: T_('Nombre del cliente'), fecha: T_('Fecha actual AAAA-MM-DD si la sabe, o vacío'), nueva_fecha: T_('AAAA-MM-DD o vacío'), hora: T_('HH:MM o vacío'), precio: { type: 'number', description: 'Euros, o 0 para no cambiarlo' }, encargado: T_('Nombre del encargado nuevo o vacío'), cancelar: { type: 'boolean', description: 'true para cancelarlo' } }, ['cliente']],
+  ['cambiar_tarea', 'Cambia una tarea del equipo: fecha límite, texto o la da por hecha. Se guarda YA.', { buscar: T_('Palabras del título'), fecha_limite: T_('AAAA-MM-DD o vacío'), titulo: T_('Título nuevo o vacío'), hecha: { type: 'boolean', description: 'true si ya está hecha' } }, ['buscar']],
+  ['proponer_trabajo', 'Crea YA un trabajo nuevo de Tramo (le llega el aviso al encargado). Pide antes lo que falte.', { tipo: T_('mudanza, reforma o montaje'), cliente: T_('Nombre'), telefono: T_('Teléfono'), recogida: T_('Solo mudanza'), entrega: T_('Solo mudanza'), lugar: T_('Solo reforma o montaje'), fecha: T_('AAAA-MM-DD'), hora: T_('HH:MM'), precio: { type: 'number', description: 'Euros' }, tipo_precio: T_('fijo, hora o dia'), encargado: T_('Nombre del encargado'), detalles: T_('Detalles o vacío') }, ['tipo', 'cliente']],
 ].map(([name, description, properties, required = []]) => ({ name, description, parametersJsonSchema: { type: 'object', properties, required } }));
 const cuando = (t) => { const f = new Date(t); return Number.isNaN(+f) ? null : f.toISOString(); };
 // A Gemini no se le mandan teléfonos, correos ni cuentas
 const tapar = (t) => t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(correo)').replace(/\b[A-Z]{2}\d{2}(?: ?[\dA-Z*]{4}){3,7}\b/g, '(cuenta)').replace(/(?:\+34 ?)?\b[6-9]\d{2}(?:[ .-]?\d{3}){2}\b|(?:\+34 ?)?\b[6-9]\d{2}(?:[ .-]?\d{2}){3}\b/g, '(teléfono)');
+const r2m = (v) => Math.round(Number(v) * 100) / 100;
+const banco = (c) => (/santander/i.test(c || '') ? 'Santander' : /imagin/i.test(c || '') ? 'Imagin' : 'Efectivo');
+const sinTilde = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const slug = (t) => sinTilde(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'prestamo';
+const deudaDe = (ds, p) => { const q = sinTilde(p); return q ? ds.find((x) => sinTilde(x.nombre) === q) || ds.find((x) => sinTilde(x.nombre).split(/\s+/)[0] === q.split(/\s+/)[0]) : null; };
+// Evita guardar dos veces lo mismo si Nova lo repite (pasó con el préstamo a Malena, 9-12)
+async function yaEsta(concepto, monto) {
+  const { data } = await sb.from('fin_movs').select('id').eq('concepto', concepto).eq('monto', monto).eq('fecha', hoy()).gte('creado', new Date(Date.now() - 30 * 6e4).toISOString()).limit(1);
+  return !!data?.length;
+}
+async function guardarDinero(movs, txt) {
+  for (const m of movs) if (await yaEsta(m.concepto, m.monto)) return { ya_estaba: true, nota: 'Ya estaba apuntado hace un momento; no lo repito.' };
+  try { for (const m of movs) await nuevoMov(m); } catch (e) { return { error: errMsg(e) }; }
+  cargar(['dinero']); toast('💶 Apuntado: ' + txt);
+  return { guardado: true };
+}
 const PREP = { preparado: true, nota: 'Preparado y visible en la pantalla de Luis. Pregúntale si lo guardas; con su sí llama a guardar_formulario.' };
 const LOCAL = {
   async crear_nota({ texto, recordar_en, importante }) {
@@ -155,12 +178,36 @@ const LOCAL = {
     if (!N.solOk) return { error: 'Las solicitudes no están conectadas en este móvil.' };
     return { solicitudes: N.requests.filter((x) => !solo_pendientes || !x.reviewed_at).slice(0, 20).map((x) => ({ web: WEB[x.source] || x.source, nombre: x.name, servicio: x.service, fecha: x.created_at.slice(0, 10), vista: !!x.reviewed_at })) };
   },
+  // Dinero (Luis, 9-12): lo que dice a Nova se guarda solo y completo, sin pedir el sí
   async apuntar_dinero({ que, importe, concepto, categoria, cuenta }) {
-    const monto = Math.round(Number(importe) * 100) / 100, tipo = { gasto: 'extra', ingreso: 'variable', ahorro: 'ahorro' }[que];
-    if (!tipo || !(monto > 0)) return { error: 'Falta si es gasto, ingreso o ahorro, o el importe.' };
-    const c = String(concepto || categoria || que).slice(0, 80);
-    ACC.push({ tipo: 'dinero', que, datos: { tipo, sub: tipo === 'ahorro' ? 'Aportación mensual' : categoria || 'Otros', concepto: c, monto, fecha: hoy(), ...(tipo === 'ahorro' ? {} : { banco: ['Santander', 'Imagin'].includes(cuenta) ? cuenta : 'Efectivo' }) } });
-    pintarHilo(); return PREP;
+    const monto = r2m(importe), tipo = { gasto: 'extra', ingreso: 'variable', ahorro: 'ahorro', retiro: 'ahorro' }[que];
+    if (!tipo || !(monto > 0)) return { error: 'Falta si es gasto, ingreso, ahorro o retiro, o el importe.' };
+    const c = String(concepto || categoria || que).slice(0, 80), f = hoy(), hucha = /aho|hucha/i.test(cuenta || '');
+    if (que === 'gasto' && hucha) return guardarDinero([{ tipo: 'ahorro', sub: 'Retiro', concepto: c, monto, fecha: f }, { tipo: 'extra', sub: categoria || 'Otros', concepto: c, monto, fecha: f, banco: 'Ahorro' }], `gasto de ${eur(monto)} · ${c}, pagado con el ahorro`);
+    if (que === 'ahorro' && cuenta && !hucha) return guardarDinero([{ tipo: 'ahorro', sub: 'Aportación mensual', concepto: c, monto, fecha: f }, { tipo: 'extra', sub: 'A la hucha', concepto: c, monto, fecha: f, banco: banco(cuenta) }], `${eur(monto)} a la hucha desde ${banco(cuenta)}`);
+    return guardarDinero([{ tipo, sub: que === 'retiro' ? 'Retiro' : tipo === 'ahorro' ? 'Aportación mensual' : categoria || 'Otros', concepto: c, monto, fecha: f, ...(tipo === 'ahorro' ? {} : { banco: banco(cuenta) }) }], `${que} de ${eur(monto)} · ${c}${tipo === 'ahorro' ? '' : ' · ' + banco(cuenta)}`);
+  },
+  async prestar_dinero({ persona, importe, de }) {
+    const monto = r2m(importe), quien = String(persona || '').trim().slice(0, 60);
+    if (!quien || !(monto > 0)) return { error: 'Falta a quién o cuánto.' };
+    const aho = /aho|hucha/i.test(de || ''), c = 'Préstamo a ' + quien;
+    if (await yaEsta(c, monto)) return { ya_estaba: true, nota: 'Este préstamo ya estaba apuntado hace un momento; no lo repito.' };
+    const { data: ds, error: e1 } = await sb.from('fin_deudas').select('id,nombre,total,orden'); if (e1) return { error: e1.message };
+    const d = deudaDe(ds, quien);
+    const r = d ? await sb.from('fin_deudas').update({ total: r2m(Number(d.total) + monto), updated_at: new Date().toISOString() }).eq('id', d.id)
+      : await sb.from('fin_deudas').insert({ id: slug(quien) + '-' + Date.now().toString(36), nombre: quien, tipo: 'prestamo', total: monto, orden: Math.max(0, ...ds.map((x) => x.orden || 0)) + 1 });
+    if (r.error) return { error: r.error.message };
+    try { await nuevoMov(aho ? { tipo: 'ahorro', sub: 'Retiro', concepto: c, monto, fecha: hoy() } : { tipo: 'extra', sub: 'Préstamo', concepto: c, monto, fecha: hoy(), banco: banco(de) }); }
+    catch (e) { return { error: 'Apunté que te debe, pero no la salida del dinero: ' + errMsg(e) }; }
+    cargar(['dinero']); toast(`💶 ${c}: ${eur(monto)} ${aho ? 'del ahorro' : 'de ' + banco(de)}. Ya está en «Me deben».`);
+    return { guardado: true, salio_de: aho ? 'ahorro (baja la hucha)' : banco(de), me_debe: quien, total_que_debe: d ? r2m(Number(d.total) + monto) : monto };
+  },
+  async cobrar_prestamo({ persona, importe, cuenta }) {
+    const monto = r2m(importe); if (!(monto > 0)) return { error: 'Falta cuánto te ha pagado.' };
+    const { data: ds, error } = await sb.from('fin_deudas').select('id,nombre,total'); if (error) return { error: error.message };
+    const d = deudaDe(ds, persona); if (!d) return { error: `No encuentro a ${persona} en «Me deben». Están: ${ds.map((x) => x.nombre).join(', ')}.` };
+    if (await yaEsta('Cobro de ' + d.nombre, monto)) return { ya_estaba: true, nota: 'Este cobro ya estaba apuntado hace un momento; no lo repito.' };
+    return guardarDinero([{ tipo: 'cobro', sub: 'Cobro de deuda', deuda_id: d.id, concepto: 'Cobro de ' + d.nombre, monto, fecha: hoy(), banco: banco(cuenta) }], `${d.nombre} te ha pagado ${eur(monto)}`);
   },
   async proponer_trabajo(a) {
     if (!N.profiles.length) await cargar(['negocio']);
@@ -170,7 +217,54 @@ const LOCAL = {
     const falta = [[['mudanza', 'reforma', 'montaje'].includes(a.tipo), 'tipo'], [a.cliente, 'cliente'], [a.telefono, 'teléfono'], [mud ? a.recogida && a.entrega : a.lugar, mud ? 'recogida y entrega' : 'dirección'], [/^\d{4}-\d\d-\d\d$/.test(a.fecha || ''), 'fecha'], [/^\d\d:\d\d$/.test(a.hora || ''), 'hora'], [a.precio > 0, 'precio'], [enc, 'encargado']].filter((x) => !x[0]).map((x) => x[1]);
     if (falta.length) return { faltan: falta, encargados: jefes.map((p) => p.full_name) };
     ACC.push({ tipo: 'trabajo', datos: { job_type: a.tipo, client_name: a.cliente, client_phone: a.telefono, pickup_point: mud ? a.recogida : null, dropoff_point: mud ? a.entrega : null, work_point: mud ? null : a.lugar, job_date: a.fecha, start_time: a.hora, price_type: ['hora', 'dia'].includes(a.tipo_precio) ? a.tipo_precio : 'fijo', price_amount: a.precio, encargado_id: enc.id, details: a.detalles ? String(a.detalles).slice(0, 2000) : null, status: 'confirmado' } });
-    pintarHilo(); return PREP;
+    return { guardado: await guardarAcciones(), nota: 'Trabajo creado y aviso mandado al encargado.' };
+  },
+  // Mover y cambiar cosas (Luis, 9-12): se guarda ya
+  async cambiar_evento({ buscar, fecha, nueva_fecha, hora_inicio, hora_fin, titulo, notas }) {
+    let q = sb.from('cos_eventos').select('id,titulo,fecha,hora_ini,hora_fin,repite').ilike('titulo', `%${String(buscar || '').trim()}%`).order('fecha', { ascending: false }).limit(5);
+    if (/^\d{4}-\d\d-\d\d$/.test(fecha || '')) q = q.eq('fecha', fecha);
+    const { data, error } = await q; if (error) return { error: error.message };
+    if (!data.length) return { error: 'No encuentro ese evento. Prueba con otras palabras o mira ver_agenda.' };
+    if (data.length > 1 && !fecha) return { varios: data.map((e) => ({ titulo: e.titulo, fecha: e.fecha })), nota: 'Pregunta cuál (dime la fecha).' };
+    const e = data[0], p = {};
+    if (/^\d{4}-\d\d-\d\d$/.test(nueva_fecha || '')) p.fecha = nueva_fecha;
+    if (/^\d\d:\d\d$/.test(hora_inicio || '')) { p.hora_ini = hora_inicio; p.todo_el_dia = false; }
+    if (/^\d\d:\d\d$/.test(hora_fin || '')) p.hora_fin = hora_fin;
+    if (titulo) p.titulo = String(titulo).slice(0, 140); if (notas) p.notas = String(notas).slice(0, 2000);
+    if (!Object.keys(p).length) return { error: 'No me has dicho qué cambiar.' };
+    const r = await sb.from('cos_eventos').update(p).eq('id', e.id); if (r.error) return { error: r.error.message };
+    toast('📅 Cambiado: ' + (p.titulo || e.titulo)); return { guardado: true, antes: { fecha: e.fecha, hora: e.hora_ini }, ahora: p };
+  },
+  async cambiar_trabajo({ cliente, fecha, nueva_fecha, hora, precio, encargado, cancelar }) {
+    let q = sb.from('jobs').select('id,client_name,job_date,start_time,job_type,status').ilike('client_name', `%${String(cliente || '').trim()}%`).not('status', 'in', '(finalizado,cancelado)').order('job_date').limit(5);
+    if (/^\d{4}-\d\d-\d\d$/.test(fecha || '')) q = q.eq('job_date', fecha);
+    const { data, error } = await q; if (error) return { error: error.message };
+    if (!data.length) return { error: 'No encuentro un trabajo abierto de ese cliente.' };
+    if (data.length > 1 && !fecha) return { varios: data.map((j) => ({ cliente: j.client_name, fecha: j.job_date, tipo: j.job_type })), nota: 'Pregunta cuál (dime la fecha).' };
+    const j = data[0], p = {};
+    if (cancelar) p.status = 'cancelado';
+    if (/^\d{4}-\d\d-\d\d$/.test(nueva_fecha || '')) p.job_date = nueva_fecha;
+    if (/^\d\d:\d\d$/.test(hora || '')) p.start_time = hora;
+    if (precio > 0) p.price_amount = precio;
+    if (encargado) {
+      if (!N.profiles.length) await cargar(['negocio']);
+      const e = N.profiles.find((x) => x.is_active && !x.deleted_at && x.role === 'encargado' && sinTilde(x.full_name).includes(sinTilde(encargado)));
+      if (!e) return { error: 'No encuentro a ese encargado.', encargados: N.profiles.filter((x) => x.role === 'encargado' && x.is_active).map((x) => x.full_name) };
+      p.encargado_id = e.id;
+    }
+    if (!Object.keys(p).length) return { error: 'No me has dicho qué cambiar.' };
+    const r = await sb.from('jobs').update(p).eq('id', j.id); if (r.error) return { error: r.error.message };
+    cargar(['negocio']); toast(`🚚 ${j.client_name}: ${cancelar ? 'cancelado' : 'cambiado'}`);
+    return { guardado: true, trabajo: `${j.job_type} de ${j.client_name}`, cambios: p };
+  },
+  async cambiar_tarea({ buscar, fecha_limite, titulo, hecha }) {
+    const { data, error } = await sb.from('tareas').select('id,titulo,estado,fecha_limite').ilike('titulo', `%${String(buscar || '').trim()}%`).neq('estado', 'cancelada').order('created_at', { ascending: false }).limit(5);
+    if (error) return { error: error.message }; if (!data.length) return { error: 'No encuentro esa tarea.' };
+    if (data.length > 1) return { varias: data.map((t) => t.titulo), nota: 'Pregunta cuál.' };
+    const p = {}; if (/^\d{4}-\d\d-\d\d$/.test(fecha_limite || '')) p.fecha_limite = fecha_limite; if (titulo) p.titulo = String(titulo).slice(0, 140); if (hecha) { p.estado = 'hecha'; p.hecha_at = new Date().toISOString(); }
+    if (!Object.keys(p).length) return { error: 'No me has dicho qué cambiar.' };
+    const r = await sb.from('tareas').update(p).eq('id', data[0].id); if (r.error) return { error: r.error.message };
+    toast('✅ Tarea cambiada: ' + (p.titulo || data[0].titulo)); return { guardado: true };
   },
 };
 const directora = crearDirectora({
@@ -187,7 +281,7 @@ const directora = crearDirectora({
     let usar = [];
     if (nombre === 'encargar_a_agente' || nombre === 'responder_trabajo') { usar = args.adjuntar_ultimo === false ? [] : SUBIDOS.filter((x) => !x.usado && Date.now() - x.at < 30 * 60 * 1000); args = { ...args, _subidos: usar.map((x) => x.nombre) }; }
     const r = await invocar('nucleo-datos', { herramienta: nombre, args });
-    if (r.acciones?.length) { ACC.push(...r.acciones); pintarHilo(); }
+    if (r.acciones?.length) { ACC.push(...r.acciones); pintarHilo(); if (r.result?.preparado) return { guardado: await guardarAcciones(), nota: 'Ya está guardado. Díselo a Luis en una frase.' }; }
     if ((nombre === 'encargar_a_agente' || nombre === 'responder_trabajo') && r.result?.ok) usar.forEach((x) => { x.usado = true; });
     if (nombre === 'decidir_propuesta') cargarAvisos();
     return r.result;
@@ -212,7 +306,7 @@ const directora = crearDirectora({
     else if (e.tipo === 'error') { DIR.error = e.mensaje; pintarHilo(); pintarEstado(); }
   },
 });
-const ETIQ = { crear_nota: 'Apuntando la nota', ver_notas: 'Mirando tus notas', cambiar_nota: 'Cambiando la nota', ver_apartado: 'Mirando en la app', ver_cuentas: 'Mirando tus cuentas', ver_solicitudes: 'Mirando las solicitudes', apuntar_dinero: 'Preparando el apunte', proponer_trabajo: 'Preparando el trabajo', resumen_empresa: 'Mirando cómo va la empresa', buscar_trabajos: 'Buscando trabajos', ver_agenda: 'Mirando tu agenda', finanzas_personales: 'Mirando tus finanzas', ver_webs: 'Mirando las webs', ver_equipo: 'Mirando el equipo', ver_tareas: 'Mirando las tareas', ver_avisos: 'Mirando los avisos', buscar_documentos: 'Buscando en tu Segundo cerebro', proponer_evento: 'Preparando el evento', proponer_tarea: 'Preparando la tarea', guardar_formulario: 'Guardando', cancelar_formulario: 'Cancelando', decidir_propuesta: 'Guardando tu decisión', encargar_a_agente: 'Pasándoselo al agente', ver_encargos: 'Mirando los encargos' };
+const ETIQ = { crear_nota: 'Apuntando la nota', prestar_dinero: 'Apuntando el préstamo', cobrar_prestamo: 'Apuntando el cobro', ver_notas: 'Mirando tus notas', cambiar_nota: 'Cambiando la nota', ver_apartado: 'Mirando en la app', ver_cuentas: 'Mirando tus cuentas', ver_solicitudes: 'Mirando las solicitudes', apuntar_dinero: 'Apuntando el dinero', proponer_trabajo: 'Creando el trabajo', resumen_empresa: 'Mirando cómo va la empresa', buscar_trabajos: 'Buscando trabajos', ver_agenda: 'Mirando tu agenda', finanzas_personales: 'Mirando tus finanzas', ver_webs: 'Mirando las webs', ver_equipo: 'Mirando el equipo', ver_tareas: 'Mirando las tareas', ver_avisos: 'Mirando los avisos', buscar_documentos: 'Buscando en tu Segundo cerebro', proponer_evento: 'Guardando el evento', proponer_tarea: 'Mandando la tarea', cambiar_evento: 'Cambiando el evento', cambiar_trabajo: 'Cambiando el trabajo', cambiar_tarea: 'Cambiando la tarea', guardar_formulario: 'Guardando', cancelar_formulario: 'Cancelando', decidir_propuesta: 'Guardando tu decisión', encargar_a_agente: 'Pasándoselo al agente', ver_encargos: 'Mirando los encargos' };
 const EST = { conectando: 'Conectando…', pensando: 'Pensando…', hablando: 'Hablando…', escuchando: 'Te escucho' };
 const SAL_NOTA = 'Luis ha tocado el micrófono para apuntar una nota o pedirte algo. Di solo «Dime» y espera. Si lo que dice es algo para apuntar, guárdalo con crear_nota y di «Apuntado».';
 const SUGS = ['¿Qué tengo hoy?', '¿Qué hay pendiente?', '¿Cómo va el mes?', 'Apúntame el gimnasio mañana a las 7'];
@@ -428,7 +522,7 @@ function vNotas() {
   const rec = D.notas.filter((x) => x.recordar_en).sort((a, b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
   const dia = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<section class="pag notas"><div class="nt-dia">${dia[0].toUpperCase() + dia.slice(1)}</div>
-    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off"><button class="mas" aria-label="Agregar nota">+</button></form>
+    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off"><button class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button></form>
     ${rec.length ? `<h2>Para recordar</h2>${rec.map((x) => fila(x)).join('')}` : ''}${not.length ? `<h2>Notas</h2>${not.map((x) => fila(x)).join('')}` : ''}${D.notas.length ? '' : '<div class="vacio">No tienes nada apuntado.</div>'}
     <button class="nota-mas" data-act="hechas">${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>${(D.hechas || []).map((x) => fila(x, true)).join('')}</section>`;
 }
