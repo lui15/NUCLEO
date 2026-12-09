@@ -76,10 +76,10 @@ export function crearDirectora({ cargarGenAI, obtenerToken, declaraciones, ejecu
 
   // ---------- sesión ----------
   async function abrir(handle) {
-    const gen = ++S.gen;
+    const gen = ++S.gen; let viva = false, motivo = '';
     const [{ GoogleGenAI }, { token, modelo }] = await Promise.all([cargarGenAI(), obtenerToken()]);
     const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: 'v1beta' } });
-    return ai.live.connect({
+    const s = await ai.live.connect({
       model: modelo,
       config: {
         responseModalities: ['AUDIO'],
@@ -95,6 +95,7 @@ export function crearDirectora({ cargarGenAI, obtenerToken, declaraciones, ejecu
         onmessage: alMensaje,
         onerror: (e) => emitir({ tipo: 'error', mensaje: 'La conexión con Gemini ha fallado: ' + (e?.message || 'error de red') }),
         onclose: (e) => {
+          if (!viva) { motivo = e?.reason || ''; return; } // no llegó a abrirse: lo cuenta quien la pidió
           if (gen !== S.gen) return; // es una conexión vieja que se cerró al reconectar
           S.sesion = null;
           if (!S.cerrando && e?.code && e.code !== 1000) {
@@ -105,7 +106,9 @@ export function crearDirectora({ cargarGenAI, obtenerToken, declaraciones, ejecu
           ponerEstado('cerrado');
         },
       },
-    });
+    }).catch((e) => { throw new Error(motivo || e?.message || String(e)); });
+    viva = true;
+    return s;
   }
   async function asegurarSesion() {
     if (S.sesion) return S.sesion;
@@ -129,17 +132,20 @@ export function crearDirectora({ cargarGenAI, obtenerToken, declaraciones, ejecu
   }
 
   // ---------- micrófono (modo voz) ----------
-  async function empezarVoz() {
+  async function empezarVoz(saludo = 'Luis acaba de abrir la conversación por voz. Salúdale en una frase muy corta y espera.') {
     if (S.modoVoz) return;
     S.modoVoz = true; S.muted = false; ponerEstado('conectando');
     try {
       S.ctxOut = S.ctxOut || new AudioContext({ sampleRate: 24000 });
-      if (S.ctxOut.state === 'suspended') await S.ctxOut.resume();
+      if (S.ctxOut.state === 'suspended') await Promise.race([S.ctxOut.resume(), new Promise((r) => setTimeout(r, 800))]);
       if (!S.analizador) { S.analizador = S.ctxOut.createAnalyser(); S.analizador.fftSize = 512; S.analizador.connect(S.ctxOut.destination); }
       S.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (!S.modoVoz) return S.stream.getTracks().forEach((t) => t.stop()); // colgó mientras se abría el micrófono
+      emitir({ tipo: 'micro', abierto: true });
       S.ctxIn = new AudioContext({ sampleRate: 16000 });
       await S.ctxIn.audioWorklet.addModule(worklet);
       await asegurarSesion();
+      if (!S.modoVoz) return;
       const fuente = S.ctxIn.createMediaStreamSource(S.stream);
       S.nodo = new AudioWorkletNode(S.ctxIn, 'captura-pcm');
       S.nodo.port.onmessage = ({ data }) => {
@@ -150,7 +156,7 @@ export function crearDirectora({ cargarGenAI, obtenerToken, declaraciones, ejecu
       fuente.connect(S.nodo);
       clearTimeout(S.temporizador);
       ponerEstado('escuchando');
-      S.sesion.sendClientContent({ turns: [{ role: 'user', parts: [{ text: '(Luis acaba de abrir la conversación por voz. Salúdale en una frase muy corta y espera.)' }] }], turnComplete: true });
+      S.sesion.sendClientContent({ turns: [{ role: 'user', parts: [{ text: `(${saludo})` }] }], turnComplete: true });
     } catch (e) {
       pararVoz();
       const m = /permission|NotAllowed/i.test(String(e?.name || e?.message)) ? 'Permite el micrófono para hablar con Nova.' : 'No he podido empezar la conversación: ' + (e?.message || e);
@@ -160,7 +166,7 @@ export function crearDirectora({ cargarGenAI, obtenerToken, declaraciones, ejecu
   }
   function pararVoz() {
     if (!S.modoVoz) return;
-    S.modoVoz = false; cortarAudio();
+    S.modoVoz = false; cortarAudio(); emitir({ tipo: 'micro', abierto: false });
     try { S.nodo?.disconnect(); } catch { /* */ }
     S.stream?.getTracks().forEach((t) => t.stop());
     S.ctxIn?.close().catch(() => {}); S.ctxIn = null; S.nodo = null; S.stream = null; S.volIn = 0;

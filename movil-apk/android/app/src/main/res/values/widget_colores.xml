@@ -11,4 +11,6 @@
     <string name="w_grande">Núcleo · grande</string>
     <string name="w_mediano">Núcleo · mediano</string>
     <string name="w_pequeno">Núcleo · pequeño</string>
+    <string name="w_micro">Núcleo · micrófono</string>
+    <string name="w_micro_d">Un toque y Nova te escucha</string>
 </resources>

@@ -375,3 +375,14 @@ html.dark .nuc :is(.f,.fx){background:color-mix(in oklab,var(--c) 22%,var(--card
 #caja,#tarjetas{scroll-margin-top:84px}
 #panel{flex:1;min-height:0;width:100%;border:0;border-radius:28px 28px 0 0;background:var(--bg);margin-top:6px}#panel[hidden],main[hidden]{display:none!important}
 body.con-ventana #pie{display:none}
+
+/* Notas y Nova fuera de su pantalla (9-12) */
+#app .notas h2,#app .nota-av,#app .nota-mas,#app .notas>.vacio{color:#fff}#app .notas h2{font-size:17px;margin:22px 4px 10px}
+.nota-voz{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:24px;padding:18px;margin-bottom:12px;background:#c2410c;color:#fff;font:inherit;font-size:14px}
+.nota-voz svg{flex:none;width:32px;height:32px}.nota-voz b{display:block;font-size:18px}
+.nota-av{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 4px 4px;font-size:14px}.nota-av input{font:inherit;font-size:16px;min-height:44px;border:0;border-radius:14px;padding:0 10px;background:var(--card);color:var(--ink,#16171c);max-width:62%}
+.nota .cuando{display:inline-flex;align-items:center;gap:5px;font-weight:700}.nota .cuando svg{width:15px;height:15px}.nota .cuando.ya{color:#b91c1c}.dark .nota .cuando.ya{color:#fca5a5}
+.nota.hecha .tx{opacity:.65;text-decoration:line-through}.nota.hecha .chk::before{background:#15803d;border-color:#15803d}
+.nota-mas{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline}
+#vozPill{position:fixed;z-index:40;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#14213d;color:#fff;border-radius:99px;box-shadow:0 8px 24px #0005;white-space:nowrap}#vozPill[hidden]{display:none}
+#vozPill a{color:#fff;text-decoration:none;font-weight:700;padding:13px 6px 13px 20px}#vozPill button{width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;font-size:18px}

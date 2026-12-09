@@ -17,12 +17,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetPlugin.class);
         super.onCreate(savedInstanceState);
         NucleoNotifHelper.ensureChannel(this);
-        if (Build.VERSION.SDK_INT >= 33
+        String r0 = getIntent() == null ? null : getIntent().getStringExtra("ruta");
+        // si viene a hablar, primero el permiso del micrófono (Android no admite dos preguntas a la vez)
+        if (Build.VERSION.SDK_INT >= 33 && (r0 == null || !r0.contains("voz=1"))
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.POST_NOTIFICATIONS }, 4123);
         }
         NucleoWidget.programarAlarma(this);
-        irA(getIntent(), 1500);
+        irA(getIntent(), 300);
     }
 
     @Override
@@ -45,13 +47,17 @@ public class MainActivity extends BridgeActivity {
         String ruta = intent == null ? null : intent.getStringExtra("ruta");
         if (ruta == null || !ruta.matches("#[a-z]+(\\?[a-z0-9_=&-]+)?")) return;
         intent.removeExtra("ruta");
+        ir(ruta, espera, 60);
+    }
+
+    // Espera a que la app esté lista (sesión abierta) antes de abrir la sección
+    private void ir(String ruta, long espera, int quedan) {
         new android.os.Handler(getMainLooper()).postDelayed(() -> {
-            if (getBridge() != null && getBridge().getWebView() != null) {
-                getBridge().getWebView().evaluateJavascript(
-                        "location.hash='" + ruta + "';window.dispatchEvent(new HashChangeEvent('hashchange'));",
-                        null
-                );
-            }
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            getBridge().getWebView().evaluateJavascript(
+                    "window.nucleoListo?(location.hash='" + ruta + "',window.dispatchEvent(new HashChangeEvent('hashchange')),1):0",
+                    v -> { if (!"1".equals(v) && quedan > 0) ir(ruta, 300, quedan - 1); }
+            );
         }, espera);
     }
 }

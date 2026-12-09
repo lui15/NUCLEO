@@ -37,7 +37,7 @@ public class NovaVozService extends Service {
         Notification notif = new NotificationCompat.Builder(this, CANAL_ID)
                 .setContentTitle("Nova · En llamada")
                 .setContentText("Conversación de voz activa en segundo plano")
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_aviso)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -48,7 +48,8 @@ public class NovaVozService extends Service {
         int tipo = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 : 0;
-        ServiceCompat.startForeground(this, NOTIF_ID, notif, tipo);
+        try { ServiceCompat.startForeground(this, NOTIF_ID, notif, tipo); }
+        catch (Exception e) { activa = false; stopSelf(); } // sin permiso de micrófono: la app sigue viva
         return START_NOT_STICKY;
     }
 

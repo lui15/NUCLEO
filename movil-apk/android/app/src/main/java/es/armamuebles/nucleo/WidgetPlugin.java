@@ -1,13 +1,14 @@
 package es.armamuebles.nucleo;
 
 import android.Manifest;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
@@ -60,13 +61,19 @@ public class WidgetPlugin extends Plugin {
 
     @PluginMethod
     public void iniciarVozFondo(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33 && getActivity() != null
-                && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(getActivity(), new String[]{ Manifest.permission.POST_NOTIFICATIONS }, 4122);
-        }
+        // Sin el permiso de micrófono Android cierra la app al arrancar el servicio
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { call.reject("Sin micrófono"); return; }
         Intent svc = new Intent(getContext(), NovaVozService.class);
-        ContextCompat.startForegroundService(getContext(), svc);
-        call.resolve();
+        try { ContextCompat.startForegroundService(getContext(), svc); call.resolve(); } catch (Exception e) { call.reject("No se pudo"); }
+    }
+
+    /** Pide a Android poner el widget del micrófono en la pantalla de inicio. */
+    @PluginMethod
+    public void ponerMicro(PluginCall call) {
+        JSObject r = new JSObject();
+        AppWidgetManager m = AppWidgetManager.getInstance(getContext());
+        r.put("ok", Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(getContext(), WidgetMicro.class), null, null));
+        call.resolve(r);
     }
 
     @PluginMethod
