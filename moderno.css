@@ -75,3 +75,4 @@ html.enapp main{padding:18px 14px calc(120px + env(safe-area-inset-bottom))}
 html.enapp .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 html.enapp .topbar h1{display:none}
 html.enapp #main .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}html.enapp #main .grid.g4>*{min-width:0}
+html.enapp [data-act=docReleer]{display:none}

@@ -174,6 +174,7 @@ async function cargarCerebro() {
   D.notas = nt.data; D.ajustes = aj.data;
   // Documentos: lista en vivo de la carpeta local «NÚCLEO - CEREBRO» (herramientas/servidor.py, solo 127.0.0.1).
   try { const r = await fetch('/api/cerebro', { cache: 'no-store' }); D.docs = r.ok ? await r.json() : null; } catch { D.docs = null; }
+  if (EN_APP) { const { data } = await tramo.storage.from('cerebro-entrada').list('', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } }); D.entrada = (data || []).filter((o) => !o.name.startsWith('.')); }
   if (D.docs) syncFichas().catch(() => {});
 }
 async function cargarSolicitudes() {
@@ -2863,6 +2864,7 @@ async function subirAlCerebro(files) {
 }
 // Lo que Luis sube desde el móvil espera en la nube (bucket «cerebro-entrada»); el panel lo baja al ordenador y lo borra de allí.
 async function traerDelMovil() {
+  if (EN_APP) return; // solo el ordenador recoge los archivos: en el móvil no hay carpeta donde guardarlos
   try {
     const { data: lista, error } = await tramo.storage.from('cerebro-entrada').list('', { limit: 50 });
     if (error || !lista?.length) return;
@@ -2872,8 +2874,8 @@ async function traerDelMovil() {
       if (!blob) continue;
       const nombre = o.name.replace(/^\d{13}-/, '');
       const r = await fetch('/api/cerebro/subir', { method: 'PUT', headers: { 'X-Nombre': encodeURIComponent(nombre) }, body: blob });
-      if (r.ok) {
-        const { nombre: final } = await r.json().catch(() => ({}));
+      const { nombre: final, ruta: guardado } = r.ok ? await r.json().catch(() => ({})) : {};
+      if (final || guardado) { // solo se borra de la nube si el ordenador confirma que lo ha guardado
         await tramo.from('cos_subidas').upsert({ nombre_movil: o.name, ruta_cerebro: `00 ENTRADA/${final || nombre}`, updated_at: new Date().toISOString() });
         const { data: encs } = await tramo.from('cos_encargos').select('id,adjuntos').neq('estado', 'hecho').contains('adjuntos', [{ ruta: o.name }]);
         for (const en of encs || []) await tramo.from('cos_encargos').update({ adjuntos: en.adjuntos.map((x) => (x.ruta === o.name ? { tipo: 'cerebro', ruta: `00 ENTRADA/${final || nombre}`, nombre } : x)) }).eq('id', en.id);
@@ -3086,6 +3088,16 @@ let docCarp = '';
 async function subirDocs(files) {
   const L = [...(files || [])]; if (!L.length) return;
   let ok = 0;
+  if (EN_APP) {
+    for (const [i, f] of L.entries()) {
+      toast(`Subiendo ${i + 1} de ${L.length}…`);
+      const nombre = `${Date.now()}-${f.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\- ]+/g, '_').slice(-120)}`;
+      const { error } = await tramo.storage.from('cerebro-entrada').upload(nombre, f, { contentType: f.type || 'application/octet-stream' });
+      if (error) toast(`No se pudo subir ${f.name}: ${error.message}`, true); else ok++;
+    }
+    if (ok === L.length) toast(ok > 1 ? `${ok} archivos subidos a tu Segundo cerebro.` : 'Subido a tu Segundo cerebro.');
+    await cargarCerebro(); return render();
+  }
   for (const [i, f] of L.entries()) {
     toast(`Subiendo ${i + 1} de ${L.length}: ${f.name}`);
     try { const r = await fetch('/api/cerebro/subir', { method: 'PUT', headers: { 'X-Nombre': encodeURIComponent(f.name) }, body: f }); if (r.ok) ok++; else toast(`No se pudo subir ${f.name}`, true); }
@@ -3335,7 +3347,8 @@ function docFila(a) {
     ${datos ? `<span class="row doc-datos">${datos}</span>` : ''}</span></button>`;
 }
 function vDocumentos() {
-  if (!D.docs) return `${cerHead()}<section class="card"><div class="empty">${EN_APP ? 'Tus documentos están guardados solo en el ordenador. Aquí tienes tus notas e ideas, en la otra pestaña.' : 'No veo la carpeta de documentos. Abre Núcleo con <b>iniciar.bat</b> en este ordenador.'}</div></section>`;
+  if (!D.docs && EN_APP) return `${cerHead()}<section class="card"><h2>Subido desde el móvil</h2>${D.entrada?.length ? `<p class="sm mut">Están guardados. Pasan a tus carpetas en cuanto abras Núcleo en el ordenador.</p><div class="doc-lista">${D.entrada.map((o) => `<div class="row between" style="padding:10px 0;gap:10px;flex-wrap:nowrap"><span style="overflow-wrap:anywhere;min-width:0">${esc(o.name.replace(/^\d{13}-/, ''))}</span><span class="xs mut" style="flex:none">${esc(fechaC(o.created_at))}</span></div>`).join('')}</div>` : '<p class="sm mut">Aquí verás lo que subas. Lo que ya está ordenado en carpetas se ve en el ordenador.</p>'}</section><input type="file" id="docFile" multiple hidden>`;
+  if (!D.docs) return `${cerHead()}<section class="card"><div class="empty">No veo la carpeta de documentos. Abre Núcleo con <b>iniciar.bat</b> en este ordenador.</div></section>`;
   const A = docsVivos();
   const carpetas = [...new Set(['00 ENTRADA', ...D.docs.carpetas.filter((c) => c !== 'Otros' || A.some((a) => a.carpeta === 'Otros'))])].filter((c) => c !== '00 ENTRADA' || A.some((a) => a.carpeta === c));
   const anios = [...new Set(A.map((a) => fechaDoc(a).slice(0, 4)).filter(Boolean))].sort().reverse();

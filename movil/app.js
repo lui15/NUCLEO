@@ -172,14 +172,38 @@ async function dictar() {
   DIR.dictando = true; pintarEstado(); try { r.start(); } catch { DIR.dictando = false; pintarEstado(); }
 }
 // ----- «+»: factura, foto o documento al Segundo cerebro (pasa por un buzón privado y baja al ordenador) -----
+async function mandarAlCerebro(f) {
+  if (f.size > 50 * 1024 * 1024) return { fallo: 'Es muy grande (máximo 50 MB).' };
+  // el buzón no admite tildes ni eñes en el nombre
+  const nombre = `${Date.now()}-${(f.name || 'foto.jpg').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\- ]+/g, '_').slice(-120)}`;
+  try {
+    const { error } = await sb.storage.from('cerebro-entrada').upload(nombre, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+    return error ? { fallo: 'No se ha podido enviar: ' + error.message } : { nombre };
+  } catch (e) { return { fallo: 'No se ha podido enviar: ' + errMsg(e) }; }
+}
+// Botón «+» de abajo: captura, galería, cámara o archivo van directos al Segundo cerebro (Luis, 9-12)
+function elegirYSubir(tipo) {
+  const i = document.createElement('input'); i.type = 'file'; i.hidden = true;
+  if (tipo === 'camara') { i.accept = 'image/*'; i.capture = 'environment'; } else { i.multiple = true; if (tipo !== 'archivo') i.accept = 'image/*'; }
+  document.getElementById('subeF')?.remove(); i.id = 'subeF'; document.body.append(i);
+  i.onchange = async () => {
+    const L = [...i.files]; i.remove(); let ok = 0, fallo = '';
+    for (const [k, f] of L.entries()) {
+      toast(L.length > 1 ? `Subiendo ${k + 1} de ${L.length}…` : 'Subiendo a tu Segundo cerebro…');
+      const r = await mandarAlCerebro(f); if (r.nombre) ok++; else fallo = r.fallo;
+    }
+    if (fallo) toast(ok ? `Subidos ${ok} de ${L.length}. ${fallo}` : fallo, true);
+    else if (ok) toast(ok > 1 ? `${ok} archivos subidos a tu Segundo cerebro.` : 'Subido a tu Segundo cerebro.');
+    if (ok && marco) panelAl = 0;
+  };
+  i.click();
+}
 async function subir(files) {
   for (const f of [...(files || [])]) {
     const m = { rol: 'archivo', texto: f.name || 'foto.jpg', estado: 'subiendo', detalle: 'Enviando a tu Segundo cerebro…' };
     DIR.msgs.push(m); pintarHilo();
-    if (f.size > 50 * 1024 * 1024) { m.estado = 'error'; m.detalle = 'Es muy grande (máximo 50 MB).'; pintarHilo(); continue; }
-    const nombre = `${Date.now()}-${(f.name || 'foto.jpg').replace(/[^\w.\-áéíóúñÁÉÍÓÚÑ ]+/g, '_')}`;
-    const { error } = await sb.storage.from('cerebro-entrada').upload(nombre, f, { contentType: f.type || 'application/octet-stream', upsert: false });
-    if (error) { m.estado = 'error'; m.detalle = 'No se ha podido enviar: ' + error.message; }
+    const { nombre, fallo } = await mandarAlCerebro(f);
+    if (fallo) { m.estado = 'error'; m.detalle = fallo; }
     else { m.estado = 'listo'; m.detalle = 'Enviado. Entra en tu Segundo cerebro y se lee en cuanto Núcleo esté abierto en el ordenador.'; SUBIDOS.push({ nombre, at: Date.now(), usado: false }); }
     pintarHilo();
   }
@@ -383,6 +407,7 @@ iniciar({
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('button'); if (!el) return;
   if ('nova' in el.dataset) { if (view !== 'hablar') location.hash = '#hablar'; directora.empezarVoz(); return pintarEstado(); }
+  if (el.dataset.sube) { elegirYSubir(el.dataset.sube); return cerrarHoja(); }
   const a = el.dataset.a;
   if (a === 'mas') return $('archivo').click();
   if (a === 'dictar') return dictar();

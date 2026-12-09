@@ -148,17 +148,16 @@ const campo = (l, id, t = 'text', v = '', x = '') => `<label class="c">${l}<inpu
 const guardar = (a, t = 'Guardar') => `<p class="errh" id="errh" role="alert"></p><button class="btn" data-guardar="${esc(a)}">${t}</button>`;
 const dato = (a, b) => (b ? `<div class="dt"><span>${a}</span><b>${esc(b)}</b></div>` : '');
 const CATS = { gasto: ['Comida', 'Ocio', 'Combustible', 'Transporte', 'Casa', 'Suscripciones', 'Otros'], ingreso: ['Trabajo', 'Comisiones', 'Propinas', 'Bizum', 'Otros'] };
-const baldosas = (L) => L.map((x) => `<button style="--c:${x[3]}" data-hj="${x[0]}"><span class="tile">${I(x[2])}</span>${x[1]}</button>`).join('');
+const baldosas = (L) => L.map((x) => `<button style="--c:${x[3]}" ${x[0].startsWith('sube:') ? `data-sube="${x[0].slice(5)}"` : `data-hj="${x[0]}"`}><span class="tile">${I(x[2])}</span>${x[1]}</button>`).join('');
 const H = {
   mas: () => ['¿Qué quieres añadir?', `<div class="add"><div class="gi"><button class="g" data-hj="apuntar:gasto"><span aria-hidden="true">−</span>Gasto</button><button class="n" data-hj="apuntar:ingreso"><span aria-hidden="true">+</span>Ingreso</button></div>
-    <div><h3>Subir</h3><div class="sub4">${baldosas([['subir', 'Captura', 'captura', '#047857'], ['subir', 'Galería', 'galeria', '#be185d'], ['subir', 'Cámara', 'camara', '#1d4ed8'], ['subir', 'Archivo', 'archivo', '#b45309']])}</div></div>
+    <div><h3>Subir al Segundo cerebro</h3><div class="sub4">${baldosas([['sube:captura', 'Captura', 'captura', '#047857'], ['sube:galeria', 'Galería', 'galeria', '#be185d'], ['sube:camara', 'Cámara', 'camara', '#1d4ed8'], ['sube:archivo', 'Archivo', 'archivo', '#b45309']])}</div></div>
     <div><h3>Crear</h3><div class="r4">${baldosas([['nota', 'Nota', 'nota', '#9d174d'], ['evento', 'Evento', 'evento', '#be185d'], ['aho:Apartar', 'Ahorro', 'ahorro', '#0f766e'], ['meta', 'Meta', 'meta', '#c2410c']])}</div></div></div>`],
   apuntar: (t) => {
     if (t) Object.assign(G, { t, v: '', cat: CATS[t][0] });
     const ch = (L, k) => `<div class="chips">${L.map((x) => `<button data-g="${k}:${x}" aria-pressed="${G[k] === x}">${x}</button>`).join('')}</div>`;
     return ['Apuntar', `<div class="dos"><button data-hj="apuntar:gasto" aria-pressed="${G.t === 'gasto'}">Gasto</button><button data-hj="apuntar:ingreso" aria-pressed="${G.t === 'ingreso'}">Ingreso</button></div><div class="cantidad num" id="imp" aria-live="polite"></div>${ch(CATS[G.t], 'cat')}${ch(['Efectivo', 'Santander', 'Imagin'], 'cta')}<p class="sub" id="ctaNota"></p><div class="tec">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map((x) => `<button data-kp="${x}"${x === '⌫' ? ' aria-label="Borrar cifra"' : x === ',' ? ' aria-label="Coma"' : ''}>${x}</button>`).join('')}</div>${guardar('apuntar', 'Guardar ' + G.t)}`];
   },
-  subir: () => ['Subir fotos y archivos', '<p class="sub">Falta que elijas dónde se guardan. Díselo a Desarrollo y lo activo.</p><p class="sub mt">Mientras, puedes mandarlos a tu Segundo cerebro con el «+» de Nova, como hasta ahora.</p><a class="btn mt" href="#hablar">Ir a Nova</a>'],
   nota: () => ['Nota', `<label class="c">¿Qué tienes en la cabeza?<textarea id="hNota" maxlength="2000"></textarea></label>${guardar('nota')}`],
   evento: () => ['Evento personal', campo('Qué', 'hTit', 'text', '', 'maxlength="120"') + campo('Fecha', 'hFec', 'date', hoy()) + campo('Hora (vacío: todo el día)', 'hHora', 'time') + guardar('evento')],
   aho: (t) => [t === 'Sacar' ? 'Sacar del ahorro' : 'Apartar al ahorro', campo('Cuánto (€)', 'hImp', 'number') + guardar('aho:' + t)],
