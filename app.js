@@ -12,7 +12,10 @@ import { AGENTES15, agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pen
 const TRAMO = { url: 'https://cheyhtidyfthlgodzrhh.supabase.co', key: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' };
 const SOL = { url: 'https://obdetimymgchgqnlxbew.supabase.co', key: 'sb_publishable_vGYxgkMKDNJr1G0aq7vBMQ_lLUQfJqn' };
 
-const tramo = createClient(TRAMO.url, TRAMO.key, { auth: { storageKey: 'cos-tramo', persistSession: true, autoRefreshToken: true } });
+// (9-12) La app del móvil abre estos apartados dentro de ella (?enapp=1): misma sesión que la app y sin cabecera ni menú propios
+const EN_APP = new URLSearchParams(location.search).has('enapp') && parent !== window;
+const avisarApp = (o) => { if (EN_APP) parent.postMessage({ nucleo: 1, ...o }, location.origin); };
+const tramo = createClient(TRAMO.url, TRAMO.key, { auth: { storageKey: EN_APP ? 'nucleo-movil' : 'cos-tramo', persistSession: true, autoRefreshToken: true } });
 const sol = createClient(SOL.url, SOL.key, { auth: { storageKey: 'cos-sol', persistSession: true, autoRefreshToken: true } });
 const webby = tramo.schema('webby');
 
@@ -3332,7 +3335,7 @@ function docFila(a) {
     ${datos ? `<span class="row doc-datos">${datos}</span>` : ''}</span></button>`;
 }
 function vDocumentos() {
-  if (!D.docs) return `${cerHead()}<section class="card"><div class="empty">No veo la carpeta de documentos. Abre Núcleo con <b>iniciar.bat</b> en este ordenador.</div></section>`;
+  if (!D.docs) return `${cerHead()}<section class="card"><div class="empty">${EN_APP ? 'Tus documentos están guardados solo en el ordenador. Aquí tienes tus notas e ideas, en la otra pestaña.' : 'No veo la carpeta de documentos. Abre Núcleo con <b>iniciar.bat</b> en este ordenador.'}</div></section>`;
   const A = docsVivos();
   const carpetas = [...new Set(['00 ENTRADA', ...D.docs.carpetas.filter((c) => c !== 'Otros' || A.some((a) => a.carpeta === 'Otros'))])].filter((c) => c !== '00 ENTRADA' || A.some((a) => a.carpeta === c));
   const anios = [...new Set(A.map((a) => fechaDoc(a).slice(0, 4)).filter(Boolean))].sort().reverse();
@@ -4846,6 +4849,10 @@ function ruta() {
   let [v, q] = location.hash.slice(1).split('?');
   if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else { ageTab = tab; agFiltro = { mejorar: 'prop' }[tab] || 'todo'; } v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') { ageTab = 'mejorar'; agFiltro = FILTRO_AG[new URLSearchParams(q || '').get('f')] || 'todo'; } view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); leerAvisosRuta(); }
 addEventListener('hashchange', ruta);
+addEventListener('hashchange', () => avisarApp({ hash: location.hash }));
+if (EN_APP) new MutationObserver(() => avisarApp({ ventana: !$('modal').hidden })).observe($('modal'), { attributes: true, attributeFilter: ['hidden'] }); // la app esconde su barra para no tapar los botones
+// «Atrás» del móvil: si hay una ventana abierta, se cierra; si no, sale del apartado
+addEventListener('message', (e) => { if (!EN_APP || e.origin !== location.origin || e.source !== parent) return; if (e.data?.refrescar && $('modal').hidden && !D.cargando) return cargarTodo(); if (!e.data?.atras) return; if (!$('modal').hidden) cerrarModal(); else avisarApp({ salir: 1 }); });
 // Tema claro / oscuro (claro por defecto, se recuerda en este navegador)
 function ponerTema(oscuro) {
   document.documentElement.classList.toggle('dark', oscuro);
@@ -4860,6 +4867,7 @@ $('logout').onclick = async () => { await tramo.auth.signOut(); await sol.auth.s
 // ================= entrar =================
 async function entrar() {
   const { data } = await tramo.auth.getSession();
+  if (!data.session && EN_APP) return avisarApp({ sinSesion: 1 });
   if (!data.session) { $('login').hidden = false; $('app').hidden = true; $('lgUser').focus(); return; }
   const { data: me, error } = await tramo.from('profiles').select('id,full_name,role').eq('id', data.session.user.id).maybeSingle();
   if (error || !me) { await tramo.auth.signOut(); $('lgErr').textContent = 'No encuentro tu perfil en Tramo.'; $('login').hidden = false; return; }

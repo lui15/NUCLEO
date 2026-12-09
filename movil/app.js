@@ -280,10 +280,30 @@ function vAjustes() {
     <div class="card"><button class="sw-fila" role="switch" aria-checked="${document.documentElement.classList.contains('dark')}" data-act="tema"><span><b>Tema oscuro</b><span class="sm mut" style="display:block">Por defecto la app va en claro, como Núcleo en el ordenador.</span></span><span class="sw" aria-hidden="true"></span></button></div>
     <div class="card"><b>Avisos</b><p class="sm mut">Todo lo de tus agentes (propuestas, avisos, informes y respuestas) está en Avisos, en una sola lista, igual que en Núcleo del ordenador.</p></div>
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
-    <p class="sm mut">Trabajos nuevos, solicitudes de las webs y documentos: en Núcleo del ordenador.</p></section>`;
+    </section>`;
 }
-const VISTAS = { ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
-let pintada = '';
+// Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
+const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'BANCO', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
+const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
+const URL_PANEL = window.Capacitor?.isNativePlatform?.() ? 'panel/index.html' : '../index.html';
+let marco = null, panelAl = 0;
+function abrirSeccion() {
+  if (!marco) { marco = document.createElement('iframe'); marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now(); marco.src = `${URL_PANEL}?enapp=1${location.hash}`; $('main').after(marco); return; }
+  const w = marco.contentWindow; w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
+  if (Date.now() - panelAl > 60000) { panelAl = Date.now(); marco.contentWindow.postMessage({ refrescar: 1 }, location.origin); }
+  if (w.location.hash !== location.hash) w.location.hash = location.hash;
+}
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !marco || e.source !== marco.contentWindow || !e.data?.nucleo) return;
+  if (e.data.sinSesion) { marco.remove(); marco = null; return arrancar(); }
+  if (view !== 'panel') return;
+  if ('ventana' in e.data) { document.body.classList.toggle('con-ventana', e.data.ventana); return; }
+  if (e.data.salir) { location.hash = '#mas'; return; }
+  const v = (e.data.hash || '').slice(1).split('?')[0];
+  if (SECC[v] || DE_PANEL[v] || ALIAS[v]) { const h = DE_PANEL[v] || e.data.hash; if (h !== location.hash) location.hash = h; }
+});
+const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
+let pintada = '', secc = '';
 function pintar() {
   const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view];
   m.className = nuc ? 'nuc' + (nueva ? ' entra' : '') : '';
@@ -292,17 +312,19 @@ function pintar() {
   if (view === 'avisos') m.querySelector('.ag-chips .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   pintada = view;
   document.body.dataset.vista = view;
-  document.documentElement.style.setProperty('--c', CO[view]);
+  m.hidden = view === 'panel'; if (marco) marco.hidden = view !== 'panel'; if (view !== 'panel') document.body.classList.remove('con-ventana');
+  document.documentElement.style.setProperty('--c', CO[view] || CO.mas);
   globoAv();
   if (view === 'hablar') { pintarEstado(); principal(); }
   if (view === 'ajustes') sb.auth.getUser().then(({ data }) => { const q = $('quien'); if (q) q.textContent = data.user?.email || ''; });
 }
 // Cabecera y barra de abajo, con sus globos
 const cap1 = (t) => t[0] + t.slice(1).toLowerCase();
+const ICO_S = { 'empresa-dinero': 'empresa', finanzas: 'dinero' };
 const ICO_V = { hablar: 'nova', avisos: 'agentes', notas: 'nota' };
 function globoAv() {
   const av = pendientes(), globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
-  $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(ICO_V[view] || view)}</span><span class="cab-tit">${VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#avisos" aria-label="Avisos de los agentes: ${av}">${IC('bell')}${globo(av)}</a>`;
+  $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(view === 'panel' ? ICO_S[secc] || secc : ICO_V[view] || view)}</span><span class="cab-tit">${view === 'panel' ? SECC[secc] : VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#avisos" aria-label="Avisos de los agentes: ${av}">${IC('bell')}${globo(av)}</a>`;
   const b = PANTALLAS[view] ? view : 'mas';
   $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
 }
@@ -315,7 +337,9 @@ function ruta() {
   const autoVoz = v === 'voz' || params.get('voz') === '1';
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
+  if (SECC[v]) { secc = v; v = 'panel'; } else if (v === 'panel') v = 'mas';
   view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
+  if (view === 'panel') abrirSeccion();
   irParte(params.get('ir'));
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
@@ -425,7 +449,7 @@ document.addEventListener('submit', async (e) => {
 addEventListener('hashchange', ruta);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) { cargarAvisos(); refrescar(); WIDGET?.actualizar?.().catch(() => {}); } });
 // Botón «atrás» de Android: cierra la voz o el menú antes de salir
-window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (hojaAbierta()) cerrarHoja(); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
+window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (hojaAbierta()) cerrarHoja(); else if (view === 'panel' && marco) marco.contentWindow.postMessage({ atras: 1 }, location.origin); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
 
 async function arrancar() {
   const { data } = await sb.auth.getSession();

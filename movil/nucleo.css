@@ -373,3 +373,5 @@ html.dark .nuc :is(.f,.fx){background:color-mix(in oklab,var(--c) 22%,var(--card
   dialog.nuc{width:390px;margin:auto;margin-bottom:calc((100dvh - min(844px,100dvh - 32px))/2);max-height:min(740px,calc(88dvh - 32px));border-radius:30px 30px 40px 40px}
 }
 #caja,#tarjetas{scroll-margin-top:84px}
+#panel{flex:1;min-height:0;width:100%;border:0;border-radius:28px 28px 0 0;background:var(--bg);margin-top:6px}#panel[hidden],main[hidden]{display:none!important}
+body.con-ventana #pie{display:none}
