@@ -419,3 +419,11 @@ body.mini #vozPill,body.mini .toast{display:none!important}
 .hoja-nota .b{background:#fde8e8;color:#d22d2d;flex:.7!important}.hoja-nota .g{background:#4fd286;color:#fff}
 .hoja-nota textarea:focus{outline:2px solid #16171c33}
 .nt-nueva .mas{display:grid;place-items:center;padding:0}.nt-nueva .mas svg{width:26px;height:26px;display:block}
+
+/* Solicitud: contacto en botones redondos (WhatsApp verde con su icono), 9-12 */
+.nuc .contacto,#d .contacto{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#d .contacto .b2{flex:1 1 130px;min-height:52px;border-radius:999px;gap:9px;font-weight:700;text-decoration:none}
+#d .b2.wa{background:#25d366!important;color:#fff!important;border:0;box-shadow:0 6px 16px #25d36655}
+#d .b2.tel{background:#e8f1ff;color:#0f4fb3}.dark #d .b2.tel{background:#1c2a44;color:#9cc3ff}
+#d .sol-txt{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:12px;margin-top:10px}
+#d .fila .b2{flex:1;border-radius:999px}#d .b2.rojo{color:#c62828}

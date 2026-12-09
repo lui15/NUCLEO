@@ -875,7 +875,7 @@ function solTarjeta(r) {
         ${wa && !sinWa ? `<a class="btn-wa sm" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${SVG_WA} WhatsApp</a>` : ''}
         ${tel ? `<a class="btn2 sm" href="tel:${esc(tel)}">${SVG_TEL} Llamar</a>` : ''}
         ${r.email ? `<a class="btn2 sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Tu presupuesto${serv} · ${web}`)}&body=${encodeURIComponent(msg)}">${SVG_MAIL} Correo</a>` : ''}
-      </div><button class="btn-enlace" data-conv="${esc(r.id)}">Crear trabajo →</button></div>
+      </div><span class="sol-dcha"><button class="btn-enlace" data-conv="${esc(r.id)}">Crear trabajo →</button><button class="btn-enlace sol-borra" data-borrasol="${esc(r.id)}">Eliminar</button></span></div>
     </div></article>`;
 }
 function vSolicitudes() {
@@ -4267,6 +4267,12 @@ document.addEventListener('click', async (e) => {
   if (ds.ft) { finTab = ds.ft; return render(); }
   if (ds.marea) { mejArea = ds.marea; return render(); }
   if (ds.mes) { mesFin = shiftMes(mesFin, Number(ds.mes)); return render(); }
+  if (ds.borrasol) {
+    if (t.dataset.seguro !== '1') { t.dataset.seguro = '1'; t.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (document.contains(t)) { t.dataset.seguro = ''; t.textContent = 'Eliminar'; } }, 4000); return; }
+    const { error } = await sol.from('requests').delete().eq('id', ds.borrasol);
+    if (error) return toast('No se ha eliminado: ' + errMsg(error), true);
+    D.requests = D.requests.filter((x) => x.id !== ds.borrasol); render(); return toast('Solicitud eliminada');
+  }
   if (ds.conv) { const r = D.requests.find((x) => x.id === ds.conv); if (r) desdeSolicitud(r); return; }
   if (ds.rev) {
     const { error } = await sol.from('requests').update({ reviewed_at: new Date().toISOString() }).eq('id', ds.rev);
@@ -4863,6 +4869,19 @@ function ruta() {
   let [v, q] = location.hash.slice(1).split('?');
   if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else { ageTab = tab; agFiltro = { mejorar: 'prop' }[tab] || 'todo'; } v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') { ageTab = 'mejorar'; agFiltro = FILTRO_AG[new URLSearchParams(q || '').get('f')] || 'todo'; } view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); leerAvisosRuta(); }
 addEventListener('hashchange', ruta);
+// (9-12) La app del móvil pide abrir un trabajo o una solicitud: #trabajos?job=ID (&editar=1) · #solicitudes?conv=ID.
+// Se abre la misma ventana que en el ordenador (cerrar/aprobar, editar, eliminar) y al cerrarla se vuelve a donde estaba Luis.
+let desdeApp = false;
+function abrirDeApp() {
+  if (!EN_APP || D.cargando) return;
+  const q = new URLSearchParams(location.hash.split('?')[1] || ''), id = q.get('job'), conv = q.get('conv');
+  if (!id && !conv) return;
+  history.replaceState(null, '', location.pathname + location.search + location.hash.split('?')[0]);
+  if (id) { const j = (D.jobs || []).find((x) => x.id === id); if (!j) return toast('No encuentro ese trabajo', true); desdeApp = true; if (q.get('editar')) formTrabajo({ ...j, start_time: hora(j.start_time) }); else verTrabajo(j); }
+  else { const r = (D.requests || []).find((x) => x.id === conv); if (!r) return toast('No encuentro esa solicitud', true); desdeApp = true; desdeSolicitud(r); }
+}
+addEventListener('hashchange', abrirDeApp);
+if (EN_APP) new MutationObserver(() => { if (desdeApp && $('modal').hidden) setTimeout(() => { if (desdeApp && $('modal').hidden) { desdeApp = false; avisarApp({ volver: 1 }); } }, 400); }).observe($('modal'), { attributes: true, attributeFilter: ['hidden'] });
 addEventListener('hashchange', () => avisarApp({ hash: location.hash }));
 if (EN_APP) new MutationObserver(() => avisarApp({ ventana: !$('modal').hidden })).observe($('modal'), { attributes: true, attributeFilter: ['hidden'] }); // la app esconde su barra para no tapar los botones
 // «Atrás» del móvil: si hay una ventana abierta, se cierra; si no, sale del apartado
@@ -4895,6 +4914,7 @@ async function entrar() {
   if (qp.get('banco')) { const okb = qp.get('banco') === 'ok'; setTimeout(() => toast(qp.get('msg') || (okb ? 'Banco conectado' : 'No se pudo conectar el banco'), qp.get('banco') === 'error'), 600); history.replaceState(null, '', location.pathname + '#banco'); }
   ruta();
   await cargarTodo();
+  abrirDeApp();
   setInterval(cargarAvisos, 60000);
 }
 $('loginForm').onsubmit = async (e) => {

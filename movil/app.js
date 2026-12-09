@@ -608,6 +608,7 @@ addEventListener('message', (e) => {
   if (view !== 'panel') return;
   if ('ventana' in e.data) { document.body.classList.toggle('con-ventana', e.data.ventana); return; }
   if (e.data.salir) { location.hash = '#mas'; return; }
+  if (e.data.volver) { history.length > 1 ? history.back() : (location.hash = '#inicio'); return; }
   const v = (e.data.hash || '').slice(1).split('?')[0];
   if (SECC[v] || DE_PANEL[v] || ALIAS[v]) { const h = DE_PANEL[v] || e.data.hash; if (h !== location.hash) location.hash = h; }
 });

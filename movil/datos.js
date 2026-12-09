@@ -63,10 +63,13 @@ async function cargarDinero() {
 async function cargarSol() {
   const { data: s } = await sol.auth.getSession();
   if (!s.session) { N.solOk = false; N.requests = []; return; }
-  const { data, error } = await sol.from('requests').select('id,source,name,phone,service,created_at,reviewed_at').order('created_at', { ascending: false });
+  const { data, error } = await sol.from('requests').select('id,source,name,phone,email,service,description,details,created_at,reviewed_at').order('created_at', { ascending: false });
   if (error) throw error;
   N.requests = data; N.solOk = true;
 }
+// Solicitudes: marcar vista / volver a nueva y eliminar (lo que ya se podía en Tramo, 9-12)
+export async function revisarSol(id, si) { const { error } = await sol.from('requests').update({ reviewed_at: si ? new Date().toISOString() : null }).eq('id', id); if (error) throw error; const r = N.requests.find((x) => x.id === id); if (r) r.reviewed_at = si ? new Date().toISOString() : null; }
+export async function borrarSol(id) { const { error } = await sol.from('requests').delete().eq('id', id); if (error) throw error; N.requests = N.requests.filter((x) => x.id !== id); }
 export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol']) {
   const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol };
   await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Núcleo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));

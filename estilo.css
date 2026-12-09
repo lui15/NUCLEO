@@ -2323,3 +2323,6 @@ html.dark .mas-g a.on{background:#FFFFFF;color:#141517}
 .inf-dato:last-child{border-bottom:0}
 .inf-subh{margin:16px 0 8px;font-size:12.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
 .inf-chk{margin:14px 0 0;padding-left:18px;display:grid;gap:8px;font-size:13.5px;line-height:1.45;color:var(--ink)}
+
+/* Solicitudes: eliminar (9-12) */
+.sol-dcha{display:inline-flex;gap:14px;align-items:center}.btn-enlace.sol-borra{color:var(--mal,#b91c1c)}
