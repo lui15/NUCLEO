@@ -222,9 +222,9 @@ final class AuroraPintor {
             float nw = Math.min(62 * u, h * 1.9f), nh = Math.min(34 * u, h);
             RectF nv = new RectF(der - nw, cy - nh / 2, der, cy + nh / 2);
             Paint n = aa();
-            n.setShader(new LinearGradient(nv.left, nv.top, nv.right, nv.bottom, ORO1, ORO2, Shader.TileMode.CLAMP));
+            n.setShader(new LinearGradient(nv.left, nv.top, nv.right, nv.bottom, 0xFFFF7F32, 0xFFF0600F, Shader.TileMode.CLAMP));
             c.drawRoundRect(nv, nh / 2, nh / 2, n);
-            onda(nv.centerX(), cy, nh * .5f, NEGRO2);
+            onda(nv.centerX(), cy, nh * .5f, BLANCO);
             der = nv.left - 6 * u;
             der = chip(der, cy, Math.min(30 * u, h), I_BELL, muestra ? "•" : String.valueOf(avisos), avisos > 0) - 6 * u;
             if (propuestas > 0) der = chip(der, cy, Math.min(30 * u, h), I_SPARK, propuestas + (propuestas == 1 ? " espera tu sí" : " esperan tu sí"), true) - 6 * u;
@@ -307,15 +307,15 @@ final class AuroraPintor {
         dibujarArriba(et, x, y + alto(n) + sep, l);
     }
 
-    /** Próximo trabajo en una tarjeta crema con degradado: qué es y, debajo, cuándo. */
+    /** Próximo trabajo en una tarjeta amarilla, como la campanita: qué es y, debajo, cuándo. */
     private void trabajo(RectF r, boolean conCuenta) {
-        pieza(r, 0xFFF8EBD3, 0xFFEBBF85);
+        pieza(r, 0xFFFFBA45, 0xFFFCA311);
         float pad = 9 * u, d = Math.min(34 * u, r.height() - 12 * u);
         RectF ic = new RectF(r.left + pad, r.centerY() - d / 2, r.left + pad + d, r.centerY() + d / 2);
         Paint f = aa();
-        f.setColor(0xFFD9430F);
+        f.setColor(NEGRO2);
         c.drawRoundRect(ic, d * .36f, d * .36f, f);
-        icono(I_TRUCK, ic.centerX(), ic.centerY(), d * .54f, BLANCO, 2.1f);
+        icono(I_TRUCK, ic.centerX(), ic.centerY(), d * .54f, 0xFFFCA311, 2.1f);
         String[] t = proximo.split(" · ");
         String l1, l2;
         if (muestra) { l1 = "Próximo trabajo"; l2 = "Día y hora"; }
@@ -325,7 +325,7 @@ final class AuroraPintor {
         // cuántos quedan, en la segunda línea, para que arriba quepa la dirección
         if (conCuenta && t.length >= 3 && pendientes > 1 && !muestra) l2 += "  ·  " + pendientes + " por hacer";
         float h = r.height() / u;
-        Paint a = texto(Math.min(14.5f, h * .37f), 0xFF10172A, 2), b = texto(Math.min(13f, h * .33f), 0xFF54432E, 0);
+        Paint a = texto(Math.min(14.5f, h * .37f), NEGRO2, 2), b = texto(Math.min(13f, h * .33f), 0xFF40290A, 0);
         float sep = Math.min(7 * u, r.height() * .16f), y = r.centerY() - (alto(a) + sep + alto(b)) / 2;
         dibujarArriba(recorta(l1, a, der - x), x, y, a);
         dibujarArriba(recorta(l2, b, der - x), x, y + alto(a) + sep, b);
@@ -333,7 +333,7 @@ final class AuroraPintor {
 
     private void botonNova(RectF r) {
         Paint p = aa();
-        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, 0xFFDD4510, 0xFFB5360B, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, 0xFFFF7F32, 0xFFF0600F, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
         Paint t = texto(Math.min(14, r.height() / u * .44f), BLANCO, 2);
         float oh = r.height() * .48f, ow = oh * 1.15f, w = ow + 9 * u + t.measureText("Nova"), x = r.centerX() - w / 2;
