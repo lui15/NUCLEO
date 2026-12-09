@@ -34,6 +34,10 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="false" />
 
+        <service android:name=".NucleoFcm" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+
         <service
             android:name=".NovaVozService"
             android:foregroundServiceType="microphone"

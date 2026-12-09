@@ -7,7 +7,7 @@ import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB } from './datos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte } from './pantallas.js';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -651,6 +651,7 @@ function ruta() {
   view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
   if (view === 'panel') abrirSeccion();
   irParte(params.get('ir'));
+  if (params.get('sol') && view === 'negocio') { const id = params.get('sol'); history.replaceState(null, '', '#negocio'); abrirSol(id); }
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
     if (!directora.enVoz) { directora.empezarVoz(params.get('nota') ? SAL_NOTA : undefined); pintarEstado(); }
@@ -791,7 +792,7 @@ async function arrancar() {
 // (4-12) Widget de la pantalla de inicio: la primera vez pide una clave propia del widget (no usa tu sesión) y se la da a Android
 // Sin @capacitor/core no hay registerPlugin: se llama al plugin nativo directamente con nativePromise
 const CAP = window.Capacitor;
-const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['estado', 'guardar', 'guardarToken', 'actualizar', 'iniciarVozFondo', 'pararVozFondo', 'ponerMicro'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
+const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['pushToken', 'estado', 'guardar', 'guardarToken', 'actualizar', 'iniciarVozFondo', 'pararVozFondo', 'ponerMicro'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
 async function prepararWidget() {
   if (!WIDGET) return;
   try {
@@ -806,3 +807,16 @@ async function prepararWidget() {
   } catch (e) { console.warn('Widget', e); }
 }
 arrancar();
+
+// (9-12) Avisos push: este móvil se apunta para recibir los avisos de Núcleo (solicitudes, trabajos, agentes…)
+async function apuntarPush() {
+  if (!WIDGET?.pushToken) return;
+  try {
+    const { data: s } = await sb.auth.getSession(); const uid = s?.session?.user?.id; if (!uid) return;
+    const { token } = await WIDGET.pushToken();
+    if (!token || localStorage.getItem('push-token') === token) return;
+    const { error } = await sb.from('device_tokens').upsert({ user_id: uid, token, plataforma: 'nucleo', webs_activas: [], actualizado: new Date().toISOString() }, { onConflict: 'token' });
+    if (!error) localStorage.setItem('push-token', token);
+  } catch {}
+}
+setTimeout(apuntarPush, 4000); addEventListener('focus', () => setTimeout(apuntarPush, 1500));

@@ -241,6 +241,13 @@ function aCart(i) {
 }
 // El widget abre un apartado concreto (#negocio?ir=caja, #dinero?ir=ahorro): se espera a que cargue y se baja hasta él
 let espIr = 0;
+// (9-12) Un aviso de solicitud abre su ficha (WhatsApp, llamar, crear trabajo…) en cuanto está cargada
+let espSol;
+export function abrirSol(id, k = 0) {
+  clearTimeout(espSol);
+  if (N.requests?.some((r) => r.id === id)) return hoja('sol:' + id);
+  if (k < 40) espSol = setTimeout(() => abrirSol(id, k + 1), 300);
+}
 export function irParte(ir, k = 0) {
   clearTimeout(espIr);
   if (!['caja', 'tarjetas', 'ahorro'].includes(ir)) return;

@@ -43,6 +43,18 @@ public class WidgetPlugin extends Plugin {
         call.resolve();
     }
 
+    // (9-12) Token de Firebase para los avisos push de Núcleo
+    @PluginMethod
+    public void pushToken(PluginCall call) {
+        try {
+            if (com.google.firebase.FirebaseApp.getApps(getContext()).isEmpty()) { call.reject("sin firebase"); return; }
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
+                if (!t.isSuccessful() || t.getResult() == null) { call.reject("sin token"); return; }
+                JSObject r = new JSObject(); r.put("token", t.getResult()); call.resolve(r);
+            });
+        } catch (Exception e) { call.reject("sin firebase"); }
+    }
+
     @PluginMethod
     public void guardarToken(PluginCall call) {
         String token = call.getString("token");
