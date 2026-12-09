@@ -7,7 +7,7 @@ import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 import { conectar, cargar } from './datos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja } from './pantallas.js';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte } from './pantallas.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -316,6 +316,7 @@ function ruta() {
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
   view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if (view !== 'hablar' && directora.enVoz) directora.pararVoz(); pintar(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
+  irParte(params.get('ir'));
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
     if (!directora.enVoz) { directora.empezarVoz(); pintarEstado(); }

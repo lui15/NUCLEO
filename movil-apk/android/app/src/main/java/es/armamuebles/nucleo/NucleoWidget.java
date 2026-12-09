@@ -39,13 +39,13 @@ import java.util.TimeZone;
 public abstract class NucleoWidget extends AppWidgetProvider {
     static final String PREFS = "nucleo_widget";
     static final String ACCION_ACTUALIZAR = "es.armamuebles.nucleo.WIDGET_ACTUALIZAR";
-    static final String PANEL = "https://nucleopro.netlify.app/";
     static final Class<?>[] TODOS = { WidgetGrande.class, WidgetMediano.class, WidgetPequeno.class };
 
     protected abstract int layout();
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+        programarAlarma(ctx); // al reiniciar el móvil se pierde: se vuelve a poner
         pintarTodos(ctx); // lo último que había, al momento
         descargar(ctx, goAsync());
     }
@@ -75,7 +75,7 @@ public abstract class NucleoWidget extends AppWidgetProvider {
             Intent i = new Intent(ctx, WidgetGrande.class).setAction(ACCION_ACTUALIZAR);
             PendingIntent pi = PendingIntent.getBroadcast(ctx, 51, i, flags());
             am.setInexactRepeating(
-                    AlarmManager.ELAPSED_REALTIME,
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_FIFTEEN_MINUTES,
                     AlarmManager.INTERVAL_FIFTEEN_MINUTES,
                     pi
@@ -289,19 +289,18 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_raiz, abrirApp(ctx, "", 2));
         v.setOnClickPendingIntent(R.id.z_cab, abrirApp(ctx, "#avisos", 1));
         v.setOnClickPendingIntent(R.id.z_nova, abrirApp(ctx, "#hablar?voz=1", 7));
-        PendingIntent fin = panel(ctx, "#finanzas", 6);
-        if (lay == R.layout.widget_grande || lay == R.layout.widget_mediano) {
-            v.setOnClickPendingIntent(R.id.z_din, fin);
-            v.setOnClickPendingIntent(R.id.z_mov, fin);
-            v.setOnClickPendingIntent(R.id.z_cerrar, panel(ctx, "#trabajos", 5));
-            v.setOnClickPendingIntent(R.id.z_trab, panel(ctx, "#trabajos", 5));
-            v.setOnClickPendingIntent(R.id.z_sol, panel(ctx, "#solicitudes", 9));
-            v.setOnClickPendingIntent(R.id.z_webby, panel(ctx, "#webs", 8));
-            v.setOnClickPendingIntent(R.id.z_hoy, panel(ctx, "#calendario", 4));
-        } else {
-            v.setOnClickPendingIntent(R.id.z_din, fin);
-            v.setOnClickPendingIntent(R.id.z_trab, panel(ctx, "#trabajos", 5));
-        }
+        // Todo abre la app por su apartado (Luis, 9-12): nada va a la web
+        PendingIntent trab = abrirApp(ctx, "#negocio?ir=caja", 5), din = abrirApp(ctx, "#dinero?ir=tarjetas", 6), lista = abrirApp(ctx, "#negocio", 4);
+        v.setOnClickPendingIntent(R.id.z_din, din);
+        v.setOnClickPendingIntent(R.id.z_mov, trab);
+        v.setOnClickPendingIntent(R.id.z_ing, trab);
+        v.setOnClickPendingIntent(R.id.z_gas, trab);
+        v.setOnClickPendingIntent(R.id.z_aho, abrirApp(ctx, "#dinero?ir=ahorro", 8));
+        v.setOnClickPendingIntent(R.id.z_trab, lista);
+        v.setOnClickPendingIntent(R.id.z_cerrar, lista);
+        v.setOnClickPendingIntent(R.id.z_sol, lista);
+        v.setOnClickPendingIntent(R.id.z_webby, abrirApp(ctx, "#avisos", 1));
+        v.setOnClickPendingIntent(R.id.z_hoy, lista);
         return v;
     }
 
@@ -310,10 +309,6 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         Intent i = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (!ruta.isEmpty()) i.putExtra("ruta", ruta);
         return PendingIntent.getActivity(ctx, rc, i, flags());
-    }
-    private static PendingIntent panel(Context ctx, String ruta, int rc) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(PANEL + ruta)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(ctx, 100 + rc, i, flags());
     }
     private static PendingIntent refrescar(Context ctx) {
         Intent i = new Intent(ctx, WidgetGrande.class).setAction(ACCION_ACTUALIZAR);

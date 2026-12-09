@@ -41,12 +41,17 @@ final class AuroraPintor {
     static final String I_WALLET = "M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4";
     static final String I_SPARK = "M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z";
 
+    static final String I_SUBE = "M12 19V5M6 11l6-6l6 6";
+    static final String I_BAJA = "M12 5v14M6 13l6 6l6-6";
+    static final String I_ESCUDO = "M12 3l8 4v5c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V7z";
+
     final Bitmap bmp;
     final Canvas c;
     final float W, H, u;
 
     // Datos reales del JSON
     final boolean sinClave, hayDinero, muestra;
+    final String trabIng, trabGas, disponible, ahorro; // del trabajo este mes, lo que hay para gastar y lo guardado
     final String cuenta, falta, ingresos, gastos, balance, proximo;
     final int avisos, pendientes, hoy, propuestas;
     final Integer solicitudes, webbyClics, realizados;
@@ -59,6 +64,11 @@ final class AuroraPintor {
         JSONObject din = d.optJSONObject("dinero");
         hayDinero = din != null;
         muestra = d.optBoolean("muestra", false); // imagen del selector de widgets, sin cifras
+        JSONObject tr = d.optJSONObject("trabajo");
+        trabIng = NucleoWidget.eur(tr, "ingresos");
+        trabGas = NucleoWidget.eur(tr, "gastos");
+        disponible = NucleoWidget.eur(d, "disponible");
+        ahorro = NucleoWidget.eur(d, "ahorro");
         String tot = NucleoWidget.eur(din, "total");
         falta = NucleoWidget.eur(din, "falta");
         double ing = din == null ? 0 : din.optDouble("ingresos", 0);
@@ -136,18 +146,20 @@ final class AuroraPintor {
         return bmp;
     }
 
-    /** Mediano, solo lo importante. Reparto: 7 / 17 / 5 / 37 / 5 / 23 / 6 = 100 (igual que widget_mediano.xml). */
+    /** Mediano: cuatro cuadros en fila y el próximo trabajo. Reparto: 6 / 16 / 4 / 43 / 4 / 22 / 5 = 100 (igual que widget_mediano.xml). */
     Bitmap mediano() {
         fondo();
-        float px = 14 * u, g = 12 * u, y = H * .07f, a = W - 2 * px;
-        cabecera(new RectF(px, y, W - px, y + H * .17f), true);
-        y += H * .22f;
-        float bh = H * .37f, w1 = (a - g) * .48f, hueco = 5 * u, mh = (bh - hueco) / 2;
-        total(new RectF(px, y, px + w1, y + bh), 40);
-        movimiento(new RectF(px + w1 + g, y, W - px, y + mh), true);
-        movimiento(new RectF(px + w1 + g, y + mh + hueco, W - px, y + bh), false);
-        y += H * .42f;
-        trabajo(new RectF(px, y, W - px, y + H * .23f), true);
+        float px = 14 * u, g = 6 * u, y = H * .06f, w4 = (W - 2 * px - 3 * g) / 4;
+        cabecera(new RectF(px, y, W - px, y + H * .16f), true);
+        y += H * .20f;
+        String[] v = { trabIng, trabGas, disponible, ahorro }, l = { "Ingresos", "Gastos", "Disponible", "Ahorro" }, ic = { I_SUBE, I_BAJA, I_WALLET, I_ESCUDO };
+        int[][] col = { { 0xFF22A84C, 0xFF0F672D }, { 0xFFE8501A, 0xFFB5360B }, { 0xFF1A8CC0, 0xFF0A4B6B }, { 0xFF4A5FA8, 0xFF1D2D5C } };
+        for (int i = 0; i < 4; i++) {
+            float x = px + i * (w4 + g);
+            cuadro(new RectF(x, y, x + w4, y + H * .43f), ic[i], muestra ? "••• €" : v[i], l[i], col[i]);
+        }
+        y += H * .47f;
+        trabajo(new RectF(px, y, W - px, y + H * .22f), true);
         return bmp;
     }
 
@@ -206,7 +218,7 @@ final class AuroraPintor {
         float h = r.height(), cy = r.centerY(), lg = Math.min(32 * u, h);
         RectF l = new RectF(r.left, cy - lg / 2, r.left + lg, cy + lg / 2);
         Paint f = aa();
-        f.setColor(0x2EFFFFFF);
+        f.setShader(new LinearGradient(l.left, l.top, l.right, l.bottom, 0xFFFF7F32, 0xFFF0500F, Shader.TileMode.CLAMP));
         c.drawRoundRect(l, lg * .34f, lg * .34f, f);
         Paint o = aa();
         o.setStyle(Paint.Style.STROKE);
@@ -280,7 +292,7 @@ final class AuroraPintor {
     private void movimiento(RectF r, boolean entra) {
         int tinta = BLANCO; // verde lo que entra, rojo lo que sale
         pieza(r, entra ? 0xFF1E9A45 : 0xFFDD4510, entra ? 0xFF0F672D : 0xFFB5360B);
-        String v = muestra ? "•••• €" : (entra ? ingresos : gastos), et = entra ? "Ingresos" : "Gastos";
+        String v = muestra ? "•••• €" : (entra ? trabIng : trabGas), et = entra ? "Ingresos" : "Gastos";
         float pad = 13 * u, aw = r.width() - 2 * pad, h = r.height() / u;
         Paint l = texto(Math.min(13, h * .42f), tinta, 0), n = numero(Math.min(19, h * .56f), tinta);
         if (h >= 44) {
@@ -294,6 +306,33 @@ final class AuroraPintor {
             dibujarCentro(et, r.left + pad, r.centerY(), l);
             dibujarCentro(v, r.right - pad, r.centerY(), n);
         }
+    }
+
+    /** Cuadro con su icono arriba, la cifra y el nombre debajo. */
+    private void cuadro(RectF r, String ico, String v, String et, int[] col) {
+        Paint f = aa();
+        f.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom, col[0], col[1], Shader.TileMode.CLAMP));
+        float rad = Math.min(14 * u, r.width() * .22f);
+        c.drawRoundRect(r, rad, rad, f);
+        float h = r.height() / u, pad = Math.min(8 * u, r.width() * .12f), d = Math.min(24 * u, r.height() * .31f);
+        Paint chip = aa();
+        chip.setColor(0x33FFFFFF);
+        RectF k = new RectF(r.left + pad, r.top + r.height() * .11f, r.left + pad + d, r.top + r.height() * .11f + d);
+        c.drawRoundRect(k, d * .36f, d * .36f, chip);
+        icono(ico, k.centerX(), k.centerY(), d * .62f, BLANCO, 2.4f);
+        float maxW = r.width() - pad - 4 * u;
+        Paint l = texto(Math.min(13, h * .16f), BLANCO, 0), n = numero(Math.min(20, h * .25f), BLANCO), e;
+        ajustar(l, et, maxW);
+        boolean eu = v.endsWith(" €");
+        String ent = eu ? v.substring(0, v.length() - 2) : v;
+        e = new Paint(n);
+        e.setTextSize(n.getTextSize() * .7f);
+        float w = n.measureText(ent) + (eu ? e.measureText(" €") : 0);
+        if (w > maxW) { float q = maxW / w; n.setTextSize(n.getTextSize() * q); e.setTextSize(e.getTextSize() * q); }
+        float base = r.bottom - r.height() * .13f, bn = base - alto(l) - r.height() * .1f;
+        dibujarBase(et, r.left + pad, base, l);
+        dibujarBase(ent, r.left + pad, bn, n);
+        if (eu) dibujarBase(" €", r.left + pad + n.measureText(ent), bn, e);
     }
 
     private void cifra(RectF r, String v, String et, int[] col) {

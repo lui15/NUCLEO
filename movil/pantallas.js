@@ -67,6 +67,11 @@ function vInicio() {
   ${van.length ? card('equipo', 'Equipo hoy', van.map((id) => fila({ ini: av(nombre(id)[0] || '?'), t: nombre(id), s: jh.filter((j) => equipoDe(j).includes(id)).map((j) => `${hora(j.start_time)} ${TIPO[j.job_type] || ''}`).join(' · ') })).join('')) : ''}`;
 }
 
+// Ingresos y gastos del trabajo este mes (lo abre el widget)
+function cajaTrabajo() {
+  const m = mesAct(), em = empresaMes(m), g = N.expenses.filter((e) => e.expense_date?.startsWith(m));
+  return card('dinero', 'El trabajo en ' + mesNom(m), `<div class="g2">${kpi('Ingresos', eur(em.ing), `${em.nFin} ${em.nFin === 1 ? 'trabajo terminado' : 'trabajos terminados'}`, 'ver')}${kpi('Gastos', eur(em.gas), `te quedan ${eur(em.margen)}`)}</div>${g.map((e) => fila({ ini: dia(e.expense_date), t: cap(e.expense_type || 'Gasto'), s: 'Gasto del trabajo', r: signo(-n(e.amount)) })).join('')}`, '', 'caja');
+}
 // ---------- NEGOCIO (primera parte: ver; crear y cambiar llegan después) ----------
 function vNegocio() {
   if (!N.ok) return cargando();
@@ -75,6 +80,7 @@ function vNegocio() {
   return `${fallo('negocio', 'sol')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${cif(eur(prox.reduce((a, j) => a + precioJob(j), 0)))}</b><span>en ${prox.length} trabajo${prox.length === 1 ? '' : 's'} por hacer</span></div></section>
   ${card('trabajos', 'Trabajos por hacer', prox.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer.'))}`}
   ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Las solicitudes tienen su propia clave. De momento, míralas en Núcleo del ordenador.'))}
+  ${N.error.negocio ? '' : cajaTrabajo()}
   ${N.error.negocio ? '' : card('tarea', 'Últimos terminados', fin.map((j) => jobFila(j, true)).join('') || vacio('Ninguno todavía.'))}
   <a class="b2" href="https://nucleopro.netlify.app/#trabajos">Crear o cambiar trabajos en Núcleo web</a>`;
 }
@@ -115,7 +121,7 @@ function vDinero() {
   <div class="par"><button style="--c:#b45309" data-ir="pagas"><span>Gastos pagados</span><b class="num">${sale.length - fp.length} de ${sale.length}</b><em>${fp.length ? `${eur(suma(fp))} te faltan` : 'Todo pagado'}</em>${tic(sale)}</button><button style="--c:#047857" data-ir="cobras"><span>Ingresos cobrados</span><b class="num">${entra.length - fc.length} de ${entra.length}</b><em>${fc.length ? `${eur(suma(fc))} te faltan` : 'Todo cobrado'}</em>${tic(entra)}</button></div>
   <div class="mesn"><button class="ico" data-mesd="-1" aria-label="Mes anterior">${I('atras')}</button><b>${mesLabel(m)}</b><button class="ico der" data-mesd="1" aria-label="Mes siguiente"${esHoy ? ' disabled' : ''}>${I('atras')}</button></div>
   <div class="g2">${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'ahora: bancos, en mano y ahorro', 'neg ancho')}${kpi('Ingresos del mes', eur(pm.rec), 'nómina y cobros', 'ver')}${kpi('Gastos del mes', eur(pm.gas), 'fijos, comida y ocio')}</div>
-  <div class="ch suelto"><h2>Mis tarjetas</h2><button data-cart="${E.cart === null ? 0 : 'x'}">${E.cart === null ? 'Deslizar' : 'Apilar'}</button></div>${cartera(C.L)}
+  <div class="ch suelto" id="tarjetas"><h2>Mis tarjetas</h2><button data-cart="${E.cart === null ? 0 : 'x'}">${E.cart === null ? 'Deslizar' : 'Apilar'}</button></div>${cartera(C.L)}
   ${card('dinero', 'Últimos movimientos', M.slice(0, 4).map(movFila).join('') || vacio('Sin movimientos.'), '<button data-hj="movs">Ver todo</button>')}
   ${card('archivo', 'Lo que pagas', listaPagos('sale', sale, 'Ya pagados'), '', 'pagas')}
   ${card('ahorro', 'Lo que cobras', listaPagos('entra', entra, 'Ya cobrados'), '', 'cobras')}
@@ -221,6 +227,16 @@ async function marcar(l, k, id) {
 function aCart(i) {
   const ya = () => { E.cart = i; X.pintar(); const c = $('carr'); if (c && i !== null) c.scrollLeft = c.children[i].offsetLeft - c.offsetLeft - 16; };
   if (document.startViewTransition && !quieto && !document.hidden) document.startViewTransition(ya); else ya();
+}
+// El widget abre un apartado concreto (#negocio?ir=caja, #dinero?ir=ahorro): se espera a que cargue y se baja hasta él
+let espIr = 0;
+export function irParte(ir, k = 0) {
+  clearTimeout(espIr);
+  if (!['caja', 'tarjetas', 'ahorro'].includes(ir)) return;
+  const el = $(ir === 'ahorro' ? 'tarjetas' : ir);
+  if (!el) { if (k < 40) espIr = setTimeout(() => irParte(ir, k + 1), 250); return; }
+  if (ir === 'ahorro') { E.cart = 3; X.pintar(); const c = $('carr'); if (c?.children[3]) c.scrollLeft = c.children[3].offsetLeft - c.offsetLeft - 16; }
+  $(ir === 'ahorro' ? 'tarjetas' : ir).scrollIntoView();
 }
 export function iniciar(prestado) {
   X = prestado;
