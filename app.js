@@ -393,12 +393,16 @@ function curva(pts) {
   return d;
 }
 // Mini-gráfico de las tarjetas (toma el color del texto de la tarjeta)
-function spark(vals) {
-  if (!vals || vals.length < 2 || vals.every((v) => !v)) return '<svg class="spark" viewBox="0 0 300 52" aria-hidden="true"></svg>';
-  const W = 300, H = 52, max = Math.max(...vals, 1);
+function spark(vals, deco = false) {
+  // deco = true (solo «Aquí mis cosas»): si no hay serie real, misma forma de tarjeta pero con una línea plana y suave, más tenue (no son datos)
+  const sinDatos = !vals || vals.length < 2 || vals.every((v) => !v);
+  if (sinDatos && !deco) return '<svg class="spark" viewBox="0 0 300 52" aria-hidden="true"></svg>';
+  const W = 300, H = 52;
+  if (sinDatos) { const y = 36; return `<svg class="spark spark-deco" data-serie="deco" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0,${y} L${W},${y} L${W},${H} L0,${H} Z" fill="currentColor" fill-opacity=".14"/><path d="M0,${y} L${W},${y}" fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`; }
+  const max = Math.max(...vals, 1);
   const pts = vals.map((v, i) => [(W * i) / (vals.length - 1), H - 6 - (H - 14) * (v / max)]);
   const d = curva(pts);
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d} L${W},${H} L0,${H} Z" fill="currentColor" fill-opacity=".14"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
+  return `<svg class="spark" data-serie="real" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d} L${W},${H} L0,${H} Z" fill="currentColor" fill-opacity=".14"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
 }
 function niceTop(max) { if (max <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(max))); const m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 const fmtEje = (v, money) => (money ? (v >= 1000 ? `${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} k€` : `${Math.round(v)} €`) : v >= 1000 ? `${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} k` : `${Math.round(v)}`);
@@ -1356,7 +1360,7 @@ function vInforme() {
   // Color propio de cada tarjeta (Luis, 11-12): un modificador mc-c-… por tarjeta, definido en estilo.css (--m1, --m y --kt = texto). Va por icono; las webs, por su dominio.
   const MC_COL = { '🚚': 'petroleo', '📅': 'cielo', '🎯': 'dorado', '🧾': 'esmeralda', '🏦': 'marino', '🐷': 'lima', '👛': 'turquesa', '⬆️': 'verde', '⬇️': 'granate', '📌': 'coral', '📥': 'ambar', '💶': 'rosa', '📣': 'grafito', '🔎': 'azulreal', '📘': 'indigo', '📩': 'fucsia', '🧰': 'violeta', '🗓️': 'ciruela' };
   const mcCol = (ic, lab) => { if (ic === '🌐') { const d = norm(String(lab)); return d.includes('arma') ? 'cobre' : d.includes('obra') ? 'bosque' : d.includes('mudanza') ? 'mar' : 'grafito'; } return MC_COL[ic] || 'grafito'; };
-  const kpiA = (href, cls, ic, lab, val, foot, serie = [], foot2 = '') => `<a class="kpi ${cls} mc-c-${mcCol(ic, lab)}" href="${href}"><div class="k-top"><span class="k-ic" aria-hidden="true">${ic}</span><span class="k-lab">${esc(lab)}</span></div><div class="k-val num">${rojoNeg(val)}</div><div class="k-foot">${rojoNeg(foot)}</div>${foot2 ? `<div class="k-foot k-foot2">${foot2}</div>` : ''}${spark(serie)}</a>`;
+  const kpiA = (href, cls, ic, lab, val, foot, serie = [], foot2 = '') => `<a class="kpi ${cls} mc-c-${mcCol(ic, lab)}" href="${href}"><div class="k-top"><span class="k-ic" aria-hidden="true">${ic}</span><span class="k-lab">${esc(lab)}</span></div><div class="k-val num">${rojoNeg(val)}</div><div class="k-foot">${rojoNeg(foot)}</div>${foot2 ? `<div class="k-foot k-foot2">${foot2}</div>` : ''}${spark(serie, true)}</a>`;
   const pl = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
   const dias7 = Array.from({ length: 7 }, (_, i) => dAdd(HOYS, i - 6));
   const adsTarjeta = (plat, tit, ico) => {
@@ -1379,6 +1383,13 @@ function vInforme() {
   const fijPag = FM.filter(pagado).length;
   const PR = D.fin?.ok ? prestamos() : null;
   const movs7 = (tipos, ok = () => true) => dias7.map((d) => (D.fin?.movs || []).filter((x) => x.fecha === d && x.hecho && x.sub !== 'Traspaso' && tipos.includes(x.tipo) && ok(x)).reduce((a, x) => a + n(x.monto), 0));
+  // Series del mes para las tarjetas de empresa (reales, de D.jobs y D.expenses; se acumulan día a día hasta hoy)
+  const diasMesAct = (() => { const [yy, mm] = MES_ACT.split('-').map(Number), nd = new Date(yy, mm, 0).getDate(); return Array.from({ length: nd }, (_, i) => `${MES_ACT}-${String(i + 1).padStart(2, '0')}`).filter((d) => d <= HOYS); })();
+  const ingDia = diasMesAct.map((d) => D.jobs.filter((j) => j.job_date === d && j.status === 'finalizado').reduce((a, j) => a + ingresoJob(j), 0));
+  const gasDia = diasMesAct.map((d) => D.expenses.filter((e) => e.expense_date === d).reduce((a, e) => a + n(e.amount), 0));
+  const acum = (v) => { let t = 0; return v.map((x) => (t += x)); };
+  const serieMeta = acum(ingDia), serieQueda = ((v) => { const mn = Math.min(0, ...v); return v.map((x) => x - mn); })(acum(ingDia.map((x, i) => x - gasDia[i])));
+  const prox7 = Array.from({ length: 7 }, (_, i) => dAdd(HOYS, i)).map((d) => (D.jobs || []).filter((j) => j.job_date === d && ['confirmado', 'en_curso'].includes(j.status)).length);
   const fin7 = dias7.map((d) => (D.jobs || []).filter((j) => j.job_date === d && j.status === 'finalizado').length);
   const webCard = (s) => {
     const ms = D.metrics.filter((x) => x.site_id === s.id && x.fecha >= w7.lim), sum = (k) => ms.reduce((t, x) => t + n(x[k]), 0);
@@ -1407,9 +1418,9 @@ function vInforme() {
   const blqNegocio = bloque('Negocio', '#trabajos', [
     `<div class="kpi mc-ancho mc-topes">${topesHTML(TP, { mes: mesLabel(MES_ACT).split(' ')[0].toLowerCase() })}</div>`,
     kpiA('#trabajos', '', '🚚', `Trabajos hechos (${mesCorto(MES_ACT)})`, pl(em.nFin, 'trabajo', 'trabajos'), `facturado ${eur(em.ing)}`, fin7),
-    kpiA('#trabajos', '', '📅', 'Trabajos próximos', pl(abiertos.length, 'trabajo', 'trabajos'), `valen ${eur(abiertosV)}`, [], [`hoy: ${pl(trabHoy.length, 'trabajo', 'trabajos')}${visitasHoy.length ? ' y ' + pl(visitasHoy.length, 'visita', 'visitas') : ''}`, sinFijo ? `${sinFijo} sin precio fijo` : ''].filter(Boolean).join(' · ')),
-    metaObj ? kpiA('#empresa-dinero', '', '🎯', `Meta de ${mesCorto(MES_ACT)}`, `${Math.round(metaPct)} %`, `${eur(em.ing)} de ${eur(metaObj)}`, [], metaFalta ? `faltan ${eur(metaFalta)}` : '¡Meta conseguida!') : kpiA('#empresa-dinero', 'mc-vacio', '🎯', 'Meta del mes', 'Sin meta', 'Fíjala en Empresa'),
-    kpiA('#empresa-dinero', '', '🧾', `Te queda empresa (${mesCorto(MES_ACT)})`, eur(em.margen), `facturado menos gastos (${eur(em.gas)})`, []),
+    kpiA('#trabajos', '', '📅', 'Trabajos próximos', pl(abiertos.length, 'trabajo', 'trabajos'), `valen ${eur(abiertosV)}`, prox7, [`hoy: ${pl(trabHoy.length, 'trabajo', 'trabajos')}${visitasHoy.length ? ' y ' + pl(visitasHoy.length, 'visita', 'visitas') : ''}`, sinFijo ? `${sinFijo} sin precio fijo` : ''].filter(Boolean).join(' · ')),
+    metaObj ? kpiA('#empresa-dinero', '', '🎯', `Meta de ${mesCorto(MES_ACT)}`, `${Math.round(metaPct)} %`, `${eur(em.ing)} de ${eur(metaObj)}`, serieMeta, metaFalta ? `faltan ${eur(metaFalta)}` : '¡Meta conseguida!') : kpiA('#empresa-dinero', 'mc-vacio', '🎯', 'Meta del mes', 'Sin meta', 'Fíjala en Empresa'),
+    kpiA('#empresa-dinero', '', '🧾', `Te queda empresa (${mesCorto(MES_ACT)})`, eur(em.margen), `facturado menos gastos (${eur(em.gas)})`, serieQueda),
   ]);
   const sinFin = (ic, lab) => kpiA('#finanzas', 'mc-vacio', ic, lab, 'Sin datos', 'Mi dinero no ha cargado');
   const blqDinero = bloque('Dinero', '#finanzas', [

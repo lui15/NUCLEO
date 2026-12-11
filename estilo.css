@@ -2592,3 +2592,6 @@ button.tj-st{cursor:pointer;-webkit-tap-highlight-color:transparent}button.tj-st
 .mc-kpis .kpi.mc-c-ciruela:not(#x){--m1:#7a2a9e;--m:#471566;--kt:#fff}
 /* Barra de lo cobrado en deudores: fondo suave y relleno verde; a cero se ve solo el carril */
 .bar[role="img"]{background:var(--soft2)}
+
+/* (11-12, Luis) «La gráfica en todos»: las tarjetas sin serie real llevan una línea plana y tenue (decorativa, no son datos) */
+.kpi svg.spark.spark-deco{opacity:.4}
