@@ -518,13 +518,17 @@ const ICO_N = [[/llam|tel[eé]f|whats/i, '📞'], [/pag|factur|seguro|banco|reci
 const icoNota = (t) => (ICO_N.find(([r]) => r.test(t)) || [0, '📝'])[1];
 const cuandoTxt = (iso) => { const f = new Date(iso), d = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })) + ', ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
 function vNotas() {
-  const fila = (x, b) => `<button class="nt${b ? ' borrada' : ''}" data-${b ? 'vuelve' : 'nota'}="${x.id}" style="--c:${colorNota(x.id)}"><span class="ic" aria-hidden="true">${icoNota(x.texto)}</span><span class="t">${esc(x.texto)}${x.recordar_en && !b ? `<small class="${new Date(x.recordar_en) < new Date() ? 'ya' : ''}">🔔 ${cuandoTxt(x.recordar_en)}</small>` : ''}${b ? '<small>Toca para recuperarla</small>' : ''}</span></button>`;
+  const btn = (x, b) => `<button class="nt${b ? ' borrada' : ''}" data-${b ? 'vuelve' : 'nota'}="${x.id}" style="--c:${colorNota(x.id)}"${b ? ' aria-label="Recuperar nota: ' + esc(x.texto.slice(0, 80)) + '"' : ''}><span class="ic" aria-hidden="true">${icoNota(x.texto)}</span><span class="t">${esc(x.texto)}${x.recordar_en && !b ? `<small class="${new Date(x.recordar_en) < new Date() ? 'ya' : ''}">🔔 ${cuandoTxt(x.recordar_en)}${new Date(x.recordar_en) < new Date() ? ' · ya pasó' : ''}</small>` : ''}${b ? '<small>Toca para recuperarla</small>' : ''}</span></button>`;
+  // Cada nota va sobre un fondo rojo «Borrar» que asoma al deslizarla a la izquierda (11-12)
+  const fila = (x, b) => (b ? btn(x, b) : `<div class="nt-w"><span class="nt-fondo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Borrar</span>${btn(x)}</div>`);
   const rec = D.notas.filter((x) => x.recordar_en).sort((a, b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
   const dia = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const tit = (t, k) => `<h2>${t} <span class="nt-n">${k}</span></h2>`;
   return `<section class="pag notas"><div class="nt-dia">${dia[0].toUpperCase() + dia.slice(1)}</div>
-    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off"><button class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button></form>
-    ${rec.length ? `<h2>Para recordar</h2>${rec.map((x) => fila(x)).join('')}` : ''}${not.length ? `<h2>Notas</h2>${not.map((x) => fila(x)).join('')}` : ''}${D.notas.length ? '' : '<div class="vacio">No tienes nada apuntado.</div>'}
-    <button class="nota-mas" data-act="hechas">${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>${(D.hechas || []).map((x) => fila(x, true)).join('')}</section>`;
+    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off" enterkeyhint="done"><button class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button></form>
+    ${D.notas.length ? '<p class="nt-ayuda">Toca una nota para cambiarla. Deslízala a la izquierda para borrarla.</p>' : ''}
+    ${rec.length ? tit('Para recordar', rec.length) + rec.map((x) => fila(x)).join('') : ''}${not.length ? tit('Notas', not.length) + not.map((x) => fila(x)).join('') : ''}${D.notas.length ? '' : `<div class="nt-vacio"><span aria-hidden="true">📝</span><b>No tienes nada apuntado</b>Escribe arriba o dile a Nova «apúntame…».</div>`}
+    <button class="nota-mas" data-act="hechas" aria-expanded="${!!D.hechas}">${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>${D.hechas ? (D.hechas.length ? D.hechas.map((x) => fila(x, true)).join('') : '<p class="nt-ayuda">No hay notas borradas.</p>') : ''}</section>`;
 }
 // Borrar = se guarda como hecha (se puede recuperar en «Ver las borradas»)
 async function borrarNota(id) {
@@ -536,9 +540,20 @@ async function borrarNota(id) {
 const AV_N = [['no', 'No'], ['tarde', 'Hoy 18:00'], ['manana', 'Mañana 9:00'], ['elegir', 'Elegir…']];
 function editarNota(id) {
   const x = D.notas.find((y) => y.id === id); if (!x) return;
-  let dl = document.getElementById('dNota'); if (!dl) { dl = document.createElement('dialog'); dl.id = 'dNota'; dl.className = 'hoja-nota'; document.body.append(dl); dl.addEventListener('click', (e) => { if (e.target === dl) dl.close(); }); }
+  let dl = document.getElementById('dNota');
+  if (!dl) {
+    dl = document.createElement('dialog'); dl.id = 'dNota'; dl.className = 'hoja-nota'; dl.setAttribute('aria-labelledby', 'dNotaT'); document.body.append(dl);
+    dl.addEventListener('click', (e) => { if (e.target === dl) dl.close(); });
+    hojaConAtras(dl);
+    // arrastrar la hoja hacia abajo (desde el asa o el título) la cierra
+    let hy = null;
+    dl.addEventListener('pointerdown', (e) => { if (e.target.closest('.asa, h3')) { hy = { y: e.clientY, t: e.timeStamp }; dl.setPointerCapture(e.pointerId); } });
+    dl.addEventListener('pointermove', (e) => { if (hy) { dl.style.transition = 'none'; dl.style.transform = `translateY(${Math.max(0, e.clientY - hy.y)}px)`; } });
+    const suelta = (e) => { if (!hy) return; const q = e.clientY - hy.y, v = q / Math.max(1, e.timeStamp - hy.t); hy = null; dl.style.transition = ''; dl.style.transform = ''; if (e.type === 'pointerup' && (q > 90 || (q > 20 && v > 0.4))) dl.close(); };
+    dl.addEventListener('pointerup', suelta); dl.addEventListener('pointercancel', suelta);
+  }
   const loc = (f) => new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-  dl.innerHTML = `<form method="dialog" id="fEdit" data-id="${x.id}"><div class="asa"></div><h3>Editar nota</h3>
+  dl.innerHTML = `<form method="dialog" id="fEdit" data-id="${x.id}"><div class="asa" aria-hidden="true"></div><h3 id="dNotaT">Editar nota</h3>
     <textarea id="eTxt" maxlength="2000" rows="3" style="--c:${colorNota(x.id)}">${esc(x.texto)}</textarea>
     <div class="et">Avisarme</div><div class="chips-av">${AV_N.map(([k, l]) => `<button type="button" data-av="${k}" class="${(x.recordar_en ? 'elegir' : 'no') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <input type="datetime-local" id="eCuando" value="${x.recordar_en ? loc(new Date(x.recordar_en)) : ''}" ${x.recordar_en ? '' : 'hidden'}>
@@ -564,23 +579,61 @@ document.addEventListener('submit', async (e) => {
   if (error) return toast('No se ha guardado: ' + errMsg(error), true);
   Object.assign(D.notas.find((y) => y.id === id) || {}, p); pintar(); toast('Guardada');
 });
-// Deslizar una nota a la izquierda la borra
+// Deslizar una nota a la izquierda la borra (rehecho el 11-12, Luis: «que sea de mejor forma»):
+// - primero se decide la dirección: si el dedo va más en vertical, es scroll y la nota no se mueve;
+// - asoma un fondo rojo «Borrar»; solo borra si pasas el 40 % del ancho (o un tirón rápido largo) y vibra al pasarlo;
+// - si vuelves atrás antes de soltar, no borra; al borrar sale «Deshacer» unos segundos.
 let arrastre = null;
-document.addEventListener('pointerdown', (e) => { const n = e.target.closest('.nt[data-nota]'); if (n) arrastre = { n, x: e.clientX, y: e.clientY, dx: 0, movio: false }; });
-document.addEventListener('pointermove', (e) => {
-  if (!arrastre) return; const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
-  if (!arrastre.movio && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { arrastre = null; return; }
-  if (Math.abs(dx) > 8) arrastre.movio = true;
-  if (arrastre.movio) { arrastre.dx = Math.min(0, dx); arrastre.n.style.transition = 'none'; arrastre.n.style.transform = `translateX(${arrastre.dx}px)`; arrastre.n.classList.toggle('va', arrastre.dx < -110); }
+const UMBRAL_NT = (w) => Math.max(110, w * 0.4);
+document.addEventListener('pointerdown', (e) => {
+  const n = e.target.closest('.nt[data-nota]'); if (!n || !e.isPrimary || e.button > 0 || arrastre) return;
+  arrastre = { n, w: n.parentElement, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, dir: null, pasa: false, id: e.pointerId, ancho: n.offsetWidth };
 });
-const soltar = () => {
-  if (!arrastre) return; const { n, dx, movio } = arrastre; arrastre = null;
-  if (!movio) return;
-  n.dataset.movido = '1'; setTimeout(() => delete n.dataset.movido, 350);
-  n.style.transition = 'transform .22s ease, opacity .22s';
-  if (dx < -110) { n.style.transform = 'translateX(-110%)'; n.style.opacity = '0'; setTimeout(() => borrarNota(n.dataset.nota), 200); } else n.style.transform = '';
+document.addEventListener('pointermove', (e) => {
+  const a = arrastre; if (!a || e.pointerId !== a.id) return;
+  const dx = e.clientX - a.x, dy = e.clientY - a.y;
+  if (!a.dir) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+    if (dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.3) { a.dir = 'h'; try { a.n.setPointerCapture(e.pointerId); } catch { /* */ } a.n.style.transition = 'none'; a.w?.classList.add('mov'); }
+    else { arrastre = null; return; } // vertical (scroll) o hacia la derecha: no es borrar
+  }
+  // pasado el ancho de la nota, frena (resistencia) para que se note el final
+  a.dx = Math.min(0, dx); if (a.dx < -a.ancho * 0.8) a.dx = -a.ancho * 0.8 + (a.dx + a.ancho * 0.8) * 0.25;
+  a.n.style.transform = `translateX(${a.dx}px)`;
+  const pasa = a.dx < -UMBRAL_NT(a.ancho);
+  if (pasa !== a.pasa) { a.pasa = pasa; a.w?.classList.toggle('va', pasa); if (pasa) navigator.vibrate?.(12); }
+});
+const soltar = (e) => {
+  const a = arrastre; if (!a || (e.pointerId !== undefined && e.pointerId !== a.id)) return; arrastre = null;
+  if (a.dir !== 'h') return;
+  a.n.dataset.movido = '1'; setTimeout(() => delete a.n.dataset.movido, 350);
+  const v = a.dx / Math.max(1, e.timeStamp - a.t); // px/ms (negativo = a la izquierda)
+  const borrar = e.type === 'pointerup' && (a.dx < -UMBRAL_NT(a.ancho) || (a.dx < -70 && v < -0.9));
+  a.n.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+  if (!borrar) { a.n.style.transform = ''; setTimeout(() => a.w?.classList.remove('mov', 'va'), 230); return; }
+  a.n.style.transform = 'translateX(-105%)';
+  const w = a.w; if (w) { w.classList.add('va'); w.style.height = w.offsetHeight + 'px'; requestAnimationFrame(() => { w.classList.add('sale'); w.style.height = '0px'; }); }
+  setTimeout(() => borrarNota(a.n.dataset.nota), 260);
 };
 document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
+// Hojas que suben desde abajo (la de editar nota y la del «+»): el botón Atrás del móvil y Esc las cierran (11-12)
+// Al abrirse se añade un paso al historial; Atrás lo quita y cierra la hoja en vez de cambiar de pantalla.
+function hojaConAtras(dl) {
+  if (!dl || dl.dataset.atras) return; dl.dataset.atras = '1';
+  // al abrirse, un paso en el historial; si se cierra con un botón (Guardar, ✕, fuera, Esc), se quita ese paso
+  // (si justo después se cambia de pantalla, no se toca)
+  new MutationObserver(() => {
+    if (dl.open) { if (history.state?.hoja !== dl.id) history.pushState({ hoja: dl.id }, '', location.href); }
+    else setTimeout(() => { if (history.state?.hoja === dl.id && !dl.open) history.back(); }, 0);
+  }).observe(dl, { attributes: true, attributeFilter: ['open'] });
+}
+addEventListener('popstate', () => {
+  const abiertas = [...document.querySelectorAll('dialog[open]')];
+  for (const dl of abiertas) if (history.state?.hoja !== dl.id) dl.close();
+  // un paso de una hoja ya cerrada: se salta para no tener que pulsar Atrás dos veces
+  if (!abiertas.length && history.state?.hoja) history.back();
+});
+hojaConAtras($('d'));
 function vAjustes() {
   const voces = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
   const actual = localStorage.getItem('nv-voz') || 'Kore';
@@ -595,9 +648,12 @@ function vAjustes() {
 const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'BANCO', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
 const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.html' : '../index.html';
-let marco = null, panelAl = 0;
+let marco = null, panelAl = 0, marcoDia = '';
 function abrirSeccion() {
-  if (!marco) { marco = document.createElement('iframe'); marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now(); marco.src = `${URL_PANEL}?enapp=1${location.hash}`; $('main').after(marco); return; }
+  // (11-12) el panel calcula «hoy» y «este mes» al cargar: si la app lleva abierta desde otro día, se vuelve a cargar
+  // (si no, Anuncios, Informe o Calendario seguían en el día o el mes de cuando se abrió)
+  if (marco && marcoDia !== hoy()) { marco.remove(); marco = null; }
+  if (!marco) { marcoDia = hoy(); marco = document.createElement('iframe'); marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now(); marco.src = `${URL_PANEL}?enapp=1${location.hash}`; $('main').after(marco); return; }
   const w = marco.contentWindow; w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
   if (Date.now() - panelAl > 60000) { panelAl = Date.now(); marco.contentWindow.postMessage({ refrescar: 1 }, location.origin); }
   if (w.location.hash !== location.hash) w.location.hash = location.hash;
@@ -648,7 +704,7 @@ function ruta() {
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
   if (SECC[v]) { secc = v; v = 'panel'; } else if (v === 'panel') v = 'mas';
-  view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
+  view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if ($('dNota')?.open) $('dNota').close(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
   if (view === 'panel') abrirSeccion();
   irParte(params.get('ir'));
   if (params.get('sol') && view === 'negocio') { const id = params.get('sol'); history.replaceState(null, '', '#negocio'); abrirSol(id); }
@@ -708,7 +764,7 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.acc === 'si') { const r = await guardarAcciones(); DIR.msgs.push({ rol: 'ella', texto: r.every((x) => x.ok) ? 'Hecho, guardado.' : 'No he podido guardarlo todo.' }); return pintarHilo(); }
   if (el.dataset.acc === 'no') { ACC = []; return pintarHilo(); }
   if (el.dataset.act === 'nueva') { directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
-  if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut(); location.reload(); return; }
+  if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
   if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
   if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
@@ -768,7 +824,7 @@ document.addEventListener('submit', async (e) => {
 addEventListener('hashchange', ruta);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) { cargarAvisos(); refrescar(); WIDGET?.actualizar?.().catch(() => {}); } });
 // Botón «atrás» de Android: cierra la voz o el menú antes de salir
-window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (hojaAbierta()) cerrarHoja(); else if (view === 'panel' && marco) marco.contentWindow.postMessage({ atras: 1 }, location.origin); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
+window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if ($('dNota')?.open) $('dNota').close(); else if (hojaAbierta()) cerrarHoja(); else if (view === 'panel' && marco) marco.contentWindow.postMessage({ atras: 1 }, location.origin); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
 
 async function arrancarMini() {
   document.body.classList.add('mini');

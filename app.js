@@ -190,6 +190,26 @@ async function cargarAnuncios() {
     tramo.from('cos_anuncios_cuentas').select('*'),
   ]);
   D.anun = f.error || c.error ? { ok: false, filas: [], cuentas: [] } : { ok: true, filas: f.data, cuentas: c.data };
+  if (D.anun.ok) setTimeout(anunciosAlDia, 1500);
+}
+// (11-12) Los anuncios no se traían solos: solo con «↻ Actualizar» (no hay tarea programada en Supabase), y se quedaron en el 7-12.
+// Ahora, si la última vez que se trajeron fue hace más de 6 h, Núcleo los pide solo en segundo plano (solo lectura, máx. cada 6 h por aparato).
+const AN_CADA = 6 * 3600e3;
+async function anunciosAlDia() {
+  const ult = D.anun?.cuentas?.map((c) => c.ultima_sync).filter(Boolean).sort().pop();
+  const yaProbe = Number(localStorage.getItem('an-auto') || 0);
+  if ((ult && Date.now() - new Date(ult) < AN_CADA) || Date.now() - yaProbe < AN_CADA || D.anunSync) return;
+  localStorage.setItem('an-auto', String(Date.now())); D.anunSync = true;
+  try {
+    const { error } = await tramo.functions.invoke('anuncios', { body: {} });
+    if (error) throw error;
+    const [f, c] = await Promise.all([
+      tramo.from('cos_anuncios').select('*').gte('fecha', shiftMes(MES_ACT, -1) + '-01').order('fecha'),
+      tramo.from('cos_anuncios_cuentas').select('*'),
+    ]);
+    if (!f.error && !c.error) { D.anun = { ok: true, filas: f.data, cuentas: c.data }; if (['anuncios', 'informe', 'inicio'].includes(view) && $('modal')?.hidden !== false) { vistaPintada = null; render(); } }
+  } catch (e) { console.warn('Anuncios: no se pudieron traer solos', e); }
+  finally { D.anunSync = false; }
 }
 async function cargarTodo() {
   const fuentes = { anuncios: cargarAnuncios, tramo: cargarTramo, webby: cargarWebby, finanzas: cargarFinanzas, central: cargarCentral, cerebro: cargarCerebro, banco: cargarBanco, solicitudes: cargarSolicitudes, avisos: cargarAvisos };
@@ -882,9 +902,9 @@ function solTarjeta(r) {
 function vSolicitudes() {
   if (!D.solOk) {
     return `${head('Solicitudes de clientes', 'Mudanzas360 · ObraLocal Madrid · ArmaMuebles')}
-    <div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Para ver las solicitudes tienes que volver a entrar.</div><button class="btn2 sm" data-solentrar>Entrar</button></div>
-    <section class="card" style="max-width:460px"><h2>Entrar en las solicitudes</h2>
-    <p class="mut sm">Es otro usuario: el correo y la contraseña de la app de solicitudes (GESTION-TRABAJO).</p>
+    <div class="aviso" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">Las solicitudes están en otra base de datos con su propio usuario. Entra una vez ${EN_APP ? 'en este móvil' : 'en este ordenador'} y se queda abierto: no te lo volverá a pedir.</div><button class="btn2 sm" data-solentrar>Entrar</button></div>
+    <section class="card" style="max-width:460px"><h2>Conectar las solicitudes (solo una vez)</h2>
+    <p class="mut sm">El correo y la contraseña de la app de solicitudes (GESTION-TRABAJO). La sesión se guarda y se renueva sola.</p>
     <form id="solForm" class="grid" style="gap:12px"><label>Correo<input id="solEmail" type="email" autocomplete="email" required></label>
     <label>Contraseña<input id="solPass" type="password" autocomplete="current-password" required></label><button class="btn">Conectar</button><div class="err" id="solErr"></div></form></section>`;
   }
@@ -911,7 +931,7 @@ function vSolicitudes() {
   ${cabecera}
   <section class="card mt"><div class="card-h"><div><h2>${solWeb ? esc(WEB[solWeb] || solWeb) : 'Todas las webs'}</h2>${solWeb ? '<button class="btn2 sm" data-solweb="">Ver las 3 webs</button>' : ''}</div><div class="tabs">${[['pendientes', 'Nuevas', rsWeb.filter((r) => !r.reviewed_at).length], ['revisadas', 'Revisadas', rsWeb.filter((r) => r.reviewed_at).length], ['todas', 'Todas', rsWeb.length]].map(([k, l, c]) => `<button data-sf="${k}" class="${solFilter === k ? 'on' : ''}">${l} <span class="mut num">${c}</span></button>`).join('')}</div></div>
   <div class="sol-lista">${rs.map(solTarjeta).join('') || vacio('i-solicitudes', 'Sin solicitudes nuevas', 'Cuando alguien escriba desde una web, saldrá aquí.')}</div></section>
-  <p class="xs mut" style="text-align:right;margin-top:10px">Conectado al panel de solicitudes · <button class="btn2 sm" style="height:26px" data-act="solSalir">Desconectar</button></p>`;
+  ${EN_APP ? '' : '<p class="xs mut" style="text-align:right;margin-top:10px">Conectado al panel de solicitudes · <button class="btn2 sm" style="height:26px" data-act="solSalir">Desconectar</button></p>'}`;
 }
 
 function pagosDe(p, meses) {
@@ -1104,7 +1124,8 @@ function anunciosDatos() {
   for (const x of A.filas) { const k = x.plataforma + '|' + x.campana_id; const c = (camp[k] ||= { plataforma: x.plataforma, negocio: x.negocio, cuenta_id: x.cuenta_id, nombre: x.campana, estado: x.estado, ult: x.fecha, filas: [] }); if (x.fecha >= c.ult) { c.ult = x.fecha; c.estado = x.estado; c.nombre = x.campana; } if (x.fecha.startsWith(MES_ACT)) c.filas.push(x); }
   const campanas = Object.values(camp).map((c) => ({ ...c, t: suma(c.filas) })).filter((c) => c.filas.length || !/REMOVED|DELETED|ARCHIVED/.test(c.estado || ''));
   const ult = A.cuentas.map((c) => c.ultima_sync).filter(Boolean).sort().pop() || null;
-  return { ok: true, cuentas: A.cuentas, campanas, tot: suma(mes), totAnt: suma(ant), ult, errores: A.cuentas.filter((c) => c.ultimo_error) };
+  const hasta = A.filas.filter((x) => n(x.gasto) || n(x.clics) || n(x.impresiones)).map((x) => x.fecha).sort().pop() || null; // último día con actividad
+  return { ok: true, cuentas: A.cuentas, campanas, tot: suma(mes), totAnt: suma(ant), ult, hasta, errores: A.cuentas.filter((c) => c.ultimo_error) };
 }
 const COL_AN = { armamuebles: 'var(--c-arma)', mudanzas360: 'var(--c-mud)', obralocal: 'var(--c-obra)' };
 function anunciosHTML(A) {
@@ -1145,7 +1166,11 @@ function anunciosHTML(A) {
   const meta = metaC.length ? `<section class="card an-meta"><div class="an-web-h"><span class="an-ini an-ini-meta">∞</span><div class="grow"><b>Meta · Facebook e Instagram</b><span class="xs mut">Una cuenta para las 3 webs</span></div>${metaC.some((c) => c.ultimo_error) ? '<span class="pill est-mal">Error</span>' : '<span class="pill est-bien">Conectado</span>'}</div>
     ${metaL.length ? `<div class="an-chips"><span><b class="num">${eur(r2(mt.gasto))}</b>gastado</span><span><b class="num">${mt.clics}</b>clics</span><span><b class="num">${mt.impr}</b>mostrado</span><span><b class="num">${r2(mt.cont)}</b>contactos</span></div><div class="an-lista">${metaL.map(fila).join('')}</div>`
       : '<p class="sm mut" style="margin:6px 0 0">Todavía no tienes campañas en Meta. Cuando lances una en Facebook o Instagram aparecerá aquí sola, con su gasto y sus contactos.</p>'}</section>` : '';
-  return `${errs.length ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">No se pudieron traer algunos datos: ${esc(errs.join(' · '))}</div></div>` : ''}
+  // (11-12) Que se vea si las cifras están al día o paradas, y por qué
+  const ayer = dAdd(HOYS, -1), viejo = !A.ult || Date.now() - new Date(A.ult) > 24 * 3600e3;
+  const alDia = viejo ? `Estas cifras se trajeron por última vez el ${esc(A.ult ? fechaHora(A.ult) : '—')}. Se ponen al día solas al abrir Núcleo en el ordenador (como mucho cada 6 h) o con «↻ Actualizar».`
+    : A.hasta && A.hasta < ayer ? `Datos al día (traídos ${esc(fechaHora(A.ult))}). Desde el ${esc(fecha(A.hasta))} no hay gasto ni clics: las campañas no se están mostrando (en pausa o sin publicar).` : '';
+  return `${alDia ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">${alDia}</div></div>` : ''}${errs.length ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">No se pudieron traer algunos datos: ${esc(errs.join(' · '))}</div></div>` : ''}
   ${cab}
   <h3 class="an-sec">Por web · Google Ads</h3>
   <div class="an-webs">${webs || '<section class="card"><div class="empty">Sin cuentas de Google Ads.</div></section>'}</div>
@@ -3575,7 +3600,7 @@ const ICO_JOB = { mudanza: '🚚', reforma: '🧱', montaje: '🪛' };
 let calMes = MES_ACT, calDia = HOYS, calFiltro = 'todo', calVista = 'mes', calMarca = null;
 // Lleva el calendario a un día y lo marca un momento (al elegir el día arriba o al guardar algo)
 // En la lista del mes, lleva a la vista el día elegido
-function verDiaEnLista() { requestAnimationFrame(() => { const d = document.querySelector(`.cm-dia[data-cmdia="${calDia}"]`), box = document.querySelector('.cm-lista'); if (d && box) box.scrollTo({ top: d.offsetTop - box.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
+function verDiaEnLista() { requestAnimationFrame(() => { if (innerWidth < 1150) document.querySelector('.cal-diasel')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const d = document.querySelector(`.cm-dia[data-cmdia="${calDia}"]`), box = document.querySelector('.cm-lista'); if (d && box) box.scrollTo({ top: d.offsetTop - box.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function marcarDia(s, guardado = false) {
   if (!s) return;
   calDia = s; calMes = s.slice(0, 7); if (guardado) { calMarca = s; setTimeout(() => { calMarca = null; document.querySelector('.cal-d.marca')?.classList.remove('marca'); }, 2600); }
@@ -3679,6 +3704,15 @@ function vCalendario() {
     : i.k === 'job'
     ? `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b>${esc(i.titulo)}</b><div class="xs mut">${esc(i.t)} · ${esc(lugar(i.job))} · ${esc(nombre(i.job.encargado_id))}</div></div>${pill(i.job.status)}<button class="btn2 sm" data-cjob="${esc(i.id)}">Ver</button></div>`
     : `<div class="item"><span class="ico" style="${tinte(i.col)}">${i.ic}</span><div class="grow"><b class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</b><div class="xs mut">${esc(horas(i.t, i.fin))}${i.ev.repite !== 'no' ? ' · 🔁 ' + esc(REPITE[i.ev.repite].toLowerCase()) : ''}${i.ev.categoria === 'visita' ? esc(visitaSub(i.ev)) : ''}${i.ev.notas ? ' · ' + esc(i.ev.notas) : ''}</div></div><button class="chk${i.hecho ? ' on' : ''}" data-evhecho="${esc(i.id)}|${s}" aria-pressed="${i.hecho}" aria-label="${i.hecho ? 'Desmarcar' : 'Marcar como hecho'}: ${esc(i.titulo)}" title="${i.hecho ? 'Hecho' : 'Marcar como hecho'}">${i.hecho ? '✓' : ''}</button><button class="btn2 sm" data-evedit="${esc(i.id)}" data-evdia="${s}">Editar</button></div>`;
+  // (11-12) Luis: al elegir un día, arriba lo de ese día ordenado por hora (hora, tipo, cliente, dirección y estado);
+  // los trabajos ya realizados (finalizados) y lo marcado como hecho, aparte y abajo, en «Realizados».
+  const realizado = (i) => (i.k === 'job' && i.job.status === 'finalizado') || (i.k === 'ev' && i.hecho);
+  const filaJobDia = (i, conDia = false) => `<div class="item cd-it${realizado(i) ? ' cd-hecho' : ''}"><span class="cd-h${i.t ? '' : ' sin'}">${conDia ? `<small>${esc(fecha(i.s))}</small>` : ''}${esc(i.t || 'Sin hora')}</span><div class="grow"><b>${i.ic} ${esc(TIPO[i.job.job_type] || 'Trabajo')} · ${esc(i.job.client_name || 'Sin nombre')}</b>${lugar(i.job) ? `<div class="xs mut cd-dir">${esc(lugar(i.job))}</div>` : ''}<div class="xs mut">${i.job.encargado_id ? 'Encargado: ' + esc(nombre(i.job.encargado_id)) : 'Sin encargado'}</div></div><div class="cd-der">${pill(i.job.status)}<button class="btn2 sm" data-cjob="${esc(i.id)}">Ver</button></div></div>`;
+  const filaDia = (i) => (i.k === 'job' ? filaJobDia(i) : fila(i, calDia));
+  const diaPend = diaIt.filter((i) => !realizado(i)), diaHechos = diaIt.filter(realizado);
+  const diaCard = `<section class="card cal-diasel" aria-live="polite"><div class="card-h"><div><h2>${calDia === HOYS ? 'Hoy · ' : ''}${esc(fechaL(calDia))}</h2><div class="sub">${diaIt.length ? `${diaPend.length} por hacer${diaHechos.length ? ` · ${diaHechos.length} ${diaHechos.length === 1 ? 'realizado' : 'realizados'}` : ''}` : 'Toca otro día del calendario para ver lo que tiene'}</div></div></div>
+    <div class="list">${diaPend.map(filaDia).join('') || `<div class="empty">${diaHechos.length ? 'Todo lo de este día está hecho.' : 'Nada apuntado este día.'}</div>`}</div>
+    ${diaHechos.length ? `<h3 class="cd-sec">✓ Realizados</h3><div class="list cd-hechos">${diaHechos.map(filaDia).join('')}</div>` : ''}</section>`;
   return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo, las visitas y tu agenda personal en un solo sitio')}
   <section class="cal-crear" aria-label="Crear">
     <button class="cc-b cc-trab" data-act="nuevoTrabajoDia"><span class="cc-ic">🚚</span><span><b>Crear trabajo</b><small>Mudanza, montaje o reforma de un cliente</small></span><span class="cc-tag">Empresa</span></button>
@@ -3698,12 +3732,16 @@ function vCalendario() {
       <div class="legend" style="margin-top:12px">${Object.keys(TIPO).map((k) => `<span><i style="background:var(${COL_TIPO[k]})"></i>${TIPO[k]}</span>`).join('')}<span><i style="background:var(--s1)"></i>📍 Visitas (color de su tipo)</span>${['gimnasio', 'personal', 'salud', 'familia'].map((k) => `<span><i style="background:var(${CAT_EV[k][2]})"></i>${CAT_EV[k][0]}</span>`).join('')}<span><i style="background:var(--s8)"></i>Otros</span></div>
       ${false ? `<div class="legend ley-ag" style="margin-top:8px"><b class="xs mut" style="margin-right:4px">Turnos de los agentes:</b>${[...new Set((D.turnos || []).filter((t) => t.activo !== false && t.tipo !== 'demanda').map((t) => t.agente))].map((c) => `<span><i style="background:var(--ag-${c})"></i>${esc(nomAg(c))}</span>`).join('')}</div>` : ''}
     </section>
-    ${calVista !== 'mes' ? '' : (() => {
-      const M = Object.entries(agenda(ini, fin)).filter(([, its]) => its.length), tot = M.reduce((a, [, its]) => a + its.length, 0);
-      return `<section class="card cal-mes"><div class="card-h"><div><h2>Actividades de ${esc(mesLabel(calMes))}</h2><div class="sub">${tot ? `${tot} ${tot === 1 ? 'cosa' : 'cosas'}${calFiltro !== 'todo' ? ' · solo ' + (calFiltro === 'trabajos' ? 'empresa' : 'personal') : ''}` : 'Nada apuntado este mes'}</div></div></div>
-        <div class="cm-lista">${M.map(([s, its]) => `<div class="cm-dia${s === calDia ? ' sel' : ''}${s < HOYS ? ' pasado' : ''}" data-cmdia="${s}"><button class="cm-h" data-cdia="${s}"><b>${s === HOYS ? 'Hoy' : esc(fechaL(s))}</b><span>${its.length}</span></button><div class="list">${its.map((i) => fila(i, s)).join('')}</div></div>`).join('') || '<div class="empty">Usa los botones de arriba para crear algo.</div>'}</div></section>`;
-    })()}
+    ${calVista !== 'mes' ? '' : `<div class="cal-lado">${diaCard}${(() => {
+      // la lista del mes sin los trabajos ya realizados: esos van juntos al final, en «Realizados»
+      const M = Object.entries(agenda(ini, fin)).map(([s, its]) => [s, its.filter((i) => !realizado(i))]).filter(([, its]) => its.length), tot = M.reduce((a, [, its]) => a + its.length, 0);
+      const R = Object.entries(agenda(ini, fin)).flatMap(([s, its]) => its.filter((i) => i.k === 'job' && realizado(i)).map((i) => ({ ...i, s }))).sort((a, b) => b.s.localeCompare(a.s) || (b.t || '').localeCompare(a.t || ''));
+      return `<section class="card cal-mes"><div class="card-h"><div><h2>Lo que queda en ${esc(mesLabel(calMes))}</h2><div class="sub">${tot ? `${tot} ${tot === 1 ? 'cosa' : 'cosas'}${calFiltro !== 'todo' ? ' · solo ' + (calFiltro === 'trabajos' ? 'empresa' : 'personal') : ''}` : 'Nada pendiente este mes'}</div></div></div>
+        <div class="cm-lista">${M.map(([s, its]) => `<div class="cm-dia${s === calDia ? ' sel' : ''}${s < HOYS ? ' pasado' : ''}" data-cmdia="${s}"><button class="cm-h" data-cdia="${s}"><b>${s === HOYS ? 'Hoy' : esc(fechaL(s))}</b><span>${its.length}</span></button><div class="list">${its.map((i) => fila(i, s)).join('')}</div></div>`).join('') || '<div class="empty">Usa los botones de arriba para crear algo.</div>'}</div>
+        ${R.length ? `<details class="cm-real"${R.length <= 8 ? ' open' : ''}><summary><span>✓ Trabajos realizados en ${esc(mesLabel(calMes).split(' ')[0].toLowerCase())}</span><b>${R.length}</b></summary><div class="list">${R.map((i) => filaJobDia(i, true)).join('')}</div></details>` : ''}</section>`;
+    })()}</div>`}
   </div>
+  ${calVista === 'mes' ? '' : `<div class="mt">${diaCard}</div>`}
   <div class="grid g2 mt">
     ${card('Gimnasio', 'Últimas 8 semanas · días previstos y días que fuiste', hayGym ? barras(gs.map((g) => fecha(g.ini).replace(/^\S+\s/, '')), [{ name: 'Previstos', col: '--s8', vals: gs.map((g) => g.prev) }, { name: 'Hechos', col: '--s4', vals: gs.map((g) => g.hecho) }]) : '<div class="empty">Apunta tus días de gimnasio con <b>+ Evento</b> (categoría Gimnasio, cada semana) y aquí verás cuántos cumples.</div>')}
     ${card('Próximos 7 días', '', `<div class="list">${Object.entries(prox7).filter(([, its]) => its.length).map(([s, its]) => `<div class="item" style="align-items:flex-start"><div style="width:74px;flex:none"><b class="sm">${s === HOYS ? 'Hoy' : esc(fecha(s))}</b></div><div class="grow">${its.map((i) => `<div class="sm" style="padding:2px 0"><span class="dot" style="display:inline-block;background:var(${i.col});margin-right:6px"></span><span class="mut num">${esc(i.t || '·')}</span> <span class="${i.hecho ? 'tach' : ''}">${esc(i.titulo)}</span></div>`).join('')}</div></div>`).join('') || '<div class="empty">Nada en los próximos 7 días.</div>'}</div>`)}
@@ -4180,7 +4218,7 @@ document.addEventListener('click', async (e) => {
   if (ds.act === 'anunciosSync') {
     t.disabled = true; t.textContent = 'Actualizando…';
     try { const { data, error } = await tramo.functions.invoke('anuncios', { body: {} }); if (error) throw error; const er = (data?.resumen || []).find((x) => x.error); toast(er ? `Aviso: ${er.error}` : 'Anuncios actualizados', !!er); }
-    catch (er) { toast('No se pudo actualizar: ' + errMsg(er), true); }
+    catch (er) { toast(EN_APP ? 'Desde el móvil todavía no se pueden traer los anuncios. Se ponen al día solos al abrir Núcleo en el ordenador.' : 'No se pudo actualizar: ' + errMsg(er), true); }
     await cargarAnuncios().catch(() => {}); return render();
   }
   if (ds.act === 'bancoSync') {
@@ -4305,7 +4343,7 @@ document.addEventListener('click', async (e) => {
     if (error) return toast('No se pudo marcar: ' + errMsg(error), true);
     toast('Marcada como revisada'); await cargarSolicitudes(); return render();
   }
-  if (ds.act === 'solSalir') { await sol.auth.signOut(); D.solOk = false; D.requests = []; return render(); }
+  if (ds.act === 'solSalir') { await sol.auth.signOut({ scope: 'local' }); D.solOk = false; D.requests = []; return render(); }
   if (ds.act === 'nomina') { const v = r2(parseFloat($('nomIn').value)); if (!(v > 0)) return toast('Escribe el importe de la nómina.', true); return accion(() => guardarMes({ nomina: v }), `Nómina de ${mesLabel(mesFin)}: ${eur(v)}`); }
   if (ds.act === 'nominaOff') return accion(() => guardarMes({ nomina: null }), 'Nómina desmarcada');
   if (ds.fijo) {
@@ -4921,7 +4959,8 @@ function ponerTema(oscuro) {
 ponerTema(document.documentElement.classList.contains('dark'));
 $('temaSw').onclick = () => { ponerTema(!document.documentElement.classList.contains('dark')); render(); };
 $('reload').onclick = async () => { const b = $('reload'); b.disabled = true; b.classList.add('girando'); await cargarTodo(); b.disabled = false; b.classList.remove('girando'); const nErr = Object.keys(D.errors || {}).length; toast(nErr ? 'Algunos datos no se han podido cargar' : 'Actualizado', !!nErr); };
-$('logout').onclick = async () => { await tramo.auth.signOut(); await sol.auth.signOut(); location.reload(); };
+// (11-12) Las solicitudes se cierran solo en este aparato: con «global» se cerraba también la sesión del móvil y volvía a pedir correo y contraseña
+$('logout').onclick = async () => { await tramo.auth.signOut({ scope: 'local' }); await sol.auth.signOut({ scope: 'local' }); location.reload(); };
 
 // ================= entrar =================
 async function entrar() {
