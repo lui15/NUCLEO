@@ -8,6 +8,7 @@ import { crearDirectora } from './comun/ia-live.js?v=3';
 import { DECL_VOZ } from './comun/declaraciones.js?v=9';
 import { aprobarPropuesta, nombreAgente } from './comun/aprobar.js?v=2';
 import { calcPrestamos, esDebo, DEVOL } from './comun/prestamos.js?v=1';
+import { calcTopes, topesHTML, desdeNominas, furgonetaDe } from './comun/topes.js?v=1';
 import { AGENTES15, agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from './comun/pendientes.js?v=2';
 
 const TRAMO = { url: 'https://cheyhtidyfthlgodzrhh.supabase.co', key: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' };
@@ -846,7 +847,8 @@ function vTrabajos() {
   if (jobFilter === 'proximos') js = js.filter((j) => j.job_date >= HOYS && j.status !== 'cancelado').sort((a, b) => (a.job_date + a.start_time).localeCompare(b.job_date + b.start_time));
   else if (jobFilter === 'mes') js = js.filter((j) => j.job_date?.startsWith(mesFin)).sort((a, b) => (a.job_date + a.start_time).localeCompare(b.job_date + b.start_time));
   else if (jobFilter === 'revision') js = js.filter((j) => j.status === 'pendiente_revision');
-  else if (jobFilter === 'finalizados') js = js.filter((j) => j.status === 'finalizado');
+  else if (jobFilter === 'finalizados') js = js.filter((j) => j.status === 'finalizado').sort((a, b) => ((b.job_date || '') + (b.start_time || '')).localeCompare((a.job_date || '') + (a.start_time || '')));
+  else if (jobFilter === 'porcerrar') js = js.filter((j) => j.status === 'pendiente_revision' || (['confirmado', 'en_curso'].includes(j.status) && j.job_date < HOYS)).sort((a, b) => (a.job_date || '').localeCompare(b.job_date || ''));
   else if (jobFilter === 'cancelados') js = js.filter((j) => j.status === 'cancelado');
   const tabs = [['proximos', 'Próximos'], ['mes', `De ${mesCorto(mesFin)}`], ['revision', 'En revisión'], ['finalizados', 'Finalizados'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
   // Resumen (11-12): solo con datos que ya hay. «A cobrar» suma el precio fijo de lo confirmado que aún no se ha hecho (igual que el Informe).
@@ -854,10 +856,23 @@ function vTrabajos() {
   const aCobrar = r2(abiertos.reduce((a, j) => a + previstoJob(j), 0)), sinFijo = abiertos.filter((j) => j.price_type !== 'fijo').length;
   const nRev = D.jobs.filter((j) => j.status === 'pendiente_revision').length;
   const resumen = `<div class="tj-res" aria-label="Resumen"><button type="button" class="tj-st" data-jf="proximos"><span class="tj-sl">Próximos</span><b class="num">${abiertos.length}</b><span class="tj-ss">${abiertos.length === 1 ? 'confirmado' : 'confirmados'}</span></button><div class="tj-st"><span class="tj-sl">A cobrar</span><b class="num">${eur(aCobrar)}</b><span class="tj-ss">${sinFijo ? `precio fijo · ${sinFijo} sin fijar` : 'de los próximos'}</span></div><button type="button" class="tj-st${nRev ? ' aten' : ''}" data-jf="revision"><span class="tj-sl">Por revisar</span><b class="num">${nRev}</b><span class="tj-ss">${nRev ? 'esperan tu visto bueno' : 'todo al día'}</span></button></div>`;
+  // (11-12, Luis) En el móvil solo dos listas: «Próximos» (por fecha) y «Realizados» (el más reciente primero).
+  // Lo demás va en «Más filtros» y, si hay trabajos por revisar o cerrar, un aviso dentro de la lista. El ordenador sigue con todas las pestañas.
+  const nProx = D.jobs.filter((j) => j.job_date >= HOYS && j.status !== 'cancelado').length, nReal = D.jobs.filter((j) => j.status === 'finalizado').length;
+  const nCerrar = D.jobs.filter((j) => j.status === 'pendiente_revision' || (['confirmado', 'en_curso'].includes(j.status) && j.job_date < HOYS)).length;
+  const otrosF = [['porcerrar', 'Por revisar o cerrar'], ['mes', `De ${mesCorto(mesFin)}`], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
+  const otroAct = otrosF.find(([k]) => k === jobFilter) || (jobFilter === 'revision' ? ['revision', 'En revisión'] : null);
+  const tabsMovil = `<div class="tj-mov">
+    <nav class="tj-seg" aria-label="Trabajos">${[['proximos', 'Próximos', nProx], ['finalizados', 'Realizados', nReal]].map(([k, l, c]) => `<button type="button" data-jf="${k}" class="${jobFilter === k ? 'on' : ''}" aria-pressed="${jobFilter === k}">${l}<span class="num">${c}</span></button>`).join('')}</nav>
+    ${otroAct ? `<div class="tj-viendo"><span>Viendo: <b>${esc(otroAct[1])}</b></span><button type="button" class="btn-enlace" data-jf="proximos">Volver a Próximos</button></div>` : ''}
+    ${nCerrar && jobFilter !== 'porcerrar' && jobFilter !== 'revision' ? `<button type="button" class="tj-chip" data-jf="porcerrar"><span class="num">${nCerrar}</span> ${nCerrar === 1 ? 'trabajo por revisar o cerrar' : 'trabajos por revisar o cerrar'} →</button>` : ''}
+    <details class="tj-mas"><summary>Más filtros</summary><div class="tj-mas-l">${otrosF.map(([k, l]) => `<button type="button" data-jf="${k}" class="${jobFilter === k ? 'on' : ''}" aria-pressed="${jobFilter === k}">${l}</button>`).join('')}</div></details>
+  </div>`;
   return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo`, '<button class="btn tj-nuevo" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
   ${resumen}
-  <div class="tj-barra"><div class="tj-mes">${mesNavHTML()}</div><a class="sm tj-emp" href="#empresa-dinero">Lo facturado está en Empresa →</a></div>
-  <nav class="tj-tabs" aria-label="Filtrar trabajos">${tabs.map(([k, l]) => `<button type="button" data-jf="${k}" class="${jobFilter === k ? 'on' : ''}" aria-pressed="${jobFilter === k}">${l}</button>`).join('')}</nav>
+  <div class="tj-barra${jobFilter === 'mes' ? '' : ' tj-sin-mes'}"><div class="tj-mes">${mesNavHTML()}</div><a class="sm tj-emp" href="#empresa-dinero">Lo facturado está en Empresa →</a></div>
+  <nav class="tj-tabs tj-pc" aria-label="Filtrar trabajos">${tabs.map(([k, l]) => `<button type="button" data-jf="${k}" class="${jobFilter === k ? 'on' : ''}" aria-pressed="${jobFilter === k}">${l}</button>`).join('')}</nav>
+  ${tabsMovil}
   <section class="card tj-lista">
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
   ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${avisoCierre(j)}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
@@ -1358,32 +1373,61 @@ function vInforme() {
   const fin7 = dias7.map((d) => (D.jobs || []).filter((j) => j.job_date === d && j.status === 'finalizado').length);
   const webCard = (s) => {
     const ms = D.metrics.filter((x) => x.site_id === s.id && x.fecha >= w7.lim), sum = (k) => ms.reduce((t, x) => t + n(x[k]), 0);
-    const ult = ms.map((x) => x.fecha).sort().pop() || null, sol = reqs.filter((r) => r.source && (s.dominio || '').includes(r.source)).length;
+    const ult = ms.map((x) => x.fecha).sort().pop() || null;
     const viejo = ult && ult < dAdd(HOYS, -2);
     if (!ult) return kpiA('#webs', 'mc-vacio', '🌐', s.dominio || s.nombre, 'Sin datos', 'Aún no han llegado datos de Google para esta web');
-    return kpiA('#webs', '', '🌐', s.dominio || s.nombre, pl(nf(sum('clics')) === '1' ? 1 : nf(sum('clics')), 'clic', 'clics'), `${nf(sum('impresiones'))} veces vista · ${pl(nf(sum('conversiones')) === '1' ? 1 : nf(sum('conversiones')), 'contacto', 'contactos')}${D.solOk ? ` · ${pl(sol, 'solicitud', 'solicitudes')}` : ''}`, s.serieClics, `7 días · datos hasta el ${esc(fecha(ult))}${viejo ? ' · desactualizado' : ''}`);
+    return kpiA('#webs', '', '🌐', s.dominio || s.nombre, pl(nf(sum('clics')) === '1' ? 1 : nf(sum('clics')), 'clic', 'clics'), `${nf(sum('impresiones'))} veces vista · ${pl(nf(sum('conversiones')) === '1' ? 1 : nf(sum('conversiones')), 'contacto', 'contactos')}`, s.serieClics, `7 días · datos hasta el ${esc(fecha(ult))}${viejo ? ' · desactualizado' : ''}`);
   };
+  // ---- «Aquí mis cosas» por bloques (Luis, 11-12, 2.ª versión): Negocio · Dinero · Anuncios · Webs · Equipo.
+  // Todas son .kpi de color (como Tramo hoy / Mi dinero…). Solo datos y funciones que ya existen; si falta un dato, lo dice.
+  const C = D.fin?.ok ? cuentasDatos() : null, PD = P ? pagosMesDatos(MES_ACT) : null;
+  const abiertos = (D.jobs || []).filter((j) => j.job_date >= HOYS && ['confirmado', 'en_curso'].includes(j.status));
+  const abiertosV = r2(abiertos.reduce((a, j) => a + previstoJob(j), 0)), sinFijo = abiertos.filter((j) => j.price_type !== 'fijo').length;
+  const pagosF = PD ? PD.sale.filter((x) => !x.v) : [], pagosFOk = pagosF.filter((x) => x.pagado).length, pagosFalta = r2(pagosF.filter((x) => !x.pagado).reduce((a, x) => a + x.imp, 0));
+  const cobrosF = PD ? PD.entra.filter((x) => ['nomina', 'casa', 'ifijo'].includes(x.k)) : [], cobrosOk = cobrosF.filter((x) => x.cobrado).length, cobrosFalta = r2(cobrosF.filter((x) => !x.cobrado).reduce((a, x) => a + n(x.falta ?? x.imp), 0));
+  const EQ = desdeNominas(D.nom, D.profiles);
+  const TP = calcTopes({ ing: em.ing, previsto: em.previsto, furgoneta: D.fin?.ok ? furgonetaDe(D.fin.fijos) : null, equipo: EQ });
+  const metaFalta = metaObj ? r2(Math.max(0, metaObj - em.ing)) : 0;
+  const IA = D.infAct || {};
+  const anunAviso = IA.anunErr ? `<span class="mc-err">${esc(IA.anunErr)}</span>` : '';
+  const bloque = (tit, href, cards) => `<div class="mc-blq"><div class="mc-bt"><span>${esc(tit)}</span>${href ? `<a href="${href}">Abrir →</a>` : ''}</div><div class="grid g4 mc-kpis">${cards.join('')}</div></div>`;
+  const totAds = () => {
+    if (!A.ok) return kpiA('#anuncios', 'mc-vacio mc-ancho-m', '📣', 'Anuncios en total', 'Sin conectar', 'Núcleo aún no lee los anuncios', [], anunAviso);
+    return kpiA('#anuncios', 'mc-ancho-m', '📣', `Anuncios en total (${mesCorto(MES_ACT)})`, eur(A.tot.gasto), `Google y Meta · ${nf(A.tot.clics)} clics`, serieAds7, anunAviso || (A.totAnt.gasto ? `${esc(mesCorto(shiftMes(MES_ACT, -1)))}: ${eur(A.totAnt.gasto)}` : ''));
+  };
+  const blqNegocio = bloque('Negocio', '#trabajos', [
+    `<div class="kpi mc-ancho mc-topes">${topesHTML(TP, { mes: mesLabel(MES_ACT).split(' ')[0].toLowerCase() })}</div>`,
+    kpiA('#trabajos', '', '🚚', `Trabajos hechos (${mesCorto(MES_ACT)})`, pl(em.nFin, 'trabajo', 'trabajos'), `facturado ${eur(em.ing)}`, fin7),
+    kpiA('#trabajos', '', '📅', 'Trabajos próximos', pl(abiertos.length, 'trabajo', 'trabajos'), `valen ${eur(abiertosV)}`, [], [`hoy: ${pl(trabHoy.length, 'trabajo', 'trabajos')}${visitasHoy.length ? ' y ' + pl(visitasHoy.length, 'visita', 'visitas') : ''}`, sinFijo ? `${sinFijo} sin precio fijo` : ''].filter(Boolean).join(' · ')),
+    metaObj ? kpiA('#empresa-dinero', '', '🎯', `Meta de ${mesCorto(MES_ACT)}`, `${Math.round(metaPct)} %`, `${eur(em.ing)} de ${eur(metaObj)}`, [], metaFalta ? `faltan ${eur(metaFalta)}` : '¡Meta conseguida!') : kpiA('#empresa-dinero', 'mc-vacio', '🎯', 'Meta del mes', 'Sin meta', 'Fíjala en Empresa'),
+    kpiA('#empresa-dinero', '', '🧾', `Te queda empresa (${mesCorto(MES_ACT)})`, eur(em.margen), `facturado menos gastos (${eur(em.gas)})`, []),
+  ]);
+  const sinFin = (ic, lab) => kpiA('#finanzas', 'mc-vacio', ic, lab, 'Sin datos', 'Mi dinero no ha cargado');
+  const blqDinero = bloque('Dinero', '#finanzas', [
+    C && C.hay ? kpiA('#banco', '', '🏦', 'En mis cuentas', eur(C.total), 'bancos, efectivo y ahorro', [], [...C.L, C.efe].filter((c) => c.saldo !== null && c.viejo).length ? 'algún extracto es viejo' : '') : sinFin('🏦', 'En mis cuentas'),
+    P ? kpiA('#finanzas', '', '🐷', 'Ahorro', eur(P.ahoTotal), `este mes ${P.ahoMes < 0 ? '−' : '+'}${eur(Math.abs(P.ahoMes))}`, [], P.obj ? `objetivo ${eur(P.obj)} al mes` : '') : sinFin('🐷', 'Ahorro'),
+    P ? kpiA('#finanzas', '', '👛', 'Disponible del mes', eur(P.dis), 'lo que entra − gastos − ahorro', [], P.fijPend > 0 ? `aún faltan fijos por ${eur(P.fijPend)}` : '') : sinFin('👛', 'Disponible del mes'),
+    P ? kpiA('#finanzas', '', '⬆️', `Ingresos (${mesCorto(MES_ACT)})`, eur(P.rec), P.nomina !== null ? `nómina ${eur(P.nomina)} · otros ${eur(r2(P.rec - P.nomina))}` : 'nómina sin cobrar aún', movs7(['variable', 'cobro']), `empresa aparte: ${eur(em.ing)}`) : sinFin('⬆️', 'Ingresos del mes'),
+    P ? kpiA('#finanzas', '', '⬇️', `Gastos (${mesCorto(MES_ACT)})`, eur(P.gas), P.rec ? `${Math.round(pct(P.gas, P.rec))} % de lo que entra` : 'fijos pagados y gastos', movs7(['extra'])) : sinFin('⬇️', 'Gastos del mes'),
+    PD ? kpiA('#finanzas', pagosF.length ? '' : 'mc-vacio', '📌', 'Pagos fijos', pagosF.length ? `${pagosFOk} de ${pagosF.length}` : 'Sin fijos', pagosF.length ? (pagosFalta > 0 ? `faltan ${eur(pagosFalta)}` : 'todo pagado') : 'no hay fijos este mes') : sinFin('📌', 'Pagos fijos'),
+    PD ? kpiA('#finanzas', cobrosF.length ? '' : 'mc-vacio', '📥', 'Cobros fijos', cobrosF.length ? `${cobrosOk} de ${cobrosF.length}` : 'Sin cobros', cobrosF.length ? (cobrosFalta > 0 ? `faltan ${eur(cobrosFalta)}` : 'todo cobrado') : 'no hay cobros fijos', [], cobrosF.length ? 'nómina, casa e ingresos fijos' : '') : sinFin('📥', 'Cobros fijos'),
+    PR ? kpiA('#finanzas?prestamos', '', '💶', 'Te deben', eur(PR.meDebenT), PR.deudores ? pl(PR.deudores, 'persona', 'personas') : 'nadie te debe nada', [], PR.deboT ? `tú debes ${eur(PR.deboT)}` : '') : sinFin('💶', 'Te deben'),
+  ]);
+  const blqAds = bloque('Anuncios', '#anuncios', [totAds(), adsTarjeta('google', 'Google Ads', '🔎'), adsTarjeta('meta', 'Meta Ads', '📘')]);
+  const solCard = D.solOk ? kpiA('#solicitudes', '', '📩', 'Solicitudes', String(solPend), `sin revisar · ${solHoy} hoy`, serieConv7, `${reqs.length} en total`) : kpiA('#solicitudes', 'mc-vacio', '📩', 'Solicitudes', 'Sin conectar', 'Entra una vez en Solicitudes');
+  const blqWebs = bloque('Webs y solicitudes', '#webs', [solCard, ...(w7.sitios.length ? w7.sitios.map(webCard) : ['armamuebles.es', 'obralocalmadrid.es', 'mudanzas360.es'].map((d) => kpiA('#webs', 'mc-vacio', '🌐', d, 'Sin datos', 'Aún no han llegado datos de Google')))]);
+  const blqEquipo = bloque('Equipo', '#equipo', EQ ? [
+    kpiA('#equipo', EQ.total ? '' : 'mc-vacio', '🧰', 'Pendiente al equipo', EQ.total ? eur(EQ.total) : 'Nada pendiente', EQ.total ? EQ.por.map((x) => `${esc(x.nombre.split(' ')[0])} ${eur(x.imp)}`).join(' · ') : 'por trabajos ya hechos', [], EQ.total ? 'por trabajos ya hechos' : ''),
+    kpiA('#equipo', EQ.fijosPend ? '' : 'mc-vacio', '🗓️', `Sueldos fijos (${mesCorto(MES_ACT)})`, EQ.fijosPend ? eur(EQ.fijosPend) : 'Todo pagado', EQ.fijosPend ? 'falta pagar este mes' : 'sueldos del mes pagados', [], 'encargado y secretaría'),
+  ] : [kpiA('#equipo', 'mc-vacio', '🧰', 'Pendiente al equipo', 'Sin dato', 'No he podido leer las nóminas', [], 'pulsa Actualizar')]);
+  const horaAct = IA.hora || D.cargadoA || '';
   const misCosas = `<section class="mis-cosas" aria-labelledby="mcT"><div class="mc-h"><h2 id="mcT">Aquí mis cosas</h2><span class="xs mut">${esc(mesLabel(MES_ACT))}</span></div>
-    <div class="grid g4 mc-kpis">
-      ${kpiA('#trabajos', '', '🚚', `Trabajos hechos (${mesCorto(MES_ACT)})`, pl(em.nFin, 'trabajo', 'trabajos'), `facturado ${eur(em.ing)} · ${em.pendientes.length} por hacer o revisar`, fin7)}
-      ${adsTarjeta('google', 'Google Ads', '🔎')}
-      ${adsTarjeta('meta', 'Meta Ads', '📘')}
-      ${P ? kpiA('#finanzas', '', '⬆️', 'Ingresos (mes)', eur(P.rec), `nómina, cobros y extras · empresa ${eur(em.ing)}`, movs7(['variable', 'cobro'])) : kpiA('#finanzas', 'mc-vacio', '⬆️', 'Ingresos (mes)', 'Sin datos', 'Mi dinero no ha cargado')}
-      ${P ? kpiA('#finanzas', '', '⬇️', 'Gastos (mes)', eur(P.gas), `fijos pagados y gastos${P.rec ? ` (${Math.round(pct(P.gas, P.rec))} % de lo que entra)` : ''}`, movs7(['extra'])) : kpiA('#finanzas', 'mc-vacio', '⬇️', 'Gastos (mes)', 'Sin datos', 'Mi dinero no ha cargado')}
-      ${P ? kpiA('#finanzas', FM.length ? '' : 'mc-vacio', '📌', 'Fijos a pagar', FM.length ? (P.fijPend > 0 ? eur(P.fijPend) : 'Todo pagado') : 'Sin fijos', FM.length ? `${fijPag} de ${FM.length} pagados${P.fijPend > 0 ? ' · faltan por pagar' : ''}` : 'No hay fijos este mes', []) : kpiA('#finanzas', 'mc-vacio', '📌', 'Fijos a pagar', 'Sin datos', 'Mi dinero no ha cargado')}
-      ${PR ? kpiA('#finanzas?prestamos', '', '💶', 'A cobrar', eur(PR.meDebenT), PR.deudores ? `${pl(PR.deudores, 'deudor', 'deudores')}${PR.deboT ? ` · tú debes ${eur(PR.deboT)}` : ''}` : `Nadie te debe nada${PR.deboT ? ` · tú debes ${eur(PR.deboT)}` : ''}`, []) : kpiA('#finanzas', 'mc-vacio', '💶', 'A cobrar', 'Sin datos', 'Mi dinero no ha cargado')}
-      ${w7.sitios.length ? w7.sitios.map(webCard).join('') : ['armamuebles.es', 'obralocalmadrid.es', 'mudanzas360.es'].map((d) => kpiA('#webs', 'mc-vacio', '🌐', d, 'Sin datos', 'Aún no han llegado datos de Google a Núcleo')).join('')}
-    </div></section>
-  `;
+    ${blqNegocio}${blqDinero}${blqAds}${blqWebs}${blqEquipo}
+  </section>`;
+  const botonAct = `<div class="inf-act"><button class="btn" data-act="infActualizar"${IA.corriendo ? ' disabled aria-busy="true"' : ''}>${IA.corriendo ? 'Actualizando…' : '↻ Actualizar todo'}</button><span class="xs mut" id="infHora" aria-live="polite">${IA.corriendo ? 'Pidiendo anuncios, webs, trabajos, dinero y solicitudes…' : horaAct ? `Última actualización: ${esc(horaAct)}` : ''}</span></div>`;
 
-  return `${srcErr('tramo', 'finanzas', 'webby', 'solicitudes')}${head('Informe diario', `${cap(fechaL(HOYS))} · resumen en directo de todo tu negocio y finanzas`, '<button class="btn2" data-act="reintentar">↻ Actualizar</button>')}
+  return `${srcErr('tramo', 'finanzas', 'webby', 'solicitudes')}${head('Informe diario', `${cap(fechaL(HOYS))} · resumen en directo de todo tu negocio y finanzas`, botonAct)}
   ${misCosas}
-  <div class="grid g4 mt inf-kpis">
-    ${kpi('kc', '🚚', 'Tramo hoy', `${trabHoy.length} ${trabHoy.length === 1 ? 'trabajo' : 'trabajos'}`, `${proxJobs.length} próximos · ${eur(proxTotal)}`, serieTramo7)}
-    ${kpi('kg', '💰', 'Mi dinero (mes)', P ? eur(P.rec) : '—', P ? `gastado ${eur(P.gas)} (${gasVsRecPct} %)` : 'Sin datos', serieFin7)}
-    ${kpi('ka', '📩', 'Solicitudes web', `${solHoy} hoy`, `${solPend} sin revisar · ${reqs.length} total`, serieConv7)}
-    ${kpi('kv', '📣', `Anuncios (${mesCorto(MES_ACT)})`, A.ok ? eur(A.tot.gasto) : '—', A.ok ? `${A.tot.clics} clics · ${r2(A.tot.cont)} contactos` : 'Sin conectar', serieAds7)}
-  </div>
 
   <div class="inf-sec"><span>1 · Tramo</span><a href="#trabajos" class="sm">Abrir Trabajos →</a></div>
   <div class="grid g2">
@@ -1448,6 +1492,37 @@ function vInforme() {
       <ul class="inf-chk">${faltaMeta.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     `)}
   </div>`;
+}
+
+// (11-12, Luis) Un solo «Actualizar» para todo el Informe: pide anuncios y webs a sus funciones (lo mismo que sus botones)
+// y vuelve a leer trabajos, nóminas, dinero, banco, metas y solicitudes. Si una parte falla, el resto se actualiza igual.
+async function informeActualizar() {
+  if (D.infAct?.corriendo) return;
+  D.infAct = { ...(D.infAct || {}), corriendo: true, anunErr: '' }; vistaPintada = null; render();
+  const anun = (async () => {
+    try {
+      const { data, error } = await tramo.functions.invoke('anuncios', { body: {} });
+      if (error) throw error;
+      const er = (data?.resumen || []).find((x) => x.error);
+      return er ? `Aviso de anuncios: ${er.error}` : '';
+    } catch (e) {
+      return EN_APP ? 'Desde el móvil aún no se pueden pedir los anuncios (el servidor no acepta la app). Se ponen al día al abrir Núcleo en el ordenador.' : 'No se pudieron pedir los anuncios: ' + errMsg(e);
+    } finally { await cargarAnuncios().catch(() => {}); }
+  })();
+  const webs = (async () => {
+    try { const { data, error } = await tramo.functions.invoke('sync-google', { body: { action: 'sync', days: 5 } }); if (error) throw error; if (data?.ok === false) throw new Error(data.error || 'Google no ha respondido'); return ''; }
+    catch (e) { return 'Webs: ' + errMsg(e); }
+    finally { await cargarWebby().catch(() => {}); }
+  })();
+  const fuentes = { tramo: cargarTramo, finanzas: cargarFinanzas, central: cargarCentral, banco: cargarBanco, solicitudes: cargarSolicitudes };
+  const [anunErr, websErr, ...res] = await Promise.all([anun, webs, ...Object.values(fuentes).map((f) => f().then(() => null, (e) => e))]);
+  Object.keys(fuentes).forEach((k, i) => { if (res[i]) D.errors[k] = errMsg(res[i]); else delete D.errors[k]; });
+  const hora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  try { localStorage.setItem('inf-act', hora); } catch { /* sin almacenamiento */ }
+  D.infAct = { corriendo: false, hora, anunErr, websErr };
+  const fallos = [websErr, ...Object.keys(fuentes).filter((k, i) => res[i]).map((k) => NOM_FUENTE[k] || k)].filter(Boolean);
+  toast(fallos.length ? `Informe actualizado, salvo: ${fallos.join(' · ')}` : anunErr ? 'Informe actualizado (los anuncios no)' : 'Informe actualizado', !!fallos.length);
+  vistaPintada = null; render(); guardarWidget();
 }
 
 // ---------- banco (Enable Banking, solo lectura) ----------
@@ -4375,6 +4450,7 @@ document.addEventListener('click', async (e) => {
     catch (er) { toast('No se pudo conectar: ' + errMsg(er), true); t.disabled = false; t.textContent = 'Conectar ›'; }
     return;
   }
+  if (ds.act === 'infActualizar') return informeActualizar();
   if (ds.act === 'websSync') {
     t.disabled = true; t.textContent = 'Actualizando…';
     try {

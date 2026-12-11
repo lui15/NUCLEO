@@ -35,14 +35,16 @@ async function todas(hacer) {
 }
 
 async function cargarNegocio() {
-  const [p, j, jp, e] = await Promise.all([
-    sb.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at'),
+  const [p, j, jp, e, st] = await Promise.all([
+    sb.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at,salary_type,payment_method'),
     sb.from('jobs').select('id,job_type,client_name,client_phone,pickup_point,dropoff_point,work_point,job_date,start_time,status,price_type,price_amount,closed_price,total_cost,encargado_id').order('job_date', { ascending: false }),
-    sb.from('job_participants').select('job_id,employee_id'),
+    sb.from('job_participants').select('job_id,employee_id,amount_earned'),
     sb.from('expenses').select('id,expense_type,amount,expense_date').order('expense_date', { ascending: false }),
+    sb.from('settlements').select('employee_id,amount'), // (11-12) para lo pendiente de pagar al equipo (misma regla que payroll)
   ]);
   chk(p, j, jp, e);
-  Object.assign(N, { profiles: p.data, jobs: j.data, parts: jp.data, expenses: e.data });
+  // si los pagos no se pueden leer, «sin dato» (null), nunca cero
+  Object.assign(N, { profiles: p.data, jobs: j.data, parts: jp.data, expenses: e.data, settlements: st.error ? null : st.data });
 }
 async function cargarCentral() {
   const [ev, mt, inv] = await Promise.all([sb.from('cos_eventos').select('*').order('fecha'), sb.from('cos_metas').select('*'), sb.from('cos_inversiones').select('*').order('fecha', { ascending: false })]);
