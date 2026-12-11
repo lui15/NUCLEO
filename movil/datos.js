@@ -126,7 +126,7 @@ export function personalMes(m) {
   const fijP = r2(fijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const ingF = r2(ingFijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const deudas = F.deudas.map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
-  const varC = suma('variable', (x) => x.hecho), extP = suma('extra', (x) => x.hecho), cob = suma('cobro');
+  const varC = suma('variable', (x) => x.hecho), extP = suma('extra', (x) => x.hecho && x.sub !== 'Traspaso'), cob = suma('cobro');
   return { m, pag, nomina, ref: n(F.config.sueldo_ref), deudas, varC, extP, cob, fijP, ingF, ahoMes, rec: r2((nomina || 0) + varC + cob + ingF), gas: r2(fijP + extP) };
 }
 export function casaMes(m) {

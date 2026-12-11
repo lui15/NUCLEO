@@ -266,7 +266,7 @@ function personalMes(m) {
   const fijP = r2(FM.reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const fijPend = r2(FM.reduce((a, f) => a + (typeof pag[f.id] === 'number' ? 0 : n(f.monto)), 0));
   const varC = r2(vars.filter((x) => x.hecho).reduce((a, x) => a + n(x.monto), 0));
-  const extP = r2(ext.filter((x) => x.hecho).reduce((a, x) => a + n(x.monto), 0));
+  const extP = r2(ext.filter((x) => x.hecho && x.sub !== 'Traspaso').reduce((a, x) => a + n(x.monto), 0));
   const extPend = r2(ext.filter((x) => !x.hecho).reduce((a, x) => a + n(x.monto), 0));
   const cobM = r2(mv.filter((x) => x.tipo === 'cobro').reduce((a, x) => a + n(x.monto), 0));
   const deudas = F.deudas.map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
