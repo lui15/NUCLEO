@@ -1,5 +1,6 @@
 // Núcleo en el móvil · datos y cuentas. Las fórmulas son las mismas que en el panel (../app.js): si cambia una allí, cámbiala aquí.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { calcPrestamos, esDebo } from '../comun/prestamos.js';
 
 // Proyecto de las solicitudes de las webs: tiene su propia sesión (la misma que usa el panel en este navegador)
 const sol = createClient('https://obdetimymgchgqnlxbew.supabase.co', 'sb_publishable_vGYxgkMKDNJr1G0aq7vBMQ_lLUQfJqn', { auth: { storageKey: 'cos-sol', persistSession: true, autoRefreshToken: true } });
@@ -125,7 +126,7 @@ export function personalMes(m) {
   const ahoMes = r2(mv.filter((x) => x.tipo === 'ahorro').reduce((a, x) => a + (x.sub === 'Retiro' ? -1 : 1) * n(x.monto), 0));
   const fijP = r2(fijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const ingF = r2(ingFijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
-  const deudas = F.deudas.map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
+  const deudas = F.deudas.filter((d) => !esDebo(d)).map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
   const varC = suma('variable', (x) => x.hecho && x.sub !== 'Traspaso'), extP = suma('extra', (x) => x.hecho && x.sub !== 'Traspaso'), cob = suma('cobro');
   return { m, pag, nomina, ref: n(F.config.sueldo_ref), deudas, varC, extP, cob, fijP, ingF, ahoMes, rec: r2((nomina || 0) + varC + cob + ingF), gas: r2(fijP + extP) };
 }
@@ -137,10 +138,10 @@ export function casaMes(m) {
   const deben = r2(total - parte + n(N.fin.config.casa_internet));
   return { total, parte, herm, deben, faltan: r2(Math.max(0, deben - herm)), n: trans.length };
 }
+// Préstamos (11-12): la misma cuenta que el panel (comun/prestamos.js)
+export const prestamos = () => calcPrestamos({ deudas: N.fin?.deudas || [], movs: N.fin?.movs || [], bancoMovs: N.banco?.movs || [] });
 export function adelantos() {
-  const por = {};
-  N.banco.movs.filter((x) => x.destino === 'adelanto').forEach((x) => { const a = (por[x.categoria || 'Alguien'] ||= { quien: x.categoria || 'Alguien', pagado: 0, devuelto: 0 }); if (x.importe < 0) a.pagado -= n(x.importe); else a.devuelto += n(x.importe); });
-  return Object.values(por).map((a) => ({ ...a, pagado: r2(a.pagado), devuelto: r2(a.devuelto), debe: r2(a.pagado - a.devuelto) }));
+  return prestamos().L.filter((p) => p.origen === 'banco' && p.sentido === 'me_deben').map((p) => ({ quien: p.quien, pagado: p.prestado, devuelto: p.devuelto, debe: r2(p.prestado - p.devuelto) }));
 }
 // Comida y Ocio son presupuesto (se gastan poco a poco): van en sus barras, no en la lista de pagos
 const PRESUP = { comida: ['comida', 'restaurantes', 'supermercado'], ocio: ['ocio'] };

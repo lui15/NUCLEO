@@ -2389,13 +2389,6 @@ html.dark .mas-g a.on{background:#FFFFFF;color:#141517}
 .mv-ap{padding:16px}
 .mv-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .mv-tot{font-size:30px;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
-.mv-g{border-bottom:1px solid var(--line)}.mv-g:last-child{border-bottom:0}
-.mv-g>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;align-items:center;column-gap:10px;row-gap:6px;min-height:52px;padding:8px 0;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
-.mv-g>summary::-webkit-details-marker{display:none}
-.mv-gn{font-weight:600;font-size:15px;overflow-wrap:anywhere}
-.mv-fl{width:20px;height:20px;position:relative}
-.mv-fl::before{content:"";position:absolute;left:5px;top:4px;width:7px;height:7px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .15s}
-.mv-g[open]>summary .mv-fl::before{transform:rotate(-135deg);top:8px}
 .mv-bar{grid-column:1/-1;height:6px;border-radius:999px;background:var(--soft2);overflow:hidden}
 .mv-bar i{display:block;height:100%;border-radius:999px;background:var(--sale-bar,#e34948)}
 .mv-ap.ent .mv-bar i{background:var(--ok-t)}
@@ -2405,28 +2398,59 @@ html.dark .mas-g a.on{background:#FFFFFF;color:#141517}
 .mv-n{font-size:14px;font-weight:600;min-width:0;overflow-wrap:anywhere}
 .mv-i{white-space:nowrap}
 .mv-s{display:flex;align-items:center;gap:8px;margin-top:3px;flex-wrap:wrap}
+.mv-reg{background:none;padding:0;margin:0}
+.mv-reg .mv-m{display:flex;gap:10px;align-items:flex-start}
+.mv-pos{flex:none;width:26px;height:26px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--mut);margin-top:1px}
+.mv-d{flex:1;min-width:0}
+.mv-c{min-width:0;overflow-wrap:anywhere}
+.mv-ap.ent .mv-i{color:var(--ok-t)}.mv-ap.sal .mv-i{color:var(--ink)}
+.mv-res,.mv-mas{margin:0 0 6px}
+.mv-res>summary,.mv-mas>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--acc-txt,var(--ink))}
+.mv-rl{padding:4px 12px 8px;border-radius:12px;background:var(--soft);margin-bottom:6px}
+.mv-ri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:6px 0}
+/* Préstamos (11-12-2026): una tarjeta por persona o trabajo */
+.prest .pr-av{background:#e0e7ff;color:#3730a3;font-weight:800;font-size:17px}
+.prest.debo .pr-av{background:#fee2e2;color:#991b1b}
+.prest.debo{box-shadow:inset 4px 0 0 #f87171,var(--shadow)}
+.prest.hecho{opacity:.85}
+.pr-hist>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:13.5px;font-weight:600}
+.pr-hist ul{list-style:none;margin:0;padding:4px 10px;border-radius:10px;background:var(--soft)}
+.pr-hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pr-hist li:last-child{border-bottom:0}
+.pr-hf{color:var(--mut);white-space:nowrap}.pr-hq{min-width:0;overflow-wrap:anywhere}
+.prest .pie .btn,.prest .pie .btn2{min-height:44px}
+.pr-bl{display:grid;gap:6px;max-height:260px;overflow:auto;margin-top:8px}
+.pr-bm{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.pr-bm:has(input:checked){border-color:var(--acc);background:var(--soft)}
+.pr-bm input[type=radio]{width:20px;height:20px;flex:none;margin:0;padding:0;box-shadow:none}
+.pr-bm>b{flex:none;white-space:nowrap}
+:is(.pr-hist,.mv-res,.mv-mas)>summary{list-style:none}
+:is(.pr-hist,.mv-res,.mv-mas)>summary::-webkit-details-marker{display:none}
+:is(.pr-hist,.mv-res,.mv-mas)>summary::after{content:"";width:7px;height:7px;margin-left:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .15s}
+:is(.pr-hist,.mv-res,.mv-mas)[open]>summary::after{transform:rotate(-135deg) translateY(-1px)}
+@media(max-width:640px){.mv-cab{flex-wrap:wrap}.mv-tot{font-size:26px}}
 
 /* Informe: «Aquí mis cosas» (11-12-2026) */
 .mis-cosas{margin:4px 0 22px}
 .mc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 10px}
 .mc-h h2{margin:0;font-size:20px;letter-spacing:-.01em}.mc-h h3{margin:0;font-size:16px}
 .mc-h2{margin-top:20px}
-.mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.ac{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px;min-height:112px;border-radius:var(--r-s);background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
-.ac:hover{border-color:var(--line2)}.ac:active{background:var(--soft)}
-.ac:focus-visible,.aw:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.ac-t{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--mut)}
-.ac-v{font-size:22px;line-height:1.15;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
-.ac-s{font-size:12px;line-height:1.35;color:var(--mut)}.ac-s2{font-size:11.5px}
-.ac-vacio .ac-v,.ac-vacio-t{color:var(--mut);font-size:17px;font-weight:700}
-.ac-aviso{border-color:var(--aviso-l);background:var(--aviso-b)}
-.ac-aviso-t{color:var(--at-t)}
-.aw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-.aw{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--r-s);background:var(--card);border:1px solid var(--line);border-left:4px solid var(--web,var(--line2));color:var(--ink);text-decoration:none;min-width:0}
-.aw:active{background:var(--soft)}
-.aw-t{display:flex;align-items:center;gap:8px;font-size:15px}
-.aw-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.aw-k div{display:flex;flex-direction:column;min-width:0}.aw-k b{font-size:18px}.aw-k span{font-size:11px;color:var(--mut)}
+/* Las tarjetas de «Aquí mis cosas» son .kpi, como las 4 grandes del Informe (colores y letra de moderno.css). Antes eran .ac/.aw pequeñas. */
+a.kpi{text-decoration:none;-webkit-tap-highlight-color:transparent}
+a.kpi:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.kpi .k-foot2{font-size:12px!important;opacity:.85!important;margin-top:2px}
+.kpi.mc-vacio .k-val:not(#x){font-size:24px;opacity:.9}
+@media(max-width:640px){
+  .grid.g4.mc-kpis,.grid.g4.inf-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .grid.g4.mc-kpis>*,.grid.g4.inf-kpis>*{min-width:0}
+  :is(.mc-kpis,.inf-kpis) .kpi{padding:14px 14px 0;min-height:150px}
+  :is(.mc-kpis,.inf-kpis) .kpi .k-ic{display:none}
+  :is(.mc-kpis,.inf-kpis) .kpi .k-lab:not(#x){font-size:12.5px;font-weight:600;line-height:1.25}
+  :is(.mc-kpis,.inf-kpis) .kpi .k-val:not(#x){font-size:22px;line-height:1.15;overflow-wrap:anywhere}
+  :is(.mc-kpis,.inf-kpis) .kpi.mc-vacio .k-val:not(#x){font-size:19px}
+  :is(.mc-kpis,.inf-kpis) .kpi .k-foot:not(#x){font-size:11.5px;line-height:1.3}
+  :is(.mc-kpis,.inf-kpis) .kpi svg.spark{width:calc(100% + 28px);margin-left:-14px;height:38px}
+}
 
 /* Trabajos: cabecera con jerarquía (11-12-2026) */
 .tj-nuevo{height:44px;padding:0 20px;font-size:15px;font-weight:700}

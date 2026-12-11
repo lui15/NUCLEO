@@ -6,7 +6,8 @@ import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
-import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB } from './datos.js';
+import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos } from './datos.js';
+import { esDebo } from '../comun/prestamos.js';
 import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
@@ -192,20 +193,30 @@ const LOCAL = {
     if (!quien || !(monto > 0)) return { error: 'Falta a quién o cuánto.' };
     const aho = /aho|hucha/i.test(de || ''), c = 'Préstamo a ' + quien;
     if (await yaEsta(c, monto)) return { ya_estaba: true, nota: 'Este préstamo ya estaba apuntado hace un momento; no lo repito.' };
-    const { data: ds, error: e1 } = await sb.from('fin_deudas').select('id,nombre,total,orden'); if (e1) return { error: e1.message };
-    const d = deudaDe(ds, quien);
+    const { data: todas, error: e1 } = await sb.from('fin_deudas').select('*'); if (e1) return { error: e1.message };
+    const ds = todas.filter((x) => !esDebo(x)), d = deudaDe(ds, quien), id = d ? d.id : slug(quien) + '-' + Date.now().toString(36);
     const r = d ? await sb.from('fin_deudas').update({ total: r2m(Number(d.total) + monto), updated_at: new Date().toISOString() }).eq('id', d.id)
-      : await sb.from('fin_deudas').insert({ id: slug(quien) + '-' + Date.now().toString(36), nombre: quien, tipo: 'prestamo', total: monto, orden: Math.max(0, ...ds.map((x) => x.orden || 0)) + 1 });
+      : await sb.from('fin_deudas').insert({ id, nombre: quien, tipo: 'prestamo', total: monto, orden: Math.max(0, ...todas.map((x) => x.orden || 0)) + 1 });
     if (r.error) return { error: r.error.message };
-    try { await nuevoMov(aho ? { tipo: 'ahorro', sub: 'Retiro', concepto: c, monto, fecha: hoy() } : { tipo: 'extra', sub: 'Préstamo', concepto: c, monto, fecha: hoy(), banco: banco(de) }); }
+    try { await nuevoMov(aho ? { tipo: 'ahorro', sub: 'Retiro', concepto: c, monto, fecha: hoy(), deuda_id: id } : { tipo: 'extra', sub: 'Préstamo', concepto: c, monto, fecha: hoy(), banco: banco(de), deuda_id: id }); }
     catch (e) { return { error: 'Apunté que te debe, pero no la salida del dinero: ' + errMsg(e) }; }
     cargar(['dinero']); toast(`💶 ${c}: ${eur(monto)} ${aho ? 'del ahorro' : 'de ' + banco(de)}. Ya está en «Me deben».`);
     return { guardado: true, salio_de: aho ? 'ahorro (baja la hucha)' : banco(de), me_debe: quien, total_que_debe: d ? r2m(Number(d.total) + monto) : monto };
   },
   async cobrar_prestamo({ persona, importe, cuenta }) {
     const monto = r2m(importe); if (!(monto > 0)) return { error: 'Falta cuánto te ha pagado.' };
-    const { data: ds, error } = await sb.from('fin_deudas').select('id,nombre,total'); if (error) return { error: error.message };
-    const d = deudaDe(ds, persona); if (!d) return { error: `No encuentro a ${persona} en «Me deben». Están: ${ds.map((x) => x.nombre).join(', ')}.` };
+    const { data: todas, error } = await sb.from('fin_deudas').select('*'); if (error) return { error: error.message };
+    const ds = todas.filter((x) => !esDebo(x)), d = deudaDe(ds, persona);
+    if (!d) {
+      // (11-12) Los que salen del banco («Pago por otra persona»): si te lo da en mano o por BBVA se apunta como devolución (no cuenta como ingreso)
+      if (!N.fin || !N.banco) await cargar(['dinero']);
+      const b = prestamos().L.find((x) => x.origen === 'banco' && x.sentido === 'me_deben' && sinTilde(x.quien) === sinTilde(persona));
+      if (!b) return { error: `No encuentro a ${persona} en «Me deben». Están: ${[...ds.map((x) => x.nombre), ...prestamos().meDeben.filter((x) => x.origen === 'banco').map((x) => x.quien)].join(', ')}.` };
+      const cta = banco(cuenta);
+      if (cta !== 'Efectivo' && cta !== 'BBVA') return { aviso: `Si ${b.quien} te lo pasó por ${cta}, se apunta solo al llegar el movimiento del banco: en Movimientos, «Pago por otra persona» y ${b.quien}. No lo apunto a mano para que no salga dos veces.` };
+      if (monto > b.falta + 0.009) return { error: `${b.quien} solo te debe ${eur(b.falta)}.` };
+      return guardarDinero([{ tipo: 'variable', sub: 'Traspaso', concepto: ('Devolución de ' + b.quien).slice(0, 80), monto, fecha: hoy(), banco: cta }], `${b.quien} te ha devuelto ${eur(monto)}`);
+    }
     if (await yaEsta('Cobro de ' + d.nombre, monto)) return { ya_estaba: true, nota: 'Este cobro ya estaba apuntado hace un momento; no lo repito.' };
     return guardarDinero([{ tipo: 'cobro', sub: 'Cobro de deuda', deuda_id: d.id, concepto: 'Cobro de ' + d.nombre, monto, fecha: hoy(), banco: banco(cuenta) }], `${d.nombre} te ha pagado ${eur(monto)}`);
   },

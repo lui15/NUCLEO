@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { crearDirectora } from './comun/ia-live.js?v=3';
 import { DECL_VOZ } from './comun/declaraciones.js?v=9';
 import { aprobarPropuesta, nombreAgente } from './comun/aprobar.js?v=2';
+import { calcPrestamos, esDebo, DEVOL } from './comun/prestamos.js?v=1';
 import { AGENTES15, agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from './comun/pendientes.js?v=2';
 
 const TRAMO = { url: 'https://cheyhtidyfthlgodzrhh.supabase.co', key: 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP' };
@@ -289,7 +290,7 @@ function personalMes(m) {
   const extP = r2(ext.filter((x) => x.hecho && x.sub !== 'Traspaso').reduce((a, x) => a + n(x.monto), 0));
   const extPend = r2(ext.filter((x) => !x.hecho).reduce((a, x) => a + n(x.monto), 0));
   const cobM = r2(mv.filter((x) => x.tipo === 'cobro').reduce((a, x) => a + n(x.monto), 0));
-  const deudas = F.deudas.map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
+  const deudas = F.deudas.filter((d) => !esDebo(d)).map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
   const debenT = r2(deudas.reduce((a, d) => a + d.pend, 0));
   const ingF = r2(ingFijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const rec = r2((nomina || 0) + varC + cobM + ingF), gas = r2(fijP + extP), dis = r2(rec - gas - ahoMes);
@@ -351,7 +352,8 @@ function revisiones() {
   if (pm) {
     if (pm.nomina === null) add('warn', 'Finanzas', `La nómina de ${mesLabel(MES_ACT)} no está marcada como cobrada.`, '#finanzas');
     if (pm.fijPend > 0) add('warn', 'Finanzas', `Gastos fijos sin marcar como pagados: ${eur(pm.fijPend)}.`, '#finanzas');
-    if (pm.debenT > 0) add('warn', 'Finanzas', `Te deben ${eur(pm.debenT)} en total.`, '#finanzas');
+    const PR = prestamos();
+    if (PR.meDebenT > 0) add('warn', 'Finanzas', `Te deben ${eur(PR.meDebenT)} en total (${PR.deudores} ${PR.deudores === 1 ? 'deudor' : 'deudores'}).`, '#finanzas?prestamos');
     if (pm.ref && pm.ref - pm.fijT - pm.obj <= 0) add('bad', 'Finanzas', `Sin colchón: nómina ${eur(pm.ref)} − fijos ${eur(pm.fijT)} − ahorro ${eur(pm.obj)} = ${eur(pm.ref - pm.fijT - pm.obj)}.`, '#finanzas');
   }
   const w = websResumen();
@@ -1291,7 +1293,6 @@ function vInforme() {
     { label: 'Gastos extra', val: P.extP, col: '--s2' },
     { label: 'Ahorro (hucha)', val: Math.max(0, P.ahoMes), col: '--s4' },
   ] : [];
-  const deudasAct = (P?.deudas || []).filter((d) => d.pend > 0);
   const serieFin7 = Array.from({ length: 7 }, (_, i) => { const d = dAdd(HOYS, i - 6); return (D.fin?.movs || []).filter((x) => x.fecha === d && x.tipo !== 'extra').reduce((s, x) => s + n(x.monto), 0); });
 
   // 3. Webs y solicitudes
@@ -1329,11 +1330,13 @@ function vInforme() {
   faltaMeta.push('Preparar creatividades (vídeos/fotos) y medición de clics a WhatsApp o web antes de invertir.');
   faltaMeta.push('Completar la conexión de Meta para los avisos automáticos por WhatsApp de Tramo.');
 
-  // ---- «Aquí mis cosas» (Luis, 11-12): tarjetas pequeñas con lo que más mira. Todo sale de datos y funciones que ya existen.
-  const ac = (href, ico, tit, val, l1 = '', l2 = '', cls = '') => `<a class="ac ${cls}" href="${href}"><span class="ac-t"><span aria-hidden="true">${ico}</span>${esc(tit)}</span><b class="ac-v num">${val}</b>${l1 ? `<span class="ac-s">${l1}</span>` : ''}${l2 ? `<span class="ac-s ac-s2">${l2}</span>` : ''}</a>`;
+  // ---- «Aquí mis cosas» (Luis, 11-12): mismo estilo que las 4 tarjetas grandes (kpi: color, título, cifra, detalle y mini-gráfica de 7 días).
+  // Todo sale de datos y funciones que ya existen. Si no hay datos, la cifra lo dice («Sin datos», «En pausa»…).
+  const kpiA = (href, cls, ic, lab, val, foot, serie = [], foot2 = '') => `<a class="kpi ${cls}" href="${href}"><div class="k-top"><span class="k-ic" aria-hidden="true">${ic}</span><span class="k-lab">${esc(lab)}</span></div><div class="k-val num">${rojoNeg(val)}</div><div class="k-foot">${rojoNeg(foot)}</div>${foot2 ? `<div class="k-foot k-foot2">${foot2}</div>` : ''}${spark(serie)}</a>`;
   const pl = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
+  const dias7 = Array.from({ length: 7 }, (_, i) => dAdd(HOYS, i - 6));
   const adsTarjeta = (plat, tit, ico) => {
-    if (!A.ok) return ac('#anuncios', ico, tit, 'Sin conectar', 'Núcleo aún no lee esta cuenta', '', 'ac-vacio');
+    if (!A.ok) return kpiA('#anuncios', 'mc-vacio', ico, tit, 'Sin conectar', 'Núcleo aún no lee esta cuenta');
     const cu = A.cuentas.filter((c) => c.plataforma === plat), camps = A.campanas.filter((c) => c.plataforma === plat);
     const T = camps.reduce((a, c) => ({ gasto: a.gasto + c.t.gasto, clics: a.clics + c.t.clics, cont: a.cont + c.t.cont }), { gasto: 0, clics: 0, cont: 0 });
     const activas = camps.filter((c) => estadoAn(c.estado)[0] === 'Activa').length;
@@ -1341,38 +1344,41 @@ function vInforme() {
     const sync = cu.map((c) => c.ultima_sync).filter(Boolean).sort().pop() || null;
     const viejo = hasta && hasta < dAdd(HOYS, -2);
     const dato = hasta ? `Último dato: ${esc(fecha(hasta))}${viejo ? ' · desactualizado' : ''}` : sync ? `Sincronizado ${esc(fechaHora(sync))}, sin actividad` : 'Sin ningún dato todavía';
-    if (!cu.length) return ac('#anuncios', ico, tit, 'Sin conectar', 'No hay cuenta de ' + (plat === 'google' ? 'Google Ads' : 'Meta') + ' en Núcleo', '', 'ac-vacio');
-    if (!camps.length) return ac('#anuncios', ico, tit, 'Sin campañas', 'No hay ninguna campaña creada', dato, 'ac-vacio');
-    if (!T.gasto && !activas) return ac('#anuncios', ico, tit, 'En pausa', `Sin gasto en ${esc(mesCorto(MES_ACT).toLowerCase())} · ${pl(camps.length, 'campaña', 'campañas')}`, dato, 'ac-vacio');
-    return ac('#anuncios', ico, tit, eur(T.gasto), `${nf(T.clics)} clics · ${pl(r2(T.cont), 'contacto', 'contactos')}${T.gasto && !T.cont ? ' medidos' : ''}`, `${pl(activas, 'activa', 'activas')} · ${dato}`, viejo ? 'ac-aviso' : '');
+    const serie = dias7.map((d) => (D.anun?.filas || []).filter((x) => x.plataforma === plat && x.fecha === d).reduce((a, x) => a + n(x.gasto), 0));
+    if (!cu.length) return kpiA('#anuncios', 'mc-vacio', ico, tit, 'Sin conectar', 'No hay cuenta de ' + (plat === 'google' ? 'Google Ads' : 'Meta') + ' en Núcleo');
+    if (!camps.length) return kpiA('#anuncios', 'mc-vacio', ico, tit, 'Sin campañas', 'No hay ninguna campaña creada', serie, dato);
+    if (!T.gasto && !activas) return kpiA('#anuncios', 'mc-vacio', ico, tit, 'En pausa', `Sin gasto en ${esc(mesCorto(MES_ACT).toLowerCase())} · ${pl(camps.length, 'campaña', 'campañas')}`, serie, dato);
+    return kpiA('#anuncios', '', ico, `${tit} (${mesCorto(MES_ACT)})`, eur(T.gasto), `${nf(T.clics)} clics · ${pl(r2(T.cont), 'contacto', 'contactos')} · ${pl(activas, 'activa', 'activas')}`, serie, dato);
   };
-  const FM = P ? fijosMes(MES_ACT, P.pag) : [], FI = P ? ingFijosMes(MES_ACT, P.pag) : [];
+  const FM = P ? fijosMes(MES_ACT, P.pag) : [];
   const pagado = (f) => typeof P.pag[f.id] === 'number';
-  const fijPag = FM.filter(pagado).length, cobFij = FI.filter(pagado).length;
-  const cobPend = P ? r2(FI.filter((f) => !pagado(f)).reduce((a, f) => a + n(f.monto), 0)) : 0;
+  const fijPag = FM.filter(pagado).length;
+  const PR = D.fin?.ok ? prestamos() : null;
+  const movs7 = (tipos, ok = () => true) => dias7.map((d) => (D.fin?.movs || []).filter((x) => x.fecha === d && x.hecho && x.sub !== 'Traspaso' && tipos.includes(x.tipo) && ok(x)).reduce((a, x) => a + n(x.monto), 0));
+  const fin7 = dias7.map((d) => (D.jobs || []).filter((j) => j.job_date === d && j.status === 'finalizado').length);
   const webCard = (s) => {
     const ms = D.metrics.filter((x) => x.site_id === s.id && x.fecha >= w7.lim), sum = (k) => ms.reduce((t, x) => t + n(x[k]), 0);
     const ult = ms.map((x) => x.fecha).sort().pop() || null, sol = reqs.filter((r) => r.source && (s.dominio || '').includes(r.source)).length;
     const viejo = ult && ult < dAdd(HOYS, -2);
-    return `<a class="aw" href="#webs" style="--web:var(${s.col})"><span class="aw-t"><span class="dot" style="background:var(${s.col})"></span><b>${esc(s.dominio || s.nombre)}</b></span>${ult ? `<div class="aw-k"><div><b class="num">${nf(sum('impresiones'))}</b><span>Visto</span></div><div><b class="num">${nf(sum('clics'))}</b><span>Clics</span></div><div><b class="num">${nf(sum('sesiones'))}</b><span>Sesiones</span></div><div><b class="num">${nf(sum('conversiones'))}</b><span>Contactos</span></div></div><span class="ac-s${viejo ? ' ac-aviso-t' : ''}">Últimos 7 días · datos hasta el ${esc(fecha(ult))}${viejo ? ' · desactualizado' : ''}${D.solOk ? ` · ${pl(sol, 'solicitud', 'solicitudes')} en total` : ''}</span>` : '<div class="ac-v ac-vacio-t">Sin datos todavía</div><span class="ac-s">Aún no han llegado datos de Google a Núcleo para esta web.</span>'}</a>`;
+    if (!ult) return kpiA('#webs', 'mc-vacio', '🌐', s.dominio || s.nombre, 'Sin datos', 'Aún no han llegado datos de Google para esta web');
+    return kpiA('#webs', '', '🌐', s.dominio || s.nombre, pl(nf(sum('clics')) === '1' ? 1 : nf(sum('clics')), 'clic', 'clics'), `${nf(sum('impresiones'))} veces vista · ${pl(nf(sum('conversiones')) === '1' ? 1 : nf(sum('conversiones')), 'contacto', 'contactos')}${D.solOk ? ` · ${pl(sol, 'solicitud', 'solicitudes')}` : ''}`, s.serieClics, `7 días · datos hasta el ${esc(fecha(ult))}${viejo ? ' · desactualizado' : ''}`);
   };
   const misCosas = `<section class="mis-cosas" aria-labelledby="mcT"><div class="mc-h"><h2 id="mcT">Aquí mis cosas</h2><span class="xs mut">${esc(mesLabel(MES_ACT))}</span></div>
-    <div class="mc-grid">
-      ${ac('#trabajos', '🚚', 'Trabajos realizados', pl(em.nFin, 'trabajo', 'trabajos'), `Facturado ${eur(em.ing)}`, `${em.pendientes.length} por hacer o revisar`)}
+    <div class="grid g4 mc-kpis">
+      ${kpiA('#trabajos', '', '🚚', `Trabajos hechos (${mesCorto(MES_ACT)})`, pl(em.nFin, 'trabajo', 'trabajos'), `facturado ${eur(em.ing)} · ${em.pendientes.length} por hacer o revisar`, fin7)}
       ${adsTarjeta('google', 'Google Ads', '🔎')}
       ${adsTarjeta('meta', 'Meta Ads', '📘')}
-      ${ac('#finanzas', '⬆️', 'Ingresos del mes', P ? eur(P.rec) : '—', P ? 'Mi dinero: nómina, cobros y extras' : 'Sin datos', `Empresa facturó ${eur(em.ing)}`)}
-      ${ac('#finanzas', '⬇️', 'Gastos del mes', P ? eur(P.gas) : '—', P ? 'Mi dinero: fijos pagados y gastos' : 'Sin datos', `Empresa gastó ${eur(em.gas)}`)}
-      ${P ? ac('#finanzas', '📌', 'Fijos a pagar', `${fijPag} de ${FM.length}`, FM.length ? 'pagados' : 'No hay fijos este mes', FM.length ? (P.fijPend > 0 ? `Faltan ${eur(P.fijPend)}` : 'Todo pagado') : '', FM.length && P.fijPend > 0 ? 'ac-aviso' : '') : ac('#finanzas', '📌', 'Fijos a pagar', '—', 'Sin datos')}
-      ${P ? ac('#finanzas', '💶', 'A cobrar', FI.length ? `${cobFij} de ${FI.length}` : '—', FI.length ? 'ingresos fijos cobrados' : 'Sin ingresos fijos este mes', `${FI.length && cobPend > 0 ? `Faltan ${eur(cobPend)} · ` : ''}Te deben ${eur(P.debenT)}`) : ac('#finanzas', '💶', 'A cobrar', '—', 'Sin datos')}
-    </div>
-    <div class="mc-h mc-h2"><h3>Mis webs</h3><a class="sm" href="#webs">Abrir Webs →</a></div>
-    <div class="aw-grid">${w7.sitios.length ? w7.sitios.map(webCard).join('') : ['armamuebles.es', 'obralocalmadrid.es', 'mudanzas360.es'].map((d) => `<a class="aw" href="#webs"><span class="aw-t"><b>${d}</b></span><div class="ac-v ac-vacio-t">Sin datos todavía</div><span class="ac-s">Aún no han llegado datos de Google a Núcleo.</span></a>`).join('')}</div></section>
+      ${P ? kpiA('#finanzas', '', '⬆️', 'Ingresos (mes)', eur(P.rec), `nómina, cobros y extras · empresa ${eur(em.ing)}`, movs7(['variable', 'cobro'])) : kpiA('#finanzas', 'mc-vacio', '⬆️', 'Ingresos (mes)', 'Sin datos', 'Mi dinero no ha cargado')}
+      ${P ? kpiA('#finanzas', '', '⬇️', 'Gastos (mes)', eur(P.gas), `fijos pagados y gastos${P.rec ? ` (${Math.round(pct(P.gas, P.rec))} % de lo que entra)` : ''}`, movs7(['extra'])) : kpiA('#finanzas', 'mc-vacio', '⬇️', 'Gastos (mes)', 'Sin datos', 'Mi dinero no ha cargado')}
+      ${P ? kpiA('#finanzas', FM.length ? '' : 'mc-vacio', '📌', 'Fijos a pagar', FM.length ? (P.fijPend > 0 ? eur(P.fijPend) : 'Todo pagado') : 'Sin fijos', FM.length ? `${fijPag} de ${FM.length} pagados${P.fijPend > 0 ? ' · faltan por pagar' : ''}` : 'No hay fijos este mes', []) : kpiA('#finanzas', 'mc-vacio', '📌', 'Fijos a pagar', 'Sin datos', 'Mi dinero no ha cargado')}
+      ${PR ? kpiA('#finanzas?prestamos', '', '💶', 'A cobrar', eur(PR.meDebenT), PR.deudores ? `${pl(PR.deudores, 'deudor', 'deudores')}${PR.deboT ? ` · tú debes ${eur(PR.deboT)}` : ''}` : `Nadie te debe nada${PR.deboT ? ` · tú debes ${eur(PR.deboT)}` : ''}`, []) : kpiA('#finanzas', 'mc-vacio', '💶', 'A cobrar', 'Sin datos', 'Mi dinero no ha cargado')}
+      ${w7.sitios.length ? w7.sitios.map(webCard).join('') : ['armamuebles.es', 'obralocalmadrid.es', 'mudanzas360.es'].map((d) => kpiA('#webs', 'mc-vacio', '🌐', d, 'Sin datos', 'Aún no han llegado datos de Google a Núcleo')).join('')}
+    </div></section>
   `;
 
   return `${srcErr('tramo', 'finanzas', 'webby', 'solicitudes')}${head('Informe diario', `${cap(fechaL(HOYS))} · resumen en directo de todo tu negocio y finanzas`, '<button class="btn2" data-act="reintentar">↻ Actualizar</button>')}
   ${misCosas}
-  <div class="grid g4 mt">
+  <div class="grid g4 mt inf-kpis">
     ${kpi('kc', '🚚', 'Tramo hoy', `${trabHoy.length} ${trabHoy.length === 1 ? 'trabajo' : 'trabajos'}`, `${proxJobs.length} próximos · ${eur(proxTotal)}`, serieTramo7)}
     ${kpi('kg', '💰', 'Mi dinero (mes)', P ? eur(P.rec) : '—', P ? `gastado ${eur(P.gas)} (${gasVsRecPct} %)` : 'Sin datos', serieFin7)}
     ${kpi('ka', '📩', 'Solicitudes web', `${solHoy} hoy`, `${solPend} sin revisar · ${reqs.length} total`, serieConv7)}
@@ -1410,10 +1416,10 @@ function vInforme() {
         <div class="row between xs mut" style="margin-top:8px"><span>Bancos: ${['Santander', 'Imagin', 'BBVA'].map((b) => { const u = ultSaldo(b); return `${b} ${u ? eur(u.saldo_final) : '—'}`; }).join(' · ')}</span><span>Hucha total: <b>${eur(P.ahoTotal)}</b></span></div>
       </div>
     ` : '<div class="empty">Sin datos de finanzas.</div>')}
-    ${card('Fijos pendientes y te deben', P ? `Faltan ${fijosSinMarcar.length} partidas · te deben ${eur(P.debenT)}` : '', P ? `
+    ${card('Fijos pendientes y te deben', P ? `Faltan ${fijosSinMarcar.length} partidas · te deben ${eur(PR.meDebenT)}` : '', P ? `
       <div class="list">${fijosSinMarcar.length ? fijosSinMarcar.map((f) => `<div class="item"><span class="ico">📌</span><div class="grow"><b class="sm">${esc(f.nombre)}</b><div class="xs mut">${P.fijT ? Math.round(pct(f.monto, P.fijT)) : 0} % del total de fijos</div></div><b class="num sm">${eur(f.monto)}</b></div>`).join('') : '<div class="sm pos">Todos los fijos del mes están marcados.</div>'}</div>
-      <div class="inf-subh">Te deben (${eur(P.debenT)})</div>
-      ${deudasAct.length ? hbars(deudasAct.map((d) => ({ label: `${d.nombre} (${d.total ? Math.round(pct(d.pend, d.total)) : 0} % pend.)`, val: d.pend, col: '--s5' }))) : '<div class="xs mut">Nadie te debe dinero ahora mismo.</div>'}
+      <div class="inf-subh">Te deben (${eur(PR.meDebenT)} · <a href="#finanzas?prestamos">ver préstamos</a>)</div>
+      ${PR.meDeben.length ? hbars(PR.meDeben.slice().sort((a, b) => b.falta - a.falta).map((d) => ({ label: `${d.nombre} (${d.prestado ? Math.round(pct(d.falta, d.prestado)) : 0} % pend.)`, val: d.falta, col: '--s5' }))) : '<div class="xs mut">Nadie te debe dinero ahora mismo.</div>'}
     ` : '<div class="empty">Sin datos.</div>')}
   </div>
 
@@ -1508,10 +1514,10 @@ function casaCard(m = MES_ACT) {
 }
 // Pagos que haces por otra persona (p. ej. tu madre) y lo que te devuelve
 function adelantos() {
-  const por = {};
-  (D.banco?.movs || []).filter((x) => x.destino === 'adelanto').forEach((x) => { const k = x.categoria || 'Alguien'; por[k] ||= { quien: k, pagado: 0, devuelto: 0, ult: x.fecha }; if (x.importe < 0) por[k].pagado += -n(x.importe); else por[k].devuelto += n(x.importe); if (x.fecha > por[k].ult) por[k].ult = x.fecha; });
-  return Object.values(por).map((a) => ({ ...a, pagado: r2(a.pagado), devuelto: r2(a.devuelto), debe: r2(a.pagado - a.devuelto) }));
+  return prestamos().L.filter((p) => p.origen === 'banco' && p.sentido === 'me_deben').map((p) => ({ quien: p.quien, pagado: p.prestado, devuelto: p.devuelto, debe: r2(p.prestado - p.devuelto), ult: p.ult }));
 }
+// Préstamos (11-12): banco + a mano, en una sola cuenta (comun/prestamos.js). Lo usan Mi dinero, el Informe, las revisiones y Nova.
+function prestamos() { return calcPrestamos({ deudas: D.fin?.deudas || [], movs: D.fin?.movs || [], bancoMovs: D.banco?.movs || [] }); }
 // Lista del mes: qué fijos están pagados, cuáles faltan, y qué dinero tiene que entrar
 let pcLado = 'sale';
 // Comida y Ocio son presupuesto (se gastan poco a poco), no recibos: van en sus barras, no en la lista de pagos
@@ -1564,7 +1570,7 @@ function pagosMesCard(m = MES_ACT) {
     <div class="fp-n"><button class="nombre enlace-fila" ${x.v ? `data-vedit="${esc(x.v.id)}"` : `data-fedit="${esc(x.f.id)}"`} aria-label="Cambiar ${esc(x.f.nombre)}">${esc(x.f.nombre)}</button>${x.f.periodicidad === 'anual' ? ' <span class="pill est-neutro">anual</span>' : ''}${x.v ? ' <span class="pill est-neutro">variable</span>' : ''}${x.f.hasta ? ` <span class="pill est-neutro">${esc(cuotaDe(x.f, m))}</span>` : ''}<div class="sub">${x.v ? (x.cta ? cuentaChip(x.cta) : '') : cta(x)}${x.dia ? `<span class="dia">día ${x.dia}</span>` : ''}</div></div>
     <span class="fp-imp num">${eur(x.imp)}</span><span class="fp-est">${estado(x)}</span></div>`;
   const filaE = (x, i) => { const [bg, tx] = x.cobrado ? ['var(--ok-b)', 'var(--ok-t)'] : AVA_COL[i % AVA_COL.length];
-    const quien = x.k === 'nomina' || x.k === 'deuda' ? ` data-entra="${x.k}:${esc(x.id || '')}"` : x.v ? ` data-vedit="${esc(x.v.id)}"` : x.k === 'ifijo' ? ` data-fedit="${esc(x.f.id)}"` : '';
+    const quien = x.k === 'nomina' || x.k === 'deuda' || x.k === 'adelanto' ? ` data-entra="${x.k}:${esc(x.k === 'adelanto' ? x.nombre : x.id || '')}"` : x.v ? ` data-vedit="${esc(x.v.id)}"` : x.k === 'ifijo' ? ` data-fedit="${esc(x.f.id)}"` : '';
     return `<div class="fila-pago fp${x.cobrado ? ' pagado' : ''}"><span class="avatar" style="background:${bg};color:${tx}" aria-hidden="true">${esc(x.ini)}</span>
     <div class="fp-n">${quien ? `<button class="nombre enlace-fila"${quien}>${esc(x.nombre)}</button>` : `<div class="nombre">${esc(x.nombre)}</div>`}<div class="sub">${x.mini !== undefined ? `<span class="mini" aria-hidden="true"><span style="width:${x.mini}%"></span></span>` : ''}${esc(x.sub)}</div></div>
     <span class="fp-imp num${x.cobrado ? '' : ' entra'}">${eur(x.imp)}</span><span class="fp-est">${x.cobrado ? (x.k === 'ifijo' ? `<button class="pill est-bien" data-fijo="${esc(x.f.id)}" aria-label="Desmarcar ${esc(x.nombre)}">✓ Cobrado</button>` : '<span class="pill est-bien">✓ Cobrado</span>') : x.k === 'ifijo' ? `<button class="btn2 sm" data-fijo="${esc(x.f.id)}">Me lo han dado</button>` : x.k === 'var' ? `<button class="btn2 sm" data-varmov="${esc(x.v.id)}">Me lo han dado</button>` : x.k === 'nomina' ? `<span class="pill ${x.atraso ? 'est-mal' : 'est-neutro'}">Pendiente</span>` : `<span class="pill est-atencion">Falta ${eur(x.falta)}</span>`}</span></div>`; };
@@ -1606,23 +1612,127 @@ function personasHTML(m = MES_ACT) {
       ${tres([['Pones tú', tu, 'var(--tu)', c.real === null ? 'aprox., hasta que pagues' : ''], ['Te han pasado', c.herm, 'var(--herm)', `${c.n} transferencia${c.n === 1 ? '' : 's'}`], ['Falta', c.faltan, '#d4d4dc', '', c.faltan ? 'sale' : '']])}
       <div class="pie"><span class="xs mut">${c.trans.length ? `Transferencias: ${c.trans.map((t) => `${esc(fechaC(t.fecha).replace(/ de \d{4}$| \d{4}$/, ''))} ${eur(t.importe)}`).join(' · ')}` : ult ? `Último pago de un hermano: ${esc(fechaC(ult.fecha))}, ${eur(ult.importe)}` : 'Aún no ha llegado nada de tus hermanos'}</span>${c.faltan ? '' : '<span class="pill est-bien">✓ Completa</span>'}</div></section>`);
   }
-  for (const a of adelantos()) {
-    const mama = /mam/i.test(a.quien);
-    L.push(`<section class="card persona"><div class="cab"><span class="ico" style="background:#fce7f3" aria-hidden="true">${mama ? '♡' : '🤝'}</span><div><h3>Lo que pagas por ${esc(a.quien)}</h3><div class="que">Tú pagas y ${mama ? 'ella' : 'esa persona'} te lo devuelve.</div></div></div>
-      <div class="flujo"><div><small class="mut">Tú has pagado</small><b class="num">${eur(a.pagado)}</b></div><span class="fl" aria-hidden="true">→</span><div><small class="mut">Te ha pasado</small><b class="num">${eur(a.devuelto)}</b></div><span class="fl" aria-hidden="true">→</span><div><small class="mut">${a.debe > 0.009 ? 'Adelantas tú' : 'Te queda'}</small><b class="num${a.debe > 0.009 ? ' sale' : ''}">${eur(Math.max(0, a.debe))}</b><span class="xs mut">${a.debe > 0.009 ? 'te lo tiene que pasar' : 'no te cuesta'}</span></div></div>
-      <div class="pie"><span class="xs mut">Último movimiento: ${esc(fechaC(a.ult))}. Sale del banco cuando lo apuntas como «Pagado por otra persona».</span></div></section>`);
-  }
-  const coc = pm?.deudas.find((d) => d.id === 'trabajo-cocina');
-  if (coc) {
-    const pc = n(coc.total) ? Math.min(100, (coc.cob / n(coc.total)) * 100) : 0;
-    L.push(`<section class="card persona"><div class="cab"><span class="ico" style="background:#e0e7ff" aria-hidden="true">🍳</span><div><h3>${esc(coc.nombre)}</h3><div class="que">${coc.pend > 0 ? 'Falta que te paguen.' : 'Ya te lo han pagado todo.'}</div></div></div>
-      ${tres([['Total', n(coc.total)], ['Cobrado', coc.cob], ['Falta', coc.pend, '', '', coc.pend ? 'sale' : '']])}
-      <div class="barra" role="img" aria-label="${Math.round(pc)} % cobrado"><span style="width:${pc}%;background:var(--ok-t)"></span></div>
-      <div class="pie"><span class="xs mut">${Math.round(pc)} % cobrado</span>${coc.pend > 0 ? `<button class="btn2 sm" data-entra="deuda:${esc(coc.id)}">Me ha pagado</button>` : '<span class="pill est-bien">✓ Cobrado</span>'}</div></section>`);
-  }
+  // (11-12) Los adelantos y lo que te deben ya no van aquí: cada uno tiene su tarjeta en «Préstamos» (prestamosHTML), sin contar nada dos veces.
   if (!L.length) return '';
-  return `<div class="seccion"><div><h2>Dinero con otras personas</h2><div class="sub">Lo que pagas entre varios y lo que adelantas por otros</div></div></div><div class="grid g3 personas">${L.join('')}</div>`;
+  return `<div class="seccion"><div><h2>Dinero con otras personas</h2><div class="sub">Lo que pagáis entre varios</div></div></div><div class="grid g3 personas">${L.join('')}</div>`;
 }
+// ---------- Préstamos (Luis, 11-12): una tarjeta por persona o trabajo, con lo prestado, lo devuelto, lo que falta y su historial ----------
+// Escribe con lo que la app ya entiende (nuevoMov, fin_deudas y fin_banco_clasificar); la cuenta está en comun/prestamos.js.
+const tieneCol = (c) => (D.fin?.deudas || []).some((d) => c in d);
+function tarjetaPrestamo(p) {
+  const debo = p.sentido === 'debo', pc = p.prestado ? Math.min(100, (p.devuelto / p.prestado) * 100) : 0;
+  const etq = debo ? 'Le debes tú' : p.tipo === 'trabajo' ? 'Te deben un trabajo' : p.tipo === 'adelanto' ? 'Pagaste por esta persona' : 'Te debe';
+  const cuando = p.fecha ? `${debo ? 'Te prestó' : p.tipo === 'trabajo' ? 'Desde' : 'Le prestaste'} el ${esc(fechaC(p.fecha))}${p.fechaAprox ? ' (día en que se apuntó)' : ''}` : 'Sin fecha apuntada';
+  const verbo = (h) => (h.tipo === 'prestamo' ? (debo ? 'Te prestó' : p.tipo === 'trabajo' ? 'Trabajo' : 'Le prestaste') : debo ? 'Le pagaste' : 'Te pagó');
+  const hist = p.hist.map((h) => `<li><span class="num pr-hf">${esc(fechaC(h.fecha))}</span><span class="pr-hq">${verbo(h)}${h.origen === 'mano' && h.cuenta ? ' · ' + esc(h.cuenta === 'Efectivo' ? 'en mano' : h.cuenta) : h.cuenta ? ' · ' + esc(bkDe(h.cuenta) === 'Otro' ? h.cuenta : bkDe(h.cuenta)) : ''}</span><b class="num ${h.tipo === 'pago' ? 'pos' : ''}">${eur(h.imp)}</b></li>`).join('');
+  const k = esc(p.key);
+  return `<section class="card persona prest${debo ? ' debo' : ''}${p.resuelto ? ' hecho' : ''}"><div class="cab"><span class="ico pr-av" aria-hidden="true">${esc((p.quien[0] || '?').toUpperCase())}</span><div class="grow" style="min-width:0"><h3>${esc(p.nombre)}</h3><div class="que">${etq} · ${p.origen === 'banco' ? 'sale del banco' : 'apuntado a mano'}</div></div></div>
+    <div class="tres"><div><small>${debo ? 'Te prestó' : p.tipo === 'trabajo' ? 'Total' : 'Prestado'}</small><b class="num">${eur(p.prestado)}</b></div><div><small>${debo ? 'Has devuelto' : p.tipo === 'trabajo' ? 'Te han pagado' : 'Te ha devuelto'}</small><b class="num">${eur(p.devuelto)}</b></div><div><small>Falta</small><b class="num${p.falta ? ' sale' : ''}">${eur(p.falta)}</b></div></div>
+    <div class="barra" role="img" aria-label="${Math.round(pc)} % devuelto"><span style="width:${pc}%;background:var(--ok-t)"></span></div>
+    <div class="xs mut">${Math.round(pc)} % devuelto · ${cuando}</div>
+    ${hist ? `<details class="pr-hist"><summary>Historial (${p.hist.length})</summary><ul>${hist}</ul></details>` : ''}
+    <div class="pie">${p.resuelto ? `<span class="pill est-bien">✓ ${debo ? 'Devuelto' : 'Pagado'}</span>${p.hist[0] ? `<span class="xs mut">Último: ${esc(fechaC(p.hist[0].fecha))}</span>` : ''}` : `<button class="btn2 sm" data-ppago="${k}">${debo ? 'Registrar lo que pago' : 'Registrar pago'}</button><button class="btn sm" data-ppago="${k}" data-todo="1">Marcar como pagado</button>`}</div></section>`;
+}
+function prestamosHTML() {
+  if (!D.fin?.ok) return '';
+  const PR = prestamos(), orden = (a, b) => b.falta - a.falta || String(b.fecha || '').localeCompare(String(a.fecha || ''));
+  const act = [...PR.meDeben.sort(orden), ...PR.debo.sort(orden)], hechos = PR.L.filter((p) => p.resuelto).sort((a, b) => String(b.ult || '').localeCompare(String(a.ult || '')));
+  return `<section class="bloque mt" id="prestamos" aria-labelledby="tPrest"><div class="seccion"><div><h2 id="tPrest">Préstamos</h2><div class="sub">${PR.meDebenT ? `Te deben <b class="num">${eur(PR.meDebenT)}</b> · ${PR.deudores} ${PR.deudores === 1 ? 'deudor' : 'deudores'}` : 'Nadie te debe nada ahora mismo'}${PR.deboT ? ` · Tú debes <b class="num">${eur(PR.deboT)}</b>` : ''}</div></div><button class="btn2 sm" data-act="nuevoPrest">${SVGI('i-plus')}Nuevo préstamo</button></div>
+    ${act.length ? `<div class="grid g3 personas">${act.map(tarjetaPrestamo).join('')}</div>` : '<section class="card"><div class="empty">No hay préstamos abiertos. Con «Nuevo préstamo» apuntas lo que prestas o lo que te prestan.</div></section>'}
+    ${hechos.length ? `<details class="plegado mt"><summary>Resueltos (${hechos.length})</summary><div class="grid g3 personas">${hechos.map(tarjetaPrestamo).join('')}</div></details>` : ''}</section>`;
+}
+// Movimientos del banco que pueden ser ese pago (entran si te pagan, salen si pagas tú), de los últimos 60 días
+function candidatosBanco(sale, imp = 0) {
+  const desde = dAdd(HOYS, -60);
+  return (D.banco?.movs || []).filter((m) => m.fecha >= desde && (sale ? n(m.importe) < 0 : n(m.importe) > 0) && (!m.destino || m.clasif === 'pendiente' || ['personal', 'ingreso', 'ignorar'].includes(m.destino)))
+    .sort((a, b) => (Math.abs(Math.abs(n(a.importe)) - imp) < 0.01 ? 0 : 1) - (Math.abs(Math.abs(n(b.importe)) - imp) < 0.01 ? 0 : 1) || b.fecha.localeCompare(a.fecha)).slice(0, 12);
+}
+const listaBanco = (L, nombre, imp = 0) => L.length ? `<div class="pr-bl" role="radiogroup" aria-label="Movimiento del banco">${L.map((m, i) => `<label class="pr-bm"><input type="radio" name="bmov" value="${esc(m.id)}"${!i && imp && Math.abs(Math.abs(n(m.importe)) - imp) < 0.01 ? ' checked' : ''}><span class="grow" style="min-width:0"><b class="sm">${esc((m.contraparte || m.concepto || 'Movimiento').slice(0, 60))}</b><span class="xs mut"> · ${esc(fechaC(m.fecha))} · ${esc(bkDe(m.banco))}${m.destino ? ' · ahora: ' + esc(DEST_B[m.destino]?.slice(3) || m.destino) : ''}</span></span><b class="num">${eur(Math.abs(n(m.importe)))}</b></label>`).join('')}</div><p class="xs mut" style="margin:6px 0 0">Se apunta con el importe del banco y queda unido a ${esc(nombre)}: así no sale dos veces.</p>` : '';
+const comoOpc = (sale, extra = '') => `<label class="jf"><span class="jf-l">¿Cómo ${sale ? 'salió' : 'llegó'} el dinero?</span><select name="como" data-prcomo><option value="Efectivo">En mano (efectivo)</option><option value="BBVA">BBVA (lo apuntas tú)</option><option value="banco">Por el banco (Santander o Imagin)</option>${extra}</select></label>`;
+function ventanaPago(key, todo = false) {
+  const p = prestamos().L.find((x) => x.key === key); if (!p) return toast('No encuentro ese préstamo.', true);
+  const debo = p.sentido === 'debo', L = candidatosBanco(debo, p.falta);
+  abrirModal(`<h2>${todo ? `${esc(p.nombre)}: marcar como pagado` : debo ? `Le pagas a ${esc(p.nombre)}` : `${esc(p.nombre)} te ha pagado`}</h2>
+    <p class="sm mut" style="margin:0 0 12px">${debo ? 'Debes' : 'Falta'} <b class="num">${eur(p.falta)}</b> de ${eur(p.prestado)}.${todo ? ' Se apunta el pago de todo lo que falta y la tarjeta pasa a «Resueltos».' : ''}</p>
+    <form id="pagoForm" class="pr-form" data-pkey="${esc(p.key)}">
+      <div class="form"><label>Importe (€)<input name="imp" type="number" step="0.01" min="0.01" max="${p.falta}" inputmode="decimal" value="${todo ? p.falta : ''}"${todo ? ' readonly' : ''}></label><label>Fecha<input name="fecha" type="date" required value="${HOYS}" max="${HOYS}"></label></div>
+      ${comoOpc(debo)}
+      <div data-prsolo="banco" hidden>${L.length ? listaBanco(L, p.nombre, todo ? p.falta : 0) : `<p class="sm" style="margin:6px 0 0">Aún no veo en el banco ningún movimiento que encaje. Cuando llegue, en Movimientos → «¿Qué fue esto?» elige ${p.origen === 'manual' && !debo ? `«🤝 Me devolvieron un préstamo» y ${esc(p.nombre)}` : `«👵 Pago por otra persona» y escribe «${esc(p.origen === 'manual' ? p.deudaId : p.quien)}»`}: se sumará solo aquí.</p>${p.origen === 'manual' && !debo ? '<label class="chkrow sm" style="margin-top:8px"><input type="checkbox" name="ya"> Apuntarlo ya sin esperar al banco (cuando llegue, márcalo «🙈 Ignorar»)</label>' : ''}`}</div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">${todo ? 'Marcar como pagado' : 'Guardar pago'}</button></div></form>`);
+}
+function ventanaNuevoPrest() {
+  const nombres = [...new Set(prestamos().L.map((p) => p.quien))];
+  const L = candidatosBanco(true);
+  abrirModal(`<h2>Nuevo préstamo</h2>
+    <form id="prestForm" class="pr-form">
+      <div class="an-tipos" role="radiogroup" aria-label="Qué ha pasado"><label class="an-tipo"><input type="radio" name="sentido" value="me_deben" checked><span><b>Yo presto</b><small>Te lo tienen que devolver</small></span></label><label class="an-tipo"><input type="radio" name="sentido" value="debo"><span><b>Me prestan</b><small>Lo tienes que devolver tú</small></span></label></div>
+      <label class="jf" style="margin-top:10px"><span class="jf-l">¿Quién?</span><input name="quien" maxlength="40" required list="prNombres" placeholder="Ej. Kevin" autocomplete="off"><datalist id="prNombres">${nombres.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></label>
+      <div class="form"><label>Importe (€)<input name="imp" type="number" step="0.01" min="0.01" inputmode="decimal" required></label><label>¿Cuándo?<input name="fecha" type="date" required value="${HOYS}" max="${HOYS}"></label></div>
+      <div data-prsent="me_deben">${comoOpc(true, '<option value="Ahorro">De la hucha (ahorro)</option>')}
+        <div data-prsolo="banco" hidden>${L.length ? listaBanco(L, 'esa persona') : '<p class="sm" style="margin:6px 0 0">Aún no veo la salida en el banco. Cuando llegue, en Movimientos → «¿Qué fue esto?» elige «👵 Pago por otra persona» y escribe el nombre: el préstamo aparecerá solo aquí.</p>'}</div></div>
+      <p class="xs mut" data-prsent="debo" hidden style="margin:8px 0 0">Si te llegó por el banco, en Movimientos márcalo como «🙈 Ignorar» para que no cuente como ingreso.${tieneCol('sentido') ? '' : ' (Se guarda ya; la fecha exacta se guardará cuando se active la mejora de la base de datos.)'}</p>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">Guardar préstamo</button></div></form>`);
+}
+function syncPrForm(f) {
+  if (!f) return;
+  const s = f.sentido?.value || f.querySelector('[name="sentido"]:checked')?.value;
+  f.querySelectorAll('[data-prsent]').forEach((x) => (x.hidden = s && x.dataset.prsent !== s));
+  const como = f.querySelector('[data-prcomo]')?.value;
+  f.querySelectorAll('[data-prsolo]').forEach((x) => (x.hidden = x.dataset.prsolo !== como || (s && x.closest('[data-prsent]')?.dataset.prsent !== s)));
+}
+document.addEventListener('change', (e) => { const f = e.target.closest?.('#pagoForm, #prestForm'); if (f) syncPrForm(f); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ppago]'); if (b) return ventanaPago(b.dataset.ppago, !!b.dataset.todo);
+  if (e.target.closest('[data-act="nuevoPrest"]')) return ventanaNuevoPrest();
+});
+const clasificarBanco = async (id, destino, categoria) => { const { error } = await tramo.rpc('fin_banco_clasificar', { p_id: id, p_destino: destino, p_categoria: categoria, p_fijo_id: null, p_patron: null, p_recordar: false }); if (error) throw error; };
+const recargaDinero = () => Promise.allSettled([cargarBanco(), cargarFinanzas()]);
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  if (f.id === 'pagoForm') {
+    e.preventDefault();
+    const p = prestamos().L.find((x) => x.key === f.dataset.pkey); if (!p) return;
+    const debo = p.sentido === 'debo', v = r2(parseFloat(f.imp.value)), fe = f.fecha.value, como = f.como.value, bm = f.querySelector('[name="bmov"]:checked')?.value;
+    if (como !== 'banco' && !(v > 0)) return toast('Escribe el importe.', true);
+    if (como !== 'banco' && v > p.falta + 0.009) return toast(`Solo ${debo ? 'debes' : 'falta'} ${eur(p.falta)}.`, true);
+    if (!fe) return toast('Pon la fecha.', true);
+    let fn, msg;
+    if (como === 'banco') {
+      if (bm) { fn = () => clasificarBanco(bm, p.origen === 'manual' && !debo ? 'cobro' : 'adelanto', p.origen === 'manual' ? p.deudaId : p.quien); msg = `Unido al movimiento del banco: ${p.nombre}`; }
+      else if (f.ya?.checked && p.origen === 'manual' && !debo) { if (!(v > 0)) return toast('Escribe el importe.', true); fn = () => nuevoMov({ tipo: 'cobro', sub: 'Cobro de deuda', deuda_id: p.deudaId, concepto: ('Cobro de ' + p.nombre).slice(0, 80), monto: v, fecha: fe, hecho: true }); msg = `Apuntado: ${p.nombre} te pagó ${eur(v)}`; }
+      else return toast('Elige el movimiento del banco o espera a que llegue.', true);
+    } else {
+      const banco = como;
+      if (p.origen === 'manual') fn = () => nuevoMov(debo ? { tipo: 'extra', sub: 'Traspaso', deuda_id: p.deudaId, concepto: ('Pago a ' + p.nombre).slice(0, 80), monto: v, fecha: fe, hecho: true, banco } : { tipo: 'cobro', sub: 'Cobro de deuda', deuda_id: p.deudaId, concepto: ('Cobro de ' + p.nombre).slice(0, 80), monto: v, fecha: fe, hecho: true, banco });
+      else fn = () => nuevoMov({ tipo: debo ? 'extra' : 'variable', sub: 'Traspaso', concepto: (DEVOL + p.quien).slice(0, 80), monto: v, fecha: fe, hecho: true, banco });
+      msg = debo ? `Apuntado: le pagaste ${eur(v)} a ${p.nombre}` : `Apuntado: ${p.nombre} te pagó ${eur(v)}${banco === 'Efectivo' ? ' en mano' : ''}`;
+    }
+    cerrarModal();
+    return accion(fn, msg, recargaDinero);
+  }
+  if (f.id === 'prestForm') {
+    e.preventDefault();
+    const sentido = f.querySelector('[name="sentido"]:checked').value, quien = f.quien.value.trim().replace(/\s+/g, ' ').slice(0, 40), v = r2(parseFloat(f.imp.value)), fe = f.fecha.value;
+    if (!quien) return toast('Escribe quién.', true);
+    if (!(v > 0)) return toast('Escribe el importe.', true);
+    if (!fe) return toast('Pon la fecha.', true);
+    const slug = (t) => norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'prestamo';
+    const extra = (o) => ({ ...o, ...(tieneCol('sentido') ? { sentido } : {}), ...(tieneCol('fecha') ? { fecha: fe } : {}) });
+    const orden = Math.max(0, ...D.fin.deudas.map((x) => x.orden || 0)) + 1;
+    cerrarModal();
+    if (sentido === 'debo') return accion(async () => { const { error } = await tramo.from('fin_deudas').insert(extra({ id: 'debo-' + slug(quien) + '-' + Date.now().toString(36), nombre: quien, tipo: 'prestamo', total: v, orden })); if (error) throw error; }, `Apuntado: le debes ${eur(v)} a ${quien}`, recargaDinero);
+    const como = f.como.value, bm = f.querySelector('[name="bmov"]:checked')?.value;
+    if (como === 'banco') { if (!bm) return toast('Elige el movimiento del banco o espera a que llegue.', true); return accion(() => clasificarBanco(bm, 'adelanto', quien), `Apuntado: ${quien} te debe lo que salió del banco`, recargaDinero); }
+    // Igual que «prestar_dinero» de Nova: si ya te debe algo (apuntado a mano), se suma; si no, se crea. Y se apunta la salida del dinero.
+    const ya = D.fin.deudas.filter((d) => !esDebo(d) && d.tipo === 'prestamo').find((d) => norm(d.nombre) === norm(quien));
+    const id = ya ? ya.id : slug(quien) + '-' + Date.now().toString(36);
+    return accion(async () => {
+      const r = ya ? await tramo.from('fin_deudas').update({ total: r2(n(ya.total) + v), updated_at: new Date().toISOString() }).eq('id', ya.id) : await tramo.from('fin_deudas').insert(extra({ id, nombre: quien, tipo: 'prestamo', total: v, orden }));
+      if (r.error) throw r.error;
+      await nuevoMov(como === 'Ahorro' ? { tipo: 'ahorro', sub: 'Retiro', concepto: ('Préstamo a ' + quien).slice(0, 80), monto: v, fecha: fe, hecho: true, deuda_id: id } : { tipo: 'extra', sub: 'Préstamo', concepto: ('Préstamo a ' + quien).slice(0, 80), monto: v, fecha: fe, hecho: true, banco: como, deuda_id: id });
+    }, `Apuntado: ${quien} te debe ${eur(v)}`, recargaDinero);
+  }
+});
 // (Mi dinero v3) Cómo van los meses, igual que en Empresa
 function mesesPersHTML() {
   const meses = ultimosMeses(6, mesFin > MES_ACT ? MES_ACT : mesFin);
@@ -1749,7 +1859,7 @@ function ventanaCobro(k, id) {
 document.addEventListener('click', (e) => {
   const lado = e.target.closest('[data-pclado]'); if (lado) { pcLado = lado.dataset.pclado; return render(); }
   const fc = e.target.closest('[data-fcuenta]'); if (fc) return elegirCuenta(fc.dataset.fcuenta);
-  const en = e.target.closest('[data-entra]'); if (en) { const [k, id] = en.dataset.entra.split(':'); return ventanaCobro(k, id); }
+  const en = e.target.closest('[data-entra]'); if (en) { const x = en.dataset.entra, i = x.indexOf(':'), k = x.slice(0, i), id = x.slice(i + 1); return k === 'deuda' ? ventanaPago('d:' + id) : k === 'adelanto' ? ventanaPago('b:' + id) : ventanaCobro(k, id); }
   const ct = e.target.closest('[data-fcta]');
   if (ct) { const [id, banco] = ct.dataset.fcta.split('|'); cerrarModal(); return accion(async () => { const { error } = await tramo.from('fin_fijos').update({ banco }).eq('id', id); if (error) throw error; }, `Sale de ${banco}: guardado para los próximos meses`); }
   if (e.target.closest('[data-act="ponerDias"]')) return ponerDias();
@@ -2082,8 +2192,8 @@ function formMovBanco(m) {
     <select name="cat_personal" class="bsub" data-para="personal" aria-label="Categoría">${CAT_GASTO.map((c) => `<option${catSel(c) ? ' selected' : ''}>${c}</option>`).join('')}</select>
     <select name="cat_ingreso" class="bsub" data-para="ingreso" aria-label="Categoría">${CAT_INGRESO.map((c) => `<option${catSel(c) ? ' selected' : ''}>${c}</option>`).join('')}</select>
     <select name="cat_inversion" class="bsub" data-para="inversion" aria-label="Categoría de inversión">${Object.entries(INV_CAT).map(([k, l]) => `<option value="${k}"${m.categoria === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-    <input name="cat_persona" class="bsub" data-para="adelanto" list="personasAd" maxlength="40" placeholder="¿Quién? Ej. Mamá" value="${esc(m.destino === 'adelanto' ? m.categoria || '' : '')}" aria-label="Por quién pagaste"><datalist id="personasAd">${[...new Set((D.banco?.movs || []).filter((x) => x.destino === 'adelanto' && x.categoria).map((x) => x.categoria))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-    <select name="cat_cobro" class="bsub" data-para="cobro" aria-label="Quién te lo devolvió">${D.fin.deudas.map((d) => `<option value="${esc(d.id)}"${catSel(d.id) ? ' selected' : ''}>${esc(d.nombre)} (${eur(d.total)})</option>`).join('') || '<option value="">No tienes deudas apuntadas</option>'}</select>
+    <input name="cat_persona" class="bsub" data-para="adelanto" list="personasAd" maxlength="40" placeholder="¿Quién? Ej. Mamá" value="${esc(m.destino === 'adelanto' ? m.categoria || '' : '')}" aria-label="Por quién pagaste"><datalist id="personasAd">${[...new Set((D.banco?.movs || []).filter((x) => x.destino === 'adelanto' && x.categoria && !D.fin.deudas.some((d) => d.id === x.categoria)).map((x) => x.categoria))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+    <select name="cat_cobro" class="bsub" data-para="cobro" aria-label="Quién te lo devolvió">${D.fin.deudas.filter((d) => !esDebo(d)).map((d) => `<option value="${esc(d.id)}"${catSel(d.id) ? ' selected' : ''}>${esc(d.nombre)} (${eur(d.total)})</option>`).join('') || '<option value="">No tienes deudas apuntadas</option>'}</select>
     <select name="fijo" class="bsub" data-para="fijo" aria-label="Qué gasto fijo">${D.fin.fijos.map((f) => `<option value="${esc(f.id)}"${m.fijo_id === f.id || (!m.destino && sug?.fijo === f.id) ? ' selected' : ''}>${esc(f.nombre)} (${eur(f.monto)})</option>`).join('') || '<option value="">No tienes gastos fijos</option>'}</select>
     <label class="chkrow sm"><input type="checkbox" name="recordar" checked> Recordar:</label><input name="patron" value="${esc(sugerirPatron(m))}" maxlength="80" aria-label="Palabra para reconocerlo la próxima vez" class="bpat">
     <button class="btn">Apuntar</button></form>`;
@@ -2100,21 +2210,31 @@ function flujoCuentasHTML(M) {
     if (m.destino === 'fijo') return D.fin.fijos.find((f) => f.id === m.fijo_id)?.nombre || 'Pago fijo';
     if (m.destino === 'personal') return m.categoria ? `Día a día · ${m.categoria}` : 'Día a día';
     if (m.destino === 'ingreso') return m.categoria || 'Otros ingresos';
-    if (m.destino === 'cobro') return `Te devolvió ${D.fin.deudas.find((d) => d.id === m.categoria)?.nombre || 'alguien'}`;
-    if (m.destino === 'adelanto') return `Pagado por ${m.categoria || 'otra persona'}`;
+    if (m.destino === 'cobro') { const d = D.fin.deudas.find((y) => y.id === m.categoria); return d?.tipo === 'trabajo' ? `Cobro: ${d.nombre}` : `Te devolvió ${d?.nombre || 'alguien'}`; }
+    if (m.destino === 'adelanto') { const db = D.fin.deudas.find((d) => d.id === m.categoria); return db ? `Le devolviste a ${db.nombre}` : n(m.importe) > 0 ? `Te devolvió ${m.categoria || 'alguien'} (préstamo)` : `Pagado por ${m.categoria || 'otra persona'}`; }
     return DEST_B[m.destino]?.slice(3) || m.destino;
   };
-  // Movimientos (Luis, 11-12): dos apartados, Entradas y Salidas, con el total y agrupados por de dónde vienen o para qué fueron
-  const agrupa = (arr) => { const g = {}; for (const m of arr) { const k = etiqueta(m); (g[k] ||= { label: k, val: 0, movs: [] }); g[k].val += Math.abs(n(m.importe)); g[k].movs.push(m); } return Object.values(g).map((x) => ({ ...x, val: r2(x.val), movs: x.movs.sort((a, b) => b.fecha.localeCompare(a.fecha)) })).sort((a, b) => b.val - a.val); };
-  const ent = agrupa(L.filter((m) => m.importe > 0 && m.destino !== 'transferencia')), sal = agrupa(L.filter((m) => m.importe < 0 && m.destino !== 'transferencia'));
+  // Movimientos (Luis, 11-12): en Entradas y en Salidas, el registro completo del mes, uno por uno y de mayor a menor importe.
+  // Arriba, plegado, el resumen por tipo. Lo apuntado a mano en Efectivo y BBVA (no tienen extracto) también entra; los traspasos entre tus cuentas no.
+  const ETQ_F = { extra: (x) => (x.sub && x.sub !== 'Otros' ? `Día a día · ${x.sub}` : 'Día a día'), variable: (x) => x.sub || 'Otros ingresos', cobro: (x) => { const d = D.fin.deudas.find((y) => y.id === x.deuda_id); return d?.tipo === 'trabajo' ? `Cobro: ${d.nombre}` : `Te devolvió ${d?.nombre || 'alguien'}`; } };
+  const aMano = (D.fin?.movs || []).filter((x) => x.mes === mes && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && ['Efectivo', 'BBVA'].includes(bkDe(x.banco)) && (bancoFiltro === 'todos' || bkDe(x.banco) === bancoFiltro) && (x.sub !== 'Traspaso' || x.deuda_id || String(x.concepto || '').startsWith(DEVOL)))
+    .map((x) => ({ id: 'f-' + x.id, fecha: x.fecha, banco: bkDe(x.banco), importe: (x.tipo === 'extra' ? -1 : 1) * n(x.monto), concepto: x.concepto, etq: x.sub === 'Traspaso' ? 'Préstamo' : ETQ_F[x.tipo](x), mano: true }));
+  const todos = [...L.filter((m) => m.destino !== 'transferencia').map((m) => ({ ...m, etq: etiqueta(m) })), ...aMano];
+  const agrupa = (arr) => { const g = {}; for (const m of arr) { const k = m.etq; (g[k] ||= { label: k, val: 0, k: 0 }); g[k].val += Math.abs(n(m.importe)); g[k].k++; } return Object.values(g).map((x) => ({ ...x, val: r2(x.val) })).sort((a, b) => b.val - a.val); };
+  const porImporte = (arr) => arr.slice().sort((a, b) => Math.abs(n(b.importe)) - Math.abs(n(a.importe)) || b.fecha.localeCompare(a.fecha));
+  const entL = porImporte(todos.filter((m) => n(m.importe) > 0)), salL = porImporte(todos.filter((m) => n(m.importe) < 0));
+  const ent = agrupa(entL), sal = agrupa(salL);
   const tE = r2(ent.reduce((a, x) => a + x.val, 0)), tS = r2(sal.reduce((a, x) => a + x.val, 0));
-  const suelto = (m, signo) => `<li class="mv-m"><div class="mv-t"><span class="mv-n">${esc((m.contraparte || m.concepto || 'Movimiento').slice(0, 60))}</span><b class="num mv-i">${signo}${eur(Math.abs(n(m.importe)))}</b></div><div class="mv-s xs mut"><span>${esc(fecha(m.fecha))}</span>${bkChip(m.banco)}</div></li>`;
-  const apartado = (cls, titulo, quien, arr, tot, signo, vacio) => `<section class="card mv-ap ${cls}" aria-label="${titulo}"><div class="mv-cab"><div><span class="etq ${cls === 'ent' ? 'e' : 's'}">${titulo.toUpperCase()}</span><div class="xs mut" style="margin-top:6px">${quien}</div></div><b class="num mv-tot ${cls === 'ent' ? 'pos' : 'neg'}">${signo}${eur(tot)}</b></div>
-    ${arr.length ? arr.map((x) => `<details class="mv-g"><summary><span class="mv-gn">${esc(x.label)}<span class="xs mut"> · ${x.movs.length} ${x.movs.length === 1 ? 'movimiento' : 'movimientos'}</span></span><b class="num">${signo}${eur(x.val)}</b><span class="mv-fl" aria-hidden="true"></span><span class="mv-bar"><i style="width:${tot ? Math.max(2, (x.val / tot) * 100) : 0}%"></i></span></summary><ul class="mv-ul">${x.movs.map((m) => suelto(m, signo)).join('')}</ul></details>`).join('') : `<div class="empty">${vacio}</div>`}</section>`;
+  const linea = (m, signo, i) => { const txt = (m.contraparte || m.concepto || '').slice(0, 60); return `<li class="mv-m"><span class="mv-pos num" aria-hidden="true">${i + 1}</span><div class="mv-d"><div class="mv-t"><span class="mv-n">${esc(m.etq)}</span><b class="num mv-i">${signo}${eur(Math.abs(n(m.importe)))}</b></div><div class="mv-s xs mut">${txt && txt !== m.etq ? `<span class="mv-c">${esc(txt)}</span>` : ''}<span>${esc(fecha(m.fecha))}</span>${bkChip(m.banco)}${m.mano ? '<span>apuntado a mano</span>' : ''}</div></div></li>`; };
+  const VER = 25;
+  const registro = (arr, signo) => `<ol class="mv-ul mv-reg">${arr.slice(0, VER).map((m, i) => linea(m, signo, i)).join('')}</ol>${arr.length > VER ? `<details class="mv-mas"><summary>Ver los ${arr.length - VER} restantes</summary><ol class="mv-ul mv-reg" start="${VER + 1}">${arr.slice(VER).map((m, i) => linea(m, signo, i + VER)).join('')}</ol></details>` : ''}`;
+  const resumen = (arr, tot) => `<details class="mv-res"><summary>Resumen por tipo (${arr.length})</summary><div class="mv-rl">${arr.map((x) => `<div class="mv-ri"><span class="sm">${esc(x.label)}<span class="xs mut"> · ${x.k}</span></span><b class="num sm">${eur(x.val)}</b><span class="mv-bar"><i style="width:${tot ? Math.max(2, (x.val / tot) * 100) : 0}%"></i></span></div>`).join('')}</div></details>`;
+  const apartado = (cls, titulo, quien, lista, grupos, tot, signo, vacio) => `<section class="card mv-ap ${cls}" aria-label="${titulo}"><div class="mv-cab"><div><span class="etq ${cls === 'ent' ? 'e' : 's'}">${titulo.toUpperCase()}</span><div class="xs mut" style="margin-top:6px">${quien} · ${lista.length} ${lista.length === 1 ? 'movimiento' : 'movimientos'}, de mayor a menor</div></div><b class="num mv-tot ${cls === 'ent' ? 'pos' : 'neg'}">${signo}${eur(tot)}</b></div>
+    ${lista.length ? `${resumen(grupos, tot)}${registro(lista, signo)}` : `<div class="empty">${vacio}</div>`}</section>`;
   const mesesOpc = [MES_ACT, shiftMes(MES_ACT, -1), shiftMes(MES_ACT, -2)];
   return `<section class="mt"><div class="card-h"><div><h2>Entradas y salidas de ${esc(mesLabel(mes).toLowerCase())}</h2><div class="sub">${bancoFiltro === 'todos' ? 'Todas tus cuentas' : esc(bancoFiltro)} · sin contar lo que pasas de una cuenta a otra</div></div>
     <div class="tabs">${mesesOpc.map((m) => `<button data-ctames="${m}" class="${mes === m ? 'on' : ''}">${esc(cap(mesLabel(m).split(' ')[0]))}</button>`).join('')}</div></div>
-    <div class="grid g2">${apartado('ent', 'Entradas', 'De dónde ha entrado el dinero', ent, tE, '+', 'Nada ha entrado este mes.')}${apartado('sal', 'Salidas', 'Para qué ha salido el dinero', sal, tS, '−', 'Nada ha salido este mes.')}</div>
+    <div class="grid g2">${apartado('ent', 'Entradas', 'Todo lo que ha entrado', entL, ent, tE, '+', 'Nada ha entrado este mes.')}${apartado('sal', 'Salidas', 'Todo lo que ha salido', salL, sal, tS, '−', 'Nada ha salido este mes.')}</div>
     <div class="fl-neto">Te queda este mes en ${bancoFiltro === 'todos' ? 'tus cuentas' : esc(bancoFiltro)}: <b class="num ${tE - tS < 0 ? 'neg' : 'pos'}">${eur(r2(tE - tS))}</b></div></section>`;
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ctames]'); if (b) { cuentasMes = b.dataset.ctames; render(); } });
@@ -2156,7 +2276,7 @@ function vBanco() {
   // (Mi dinero v2) Las retiradas de cajero no son gasto: pasan del banco al efectivo.
   const cajero = (m) => n(m.importe) < 0 && /cajero|reintegro|retirada (de )?efectivo|\batm\b/.test(norm(`${m.concepto || ''} ${m.contraparte || ''}`));
   const mov = (m) => `<div class="bmov qfe"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start;gap:10px"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0"><div style="min-width:0"><b>${esc(m.contraparte || m.concepto || 'Movimiento')}</b><div class="xs mut row" style="gap:6px;margin-top:4px">${bkChip(m.banco)}<span>${esc(fecha(m.fecha))}${m.contraparte && m.concepto ? ' · ' + esc(m.concepto) : ''}</span></div></div></div><span style="font-size:18px">${importeHTML(n(m.importe))}</span></div>${formMovBanco(m)}</div>`;
-  const apuntado = (m) => m.destino ? `${esc(DEST_B[m.destino].slice(3))}${m.destino === 'cobro' ? ' · ' + esc(D.fin.deudas.find((d) => d.id === m.categoria)?.nombre || '') : ''}${m.categoria && m.destino !== 'cobro' ? ' · ' + esc(INV_CAT[m.categoria] || m.categoria) : ''}${m.fijo_id ? ' · ' + esc(D.fin.fijos.find((f) => f.id === m.fijo_id)?.nombre || '') : ''}` : 'Sin apuntar';
+  const apuntado = (m) => m.destino ? `${esc(DEST_B[m.destino].slice(3))}${m.destino === 'cobro' ? ' · ' + esc(D.fin.deudas.find((d) => d.id === m.categoria)?.nombre || '') : ''}${m.categoria && m.destino !== 'cobro' ? ' · ' + esc(INV_CAT[m.categoria] || D.fin.deudas.find((d) => d.id === m.categoria)?.nombre || m.categoria) : ''}${m.fijo_id ? ' · ' + esc(D.fin.fijos.find((f) => f.id === m.fijo_id)?.nombre || '') : ''}` : 'Sin apuntar';
   const fila = (m) => m.efe
     ? `<div class="bkm"><div class="grow" style="min-width:0"><b class="sm">${esc(m.concepto.slice(0, 70))}</b><div class="xs mut row" style="gap:6px;margin-top:3px">${bkChip('Efectivo')}<span>${esc(m.efe)}</span></div></div><span class="bkm-imp">${importeHTML(n(m.importe))}</span></div>`
     : cajero(m) && m.clasif !== 'pendiente'
@@ -2295,6 +2415,7 @@ function vFinanzas() {
   ${misCuentasHTML()}
   <div class="mt">${pagosMesCard(mesFin)}</div>
   ${personasHTML(mesFin)}
+  ${prestamosHTML()}
   <div class="grid g21" style="margin-top:30px">
     <section class="card presup" aria-labelledby="tPresup"><div class="card-h"><div><h2 id="tPresup">Gasto del día a día</h2><div class="sub">Comida y ocio: lo que llevas frente a lo que te pusiste</div></div></div>${budget.length ? `<div class="presup-g">${budget.map(sobre).join('')}</div>` : '<div class="empty">Sin límites puestos para comida y ocio.</div>'}</section>
     <section class="card"><div class="card-h"><div><h2>Ahorrado</h2><div class="sub">Tu hucha</div></div></div><div class="cifra num" style="font-size:28px;font-weight:700">${eur(p.ahoTotal)}</div><div class="sm mut">Este mes llevas ${eur(p.ahoMes)} de ${eur(p.obj)}.</div>
@@ -2627,9 +2748,9 @@ const HERRAMIENTAS = {
     return { hasta: w.max, webs: w.sitios.map((s) => ({ web: s.nombre, dominio: s.dominio, impresiones_28d: s.imp, impresiones_28d_anteriores: s.impPrev, clics_28d: s.clics, posicion_media: s.pos ? +s.pos.toFixed(1) : null, visitantes: s.usuarios, conversiones: s.conv, busquedas_que_mas_aparecen: s.top.map((q) => ({ busqueda: q.consulta, impresiones: q.imp, clics: q.clics, posicion: q.pos ? +q.pos.toFixed(1) : null })), casi_en_primera_pagina: s.cerca.map((q) => ({ busqueda: q.consulta, posicion: +q.pos.toFixed(1), impresiones: q.imp })) })) };
   },
   finanzas_personales({ mes }) {
-    const p = personalMes(okMes(mes));
+    const p = personalMes(okMes(mes)), PR = prestamos();
     if (!p) return { error: D.errors.finanzas || 'Finanzas no disponibles.' };
-    return { mes: p.m, nomina_cobrada: p.nomina, nomina_referencia: p.ref, recibido: p.rec, gastado: p.gas, disponible: p.dis, disponible_tras_pagar_pendientes: p.trasPend, fijos_total: p.fijT, fijos_pagados: p.fijP, fijos_pendientes: D.fin.fijos.filter((f) => typeof p.pag[f.id] !== 'number').map((f) => ({ nombre: f.nombre, importe: n(f.monto), banco: f.banco })), extras_pagados: p.extP, extras_pendientes: p.extPend, me_deben: p.deudas.map((d) => ({ quien: d.nombre, tipo: d.tipo, total: n(d.total), cobrado: d.cob, pendiente: d.pend })), me_deben_total: p.debenT, hucha_total: p.ahoTotal, hucha_este_mes: p.ahoMes, objetivo_ahorro_mensual: p.obj, movimientos: D.fin.movs.filter((x) => x.mes === p.m).map((x) => ({ tipo: x.tipo, concepto: x.concepto, importe: n(x.monto), fecha: x.fecha, hecho: x.hecho })) };
+    return { mes: p.m, nomina_cobrada: p.nomina, nomina_referencia: p.ref, recibido: p.rec, gastado: p.gas, disponible: p.dis, disponible_tras_pagar_pendientes: p.trasPend, fijos_total: p.fijT, fijos_pagados: p.fijP, fijos_pendientes: D.fin.fijos.filter((f) => typeof p.pag[f.id] !== 'number').map((f) => ({ nombre: f.nombre, importe: n(f.monto), banco: f.banco })), extras_pagados: p.extP, extras_pendientes: p.extPend, me_deben: PR.L.filter((x) => x.sentido === 'me_deben').map((x) => ({ quien: x.nombre, tipo: x.tipo === 'adelanto' ? 'pagado por esa persona (banco)' : x.tipo, prestado: x.prestado, devuelto: x.devuelto, pendiente: x.falta, desde: x.fecha })), me_deben_total: PR.meDebenT, deudores: PR.deudores, yo_debo: PR.debo.map((x) => ({ a_quien: x.nombre, prestado: x.prestado, devuelto: x.devuelto, pendiente: x.falta, desde: x.fecha })), yo_debo_total: PR.deboT, hucha_total: p.ahoTotal, hucha_este_mes: p.ahoMes, objetivo_ahorro_mensual: p.obj, movimientos: D.fin.movs.filter((x) => x.mes === p.m).map((x) => ({ tipo: x.tipo, concepto: x.concepto, importe: n(x.monto), fecha: x.fecha, hecho: x.hecho })) };
   },
   buscar_documentos({ texto, carpeta }) {
     const L = (D.docs?.archivos || []).filter((a) => a.ficha);
@@ -2683,7 +2804,7 @@ function contextoDia() {
   const L = [];
   try { const ag = agenda(HOYS, dAdd(HOYS, 1), 'todo'); for (const [d, l] of Object.entries(ag)) L.push(`${d === HOYS ? 'Hoy' : 'Mañana'} (${d}): ${l.length ? l.map((i) => `${i.t || 'todo el día'} ${i.titulo}${i.hecho ? ' (hecho)' : ''}`).join('; ') : 'nada apuntado'}`); } catch { /* sin agenda */ }
   try { const e = empresaMes(MES_ACT); L.push(`Empresa este mes (${MES_ACT}): ingresos de trabajos finalizados ${e.ing} €, gastos ${e.gas} €, margen ${e.margen} €, ${e.pendientes.length} trabajos abiertos (previsto ${e.previsto} €).`); } catch { /* */ }
-  try { const p = personalMes(MES_ACT); if (p) L.push(`Personal este mes: disponible ${p.dis} €, fijos pendientes de pagar ${p.fijPend} €, le deben ${p.debenT} €, hucha ${p.ahoTotal} €.`); } catch { /* */ }
+  try { const p = personalMes(MES_ACT), PR = prestamos(); if (p) L.push(`Personal este mes: disponible ${p.dis} €, fijos pendientes de pagar ${p.fijPend} €, le deben ${PR.meDebenT} € (${PR.deudores} deudores)${PR.deboT ? `, él debe ${PR.deboT} €` : ''}, hucha ${p.ahoTotal} €.`); } catch { /* */ }
   if (D.solOk) { const pend = D.requests.filter((r) => !r.reviewed_at); L.push(`Solicitudes de las webs sin revisar: ${pend.length}${pend.length ? ` (la más antigua de hace ${Math.max(...pend.map((r) => diasDesde(r.created_at)))} días)` : ''}.`); }
   const opps = (D.opps || []).filter((o) => o.estado === 'nueva');
   L.push(`Propuestas de los agentes por decidir: ${opps.length}${opps.length ? ': ' + opps.slice(0, 5).map((o) => `${o.titulo} [id ${o.id}]`).join('; ') : ''}.`);
@@ -4983,7 +5104,7 @@ function render() {
 }
 function ruta() {
   let [v, q] = location.hash.slice(1).split('?');
-  if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else { ageTab = tab; agFiltro = { mejorar: 'prop' }[tab] || 'todo'; } v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') { ageTab = 'mejorar'; agFiltro = FILTRO_AG[new URLSearchParams(q || '').get('f')] || 'todo'; } view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); leerAvisosRuta(); }
+  if (ALIAS[v]) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else { ageTab = tab; agFiltro = { mejorar: 'prop' }[tab] || 'todo'; } v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') { ageTab = 'mejorar'; agFiltro = FILTRO_AG[new URLSearchParams(q || '').get('f')] || 'todo'; } view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); if (q === 'prestamos') requestAnimationFrame(() => $('prestamos')?.scrollIntoView({ block: 'start' })); leerAvisosRuta(); }
 addEventListener('hashchange', ruta);
 // (9-12) La app del móvil pide abrir un trabajo o una solicitud: #trabajos?job=ID (&editar=1) · #solicitudes?conv=ID.
 // Se abre la misma ventana que en el ordenador (cerrar/aprobar, editar, eliminar) y al cerrarla se vuelve a donde estaba Luis.
