@@ -847,8 +847,16 @@ function vTrabajos() {
   else if (jobFilter === 'finalizados') js = js.filter((j) => j.status === 'finalizado');
   else if (jobFilter === 'cancelados') js = js.filter((j) => j.status === 'cancelado');
   const tabs = [['proximos', 'Próximos'], ['mes', `De ${mesCorto(mesFin)}`], ['revision', 'En revisión'], ['finalizados', 'Finalizados'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
-  return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · lo facturado por tipo y la meta están en <a href="#empresa-dinero">Empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
-  <section class="card"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  // Resumen (11-12): solo con datos que ya hay. «A cobrar» suma el precio fijo de lo confirmado que aún no se ha hecho (igual que el Informe).
+  const abiertos = D.jobs.filter((j) => j.job_date >= HOYS && ['confirmado', 'en_curso'].includes(j.status));
+  const aCobrar = r2(abiertos.reduce((a, j) => a + previstoJob(j), 0)), sinFijo = abiertos.filter((j) => j.price_type !== 'fijo').length;
+  const nRev = D.jobs.filter((j) => j.status === 'pendiente_revision').length;
+  const resumen = `<div class="tj-res" aria-label="Resumen"><button type="button" class="tj-st" data-jf="proximos"><span class="tj-sl">Próximos</span><b class="num">${abiertos.length}</b><span class="tj-ss">${abiertos.length === 1 ? 'confirmado' : 'confirmados'}</span></button><div class="tj-st"><span class="tj-sl">A cobrar</span><b class="num">${eur(aCobrar)}</b><span class="tj-ss">${sinFijo ? `precio fijo · ${sinFijo} sin fijar` : 'de los próximos'}</span></div><button type="button" class="tj-st${nRev ? ' aten' : ''}" data-jf="revision"><span class="tj-sl">Por revisar</span><b class="num">${nRev}</b><span class="tj-ss">${nRev ? 'esperan tu visto bueno' : 'todo al día'}</span></button></div>`;
+  return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo`, '<button class="btn tj-nuevo" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
+  ${resumen}
+  <div class="tj-barra"><div class="tj-mes">${mesNavHTML()}</div><a class="sm tj-emp" href="#empresa-dinero">Lo facturado está en Empresa →</a></div>
+  <nav class="tj-tabs" aria-label="Filtrar trabajos">${tabs.map(([k, l]) => `<button type="button" data-jf="${k}" class="${jobFilter === k ? 'on' : ''}" aria-pressed="${jobFilter === k}">${l}</button>`).join('')}</nav>
+  <section class="card tj-lista">
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
   ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${avisoCierre(j)}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
   </tbody></table></div>
@@ -1321,8 +1329,50 @@ function vInforme() {
   faltaMeta.push('Preparar creatividades (vídeos/fotos) y medición de clics a WhatsApp o web antes de invertir.');
   faltaMeta.push('Completar la conexión de Meta para los avisos automáticos por WhatsApp de Tramo.');
 
+  // ---- «Aquí mis cosas» (Luis, 11-12): tarjetas pequeñas con lo que más mira. Todo sale de datos y funciones que ya existen.
+  const ac = (href, ico, tit, val, l1 = '', l2 = '', cls = '') => `<a class="ac ${cls}" href="${href}"><span class="ac-t"><span aria-hidden="true">${ico}</span>${esc(tit)}</span><b class="ac-v num">${val}</b>${l1 ? `<span class="ac-s">${l1}</span>` : ''}${l2 ? `<span class="ac-s ac-s2">${l2}</span>` : ''}</a>`;
+  const pl = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
+  const adsTarjeta = (plat, tit, ico) => {
+    if (!A.ok) return ac('#anuncios', ico, tit, 'Sin conectar', 'Núcleo aún no lee esta cuenta', '', 'ac-vacio');
+    const cu = A.cuentas.filter((c) => c.plataforma === plat), camps = A.campanas.filter((c) => c.plataforma === plat);
+    const T = camps.reduce((a, c) => ({ gasto: a.gasto + c.t.gasto, clics: a.clics + c.t.clics, cont: a.cont + c.t.cont }), { gasto: 0, clics: 0, cont: 0 });
+    const activas = camps.filter((c) => estadoAn(c.estado)[0] === 'Activa').length;
+    const hasta = (D.anun?.filas || []).filter((x) => x.plataforma === plat && (n(x.gasto) || n(x.clics) || n(x.impresiones))).map((x) => x.fecha).sort().pop() || null;
+    const sync = cu.map((c) => c.ultima_sync).filter(Boolean).sort().pop() || null;
+    const viejo = hasta && hasta < dAdd(HOYS, -2);
+    const dato = hasta ? `Último dato: ${esc(fecha(hasta))}${viejo ? ' · desactualizado' : ''}` : sync ? `Sincronizado ${esc(fechaHora(sync))}, sin actividad` : 'Sin ningún dato todavía';
+    if (!cu.length) return ac('#anuncios', ico, tit, 'Sin conectar', 'No hay cuenta de ' + (plat === 'google' ? 'Google Ads' : 'Meta') + ' en Núcleo', '', 'ac-vacio');
+    if (!camps.length) return ac('#anuncios', ico, tit, 'Sin campañas', 'No hay ninguna campaña creada', dato, 'ac-vacio');
+    if (!T.gasto && !activas) return ac('#anuncios', ico, tit, 'En pausa', `Sin gasto en ${esc(mesCorto(MES_ACT).toLowerCase())} · ${pl(camps.length, 'campaña', 'campañas')}`, dato, 'ac-vacio');
+    return ac('#anuncios', ico, tit, eur(T.gasto), `${nf(T.clics)} clics · ${pl(r2(T.cont), 'contacto', 'contactos')}${T.gasto && !T.cont ? ' medidos' : ''}`, `${pl(activas, 'activa', 'activas')} · ${dato}`, viejo ? 'ac-aviso' : '');
+  };
+  const FM = P ? fijosMes(MES_ACT, P.pag) : [], FI = P ? ingFijosMes(MES_ACT, P.pag) : [];
+  const pagado = (f) => typeof P.pag[f.id] === 'number';
+  const fijPag = FM.filter(pagado).length, cobFij = FI.filter(pagado).length;
+  const cobPend = P ? r2(FI.filter((f) => !pagado(f)).reduce((a, f) => a + n(f.monto), 0)) : 0;
+  const webCard = (s) => {
+    const ms = D.metrics.filter((x) => x.site_id === s.id && x.fecha >= w7.lim), sum = (k) => ms.reduce((t, x) => t + n(x[k]), 0);
+    const ult = ms.map((x) => x.fecha).sort().pop() || null, sol = reqs.filter((r) => r.source && (s.dominio || '').includes(r.source)).length;
+    const viejo = ult && ult < dAdd(HOYS, -2);
+    return `<a class="aw" href="#webs" style="--web:var(${s.col})"><span class="aw-t"><span class="dot" style="background:var(${s.col})"></span><b>${esc(s.dominio || s.nombre)}</b></span>${ult ? `<div class="aw-k"><div><b class="num">${nf(sum('impresiones'))}</b><span>Visto</span></div><div><b class="num">${nf(sum('clics'))}</b><span>Clics</span></div><div><b class="num">${nf(sum('sesiones'))}</b><span>Sesiones</span></div><div><b class="num">${nf(sum('conversiones'))}</b><span>Contactos</span></div></div><span class="ac-s${viejo ? ' ac-aviso-t' : ''}">Últimos 7 días · datos hasta el ${esc(fecha(ult))}${viejo ? ' · desactualizado' : ''}${D.solOk ? ` · ${pl(sol, 'solicitud', 'solicitudes')} en total` : ''}</span>` : '<div class="ac-v ac-vacio-t">Sin datos todavía</div><span class="ac-s">Aún no han llegado datos de Google a Núcleo para esta web.</span>'}</a>`;
+  };
+  const misCosas = `<section class="mis-cosas" aria-labelledby="mcT"><div class="mc-h"><h2 id="mcT">Aquí mis cosas</h2><span class="xs mut">${esc(mesLabel(MES_ACT))}</span></div>
+    <div class="mc-grid">
+      ${ac('#trabajos', '🚚', 'Trabajos realizados', pl(em.nFin, 'trabajo', 'trabajos'), `Facturado ${eur(em.ing)}`, `${em.pendientes.length} por hacer o revisar`)}
+      ${adsTarjeta('google', 'Google Ads', '🔎')}
+      ${adsTarjeta('meta', 'Meta Ads', '📘')}
+      ${ac('#finanzas', '⬆️', 'Ingresos del mes', P ? eur(P.rec) : '—', P ? 'Mi dinero: nómina, cobros y extras' : 'Sin datos', `Empresa facturó ${eur(em.ing)}`)}
+      ${ac('#finanzas', '⬇️', 'Gastos del mes', P ? eur(P.gas) : '—', P ? 'Mi dinero: fijos pagados y gastos' : 'Sin datos', `Empresa gastó ${eur(em.gas)}`)}
+      ${P ? ac('#finanzas', '📌', 'Fijos a pagar', `${fijPag} de ${FM.length}`, FM.length ? 'pagados' : 'No hay fijos este mes', FM.length ? (P.fijPend > 0 ? `Faltan ${eur(P.fijPend)}` : 'Todo pagado') : '', FM.length && P.fijPend > 0 ? 'ac-aviso' : '') : ac('#finanzas', '📌', 'Fijos a pagar', '—', 'Sin datos')}
+      ${P ? ac('#finanzas', '💶', 'A cobrar', FI.length ? `${cobFij} de ${FI.length}` : '—', FI.length ? 'ingresos fijos cobrados' : 'Sin ingresos fijos este mes', `${FI.length && cobPend > 0 ? `Faltan ${eur(cobPend)} · ` : ''}Te deben ${eur(P.debenT)}`) : ac('#finanzas', '💶', 'A cobrar', '—', 'Sin datos')}
+    </div>
+    <div class="mc-h mc-h2"><h3>Mis webs</h3><a class="sm" href="#webs">Abrir Webs →</a></div>
+    <div class="aw-grid">${w7.sitios.length ? w7.sitios.map(webCard).join('') : ['armamuebles.es', 'obralocalmadrid.es', 'mudanzas360.es'].map((d) => `<a class="aw" href="#webs"><span class="aw-t"><b>${d}</b></span><div class="ac-v ac-vacio-t">Sin datos todavía</div><span class="ac-s">Aún no han llegado datos de Google a Núcleo.</span></a>`).join('')}</div></section>
+  `;
+
   return `${srcErr('tramo', 'finanzas', 'webby', 'solicitudes')}${head('Informe diario', `${cap(fechaL(HOYS))} · resumen en directo de todo tu negocio y finanzas`, '<button class="btn2" data-act="reintentar">↻ Actualizar</button>')}
-  <div class="grid g4">
+  ${misCosas}
+  <div class="grid g4 mt">
     ${kpi('kc', '🚚', 'Tramo hoy', `${trabHoy.length} ${trabHoy.length === 1 ? 'trabajo' : 'trabajos'}`, `${proxJobs.length} próximos · ${eur(proxTotal)}`, serieTramo7)}
     ${kpi('kg', '💰', 'Mi dinero (mes)', P ? eur(P.rec) : '—', P ? `gastado ${eur(P.gas)} (${gasVsRecPct} %)` : 'Sin datos', serieFin7)}
     ${kpi('ka', '📩', 'Solicitudes web', `${solHoy} hoy`, `${solPend} sin revisar · ${reqs.length} total`, serieConv7)}
@@ -2054,15 +2104,17 @@ function flujoCuentasHTML(M) {
     if (m.destino === 'adelanto') return `Pagado por ${m.categoria || 'otra persona'}`;
     return DEST_B[m.destino]?.slice(3) || m.destino;
   };
-  const agrupa = (arr) => Object.entries(arr.reduce((a, m) => { const k = etiqueta(m); a[k] = (a[k] || 0) + Math.abs(n(m.importe)); return a; }, {})).map(([label, val]) => ({ label, val: r2(val) })).sort((a, b) => b.val - a.val);
+  // Movimientos (Luis, 11-12): dos apartados, Entradas y Salidas, con el total y agrupados por de dónde vienen o para qué fueron
+  const agrupa = (arr) => { const g = {}; for (const m of arr) { const k = etiqueta(m); (g[k] ||= { label: k, val: 0, movs: [] }); g[k].val += Math.abs(n(m.importe)); g[k].movs.push(m); } return Object.values(g).map((x) => ({ ...x, val: r2(x.val), movs: x.movs.sort((a, b) => b.fecha.localeCompare(a.fecha)) })).sort((a, b) => b.val - a.val); };
   const ent = agrupa(L.filter((m) => m.importe > 0 && m.destino !== 'transferencia')), sal = agrupa(L.filter((m) => m.importe < 0 && m.destino !== 'transferencia'));
   const tE = r2(ent.reduce((a, x) => a + x.val, 0)), tS = r2(sal.reduce((a, x) => a + x.val, 0));
-  const barras2 = (arr, tot, col, signo = '') => arr.length ? arr.slice(0, 9).map((x) => `<div class="fl-i"><span class="sm">${esc(x.label)}</span><b class="num">${signo}${eur(x.val)}</b><div class="fl-b"><span style="width:${tot ? (x.val / tot) * 100 : 0}%;background:${col}"></span></div></div>`).join('') : '<div class="empty">Nada este mes.</div>';
+  const suelto = (m, signo) => `<li class="mv-m"><div class="mv-t"><span class="mv-n">${esc((m.contraparte || m.concepto || 'Movimiento').slice(0, 60))}</span><b class="num mv-i">${signo}${eur(Math.abs(n(m.importe)))}</b></div><div class="mv-s xs mut"><span>${esc(fecha(m.fecha))}</span>${bkChip(m.banco)}</div></li>`;
+  const apartado = (cls, titulo, quien, arr, tot, signo, vacio) => `<section class="card mv-ap ${cls}" aria-label="${titulo}"><div class="mv-cab"><div><span class="etq ${cls === 'ent' ? 'e' : 's'}">${titulo.toUpperCase()}</span><div class="xs mut" style="margin-top:6px">${quien}</div></div><b class="num mv-tot ${cls === 'ent' ? 'pos' : 'neg'}">${signo}${eur(tot)}</b></div>
+    ${arr.length ? arr.map((x) => `<details class="mv-g"><summary><span class="mv-gn">${esc(x.label)}<span class="xs mut"> · ${x.movs.length} ${x.movs.length === 1 ? 'movimiento' : 'movimientos'}</span></span><b class="num">${signo}${eur(x.val)}</b><span class="mv-fl" aria-hidden="true"></span><span class="mv-bar"><i style="width:${tot ? Math.max(2, (x.val / tot) * 100) : 0}%"></i></span></summary><ul class="mv-ul">${x.movs.map((m) => suelto(m, signo)).join('')}</ul></details>`).join('') : `<div class="empty">${vacio}</div>`}</section>`;
   const mesesOpc = [MES_ACT, shiftMes(MES_ACT, -1), shiftMes(MES_ACT, -2)];
-  return `<section class="card mt"><div class="card-h"><div><h2>De dónde entra y a dónde va</h2><div class="sub">${bancoFiltro === 'todos' ? 'Tus dos bancos' : esc(bancoFiltro)} · sin contar lo que pasas de una cuenta a otra</div></div>
+  return `<section class="mt"><div class="card-h"><div><h2>Entradas y salidas de ${esc(mesLabel(mes).toLowerCase())}</h2><div class="sub">${bancoFiltro === 'todos' ? 'Todas tus cuentas' : esc(bancoFiltro)} · sin contar lo que pasas de una cuenta a otra</div></div>
     <div class="tabs">${mesesOpc.map((m) => `<button data-ctames="${m}" class="${mes === m ? 'on' : ''}">${esc(cap(mesLabel(m).split(' ')[0]))}</button>`).join('')}</div></div>
-    <div class="grid g2"><div class="fl ent"><div class="fl-cab"><span><span class="etq e">ENTRA</span></span><b class="num pos">${eur(tE)}</b></div>${barras2(ent, tE, 'var(--ok-t)', '+')}</div>
-    <div class="fl sal"><div class="fl-cab"><span><span class="etq s">SALE</span></span><b class="num neg">${eur(tS)}</b></div>${barras2(sal, tS, 'var(--sale-bar)', '−')}</div></div>
+    <div class="grid g2">${apartado('ent', 'Entradas', 'De dónde ha entrado el dinero', ent, tE, '+', 'Nada ha entrado este mes.')}${apartado('sal', 'Salidas', 'Para qué ha salido el dinero', sal, tS, '−', 'Nada ha salido este mes.')}</div>
     <div class="fl-neto">Te queda este mes en ${bancoFiltro === 'todos' ? 'tus cuentas' : esc(bancoFiltro)}: <b class="num ${tE - tS < 0 ? 'neg' : 'pos'}">${eur(r2(tE - tS))}</b></div></section>`;
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ctames]'); if (b) { cuentasMes = b.dataset.ctames; render(); } });
@@ -2123,7 +2175,7 @@ function vBanco() {
   <p class="xs mut" style="margin:8px 0 0">Toca una tarjeta para ver solo sus movimientos.</p>
   ${pend.length ? `<section class="card mt"><div class="card-h"><div><h2>¿Qué fue esto?</h2><div class="sub">Dime qué es y lo apunto donde toca. Quedan ${pend.length}.</div></div></div><div class="grid" style="gap:10px">${pend.slice(0, 15).map(mov).join('')}</div>${pend.length > 15 ? `<p class="sm mut">Y ${pend.length - 15} más: ve confirmando y aparecerán.</p>` : ''}</section>` : ''}
   ${flujoCuentasHTML(M)}
-  <section class="card mt"><div class="card-h"><div><h2>Movimientos</h2><div class="sub">Por días. Lo apuntado va a Mi dinero o a Inversiones.</div></div></div>${filtros}<div class="mov-lista">${lista}</div></section>
+  <details class="plegado mt"><summary>Ver todos por días y cambiar lo apuntado</summary><section class="card"><div class="card-h"><div><h2>Todos los movimientos</h2><div class="sub">Por días. Lo apuntado va a Mi dinero o a Inversiones.</div></div></div>${filtros}<div class="mov-lista">${lista}</div></section></details>
   <details class="plegado mt"><summary>Ajustes de cuentas</summary>
   <div class="grid g2">${extractoCard()}
     <section class="card"><div class="card-h"><div><h2>Lo que ya sé reconocer</h2><div class="sub">Reglas aprendidas de tus respuestas. Si un movimiento contiene la palabra, lo apunto solo.</div></div></div><div class="list">
@@ -4927,7 +4979,7 @@ function render() {
   const mismaVista = view === vistaPintada, yAntes = scrollY;
   $('main').classList.toggle('anim', !mismaVista); vistaPintada = view;
   if (D.cargando) { $('main').innerHTML = esqueleto(); return; }
-  try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); if (mismaVista && scrollY !== yAntes) scrollTo(0, yAntes); } catch (e) { console.error(e); $('main').innerHTML = errorCaja('Esta sección no se ha podido mostrar.', e.message, 'redibujar'); }
+  try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); const tj = document.querySelector('.tj-tabs .on'); if (tj) tj.parentElement.scrollLeft = Math.max(0, tj.offsetLeft - 12); if (mismaVista && scrollY !== yAntes) scrollTo(0, yAntes); } catch (e) { console.error(e); $('main').innerHTML = errorCaja('Esta sección no se ha podido mostrar.', e.message, 'redibujar'); }
 }
 function ruta() {
   let [v, q] = location.hash.slice(1).split('?');

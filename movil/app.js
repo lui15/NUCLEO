@@ -150,7 +150,7 @@ const LOCAL = {
     cargarAvisos(); return { ok: true };
   },
   async ver_apartado({ apartado, mostrar }) {
-    const k = { agentes: 'avisos', empresa: 'empresa-dinero', agenda: 'calendario', 'segundo cerebro': 'cerebro' }[apartado] || String(apartado || '');
+    const k = { agentes: 'avisos', empresa: 'empresa-dinero', agenda: 'calendario', movimientos: 'banco', 'segundo cerebro': 'cerebro' }[apartado] || String(apartado || '');
     if (!SECC[k] && !['inicio', 'negocio', 'dinero', 'avisos', 'notas'].includes(k)) return { error: 'No existe ese apartado.', apartados: ['inicio', 'negocio', 'dinero', 'avisos', 'notas', ...Object.keys(SECC)] };
     const antes = location.hash, sale = '#' + k; location.hash = sale;
     let t = '', igual = 0;
@@ -645,7 +645,7 @@ function vAjustes() {
     </section>`;
 }
 // Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
-const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'BANCO', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
+const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'MOVIMIENTOS', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
 const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.html' : '../index.html';
 let marco = null, panelAl = 0, marcoDia = '';

@@ -137,7 +137,7 @@ function vMas() {
   const sol = nuevas();
   const L = [['', [['#avisos', 'Agentes', 'agentes', '#0a6fb8', X.agentes().length], ['#hablar', 'Nova', 'nova', '#d9430f'], ['#notas', 'Notas', 'nota', '#b45309'], ['#ajustes', 'Ajustes', 'ajustes', '#1e2f66']]],
     ['Negocio', [['#solicitudes', 'Solicitudes', 'solicitudes', '#c8102e', sol], ['#trabajos', 'Trabajos', 'trabajos', '#0f6a99'], ['#calendario', 'Calendario', 'calendario', '#0a6fb8'], ['#equipo', 'Equipo', 'equipo', '#0f6b5b']]],
-    ['Dinero', [['#empresa-dinero', 'Empresa', 'empresa', '#b45309'], ['#finanzas', 'Finanzas', 'dinero', '#0f6b5b'], ['#banco', 'Banco', 'banco', '#1e2f66'], ['#inversiones', 'Inversiones', 'inversiones', '#0f6a99']]],
+    ['Dinero', [['#empresa-dinero', 'Empresa', 'empresa', '#b45309'], ['#finanzas', 'Finanzas', 'dinero', '#0f6b5b'], ['#banco', 'Movimientos', 'banco', '#1e2f66'], ['#inversiones', 'Inversiones', 'inversiones', '#0f6a99']]],
     ['Crecer', [['#webs', 'Webs', 'webs', '#0f6a99'], ['#anuncios', 'Anuncios', 'anuncios', '#c8102e'], ['#proyectos', 'Proyectos', 'proyectos', '#1e2f66'], ['#informe', 'Informe', 'informe', '#b45309'], ['#cerebro', 'Cerebro', 'cerebro', '#d9430f']]]];
   return L.map(([t, l]) => `${t ? `<p class="gr">${t}</p>` : ''}<section class="rej">${l.map((x) => `<a style="--c:${x[3]}" href="${x[0]}"><span class="tile">${I(x[2])}</span>${x[1].toUpperCase()}${x[4] ? `<span class="gl">${x[4]}</span>` : ''}</a>`).join('')}</section>`).join('');
 }
