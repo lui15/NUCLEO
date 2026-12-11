@@ -265,7 +265,7 @@ function personalMes(m) {
   const fijT = r2(FM.reduce((a, f) => a + n(f.monto), 0));
   const fijP = r2(FM.reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const fijPend = r2(FM.reduce((a, f) => a + (typeof pag[f.id] === 'number' ? 0 : n(f.monto)), 0));
-  const varC = r2(vars.filter((x) => x.hecho).reduce((a, x) => a + n(x.monto), 0));
+  const varC = r2(vars.filter((x) => x.hecho && x.sub !== 'Traspaso').reduce((a, x) => a + n(x.monto), 0));
   const extP = r2(ext.filter((x) => x.hecho && x.sub !== 'Traspaso').reduce((a, x) => a + n(x.monto), 0));
   const extPend = r2(ext.filter((x) => !x.hecho).reduce((a, x) => a + n(x.monto), 0));
   const cobM = r2(mv.filter((x) => x.tipo === 'cobro').reduce((a, x) => a + n(x.monto), 0));
@@ -1464,7 +1464,7 @@ function pagosMesDatos(m = MES_ACT) {
   VAR.filter((x) => x.tipo === 'variable').forEach((x) => entra.push({ k: 'var', v: x, ini: (x.concepto || '?')[0].toUpperCase(), nombre: x.concepto || 'Ingreso variable', sub: 'Ingreso variable · pendiente', imp: n(x.monto), cobrado: false, falta: n(x.monto) }));
   // Ya cobrado: todo lo que ha entrado este mes (cobros de deudas e ingresos sueltos), cada uno en su fila
   const enMano = (x) => (bkDe(x.banco) === 'Efectivo' ? ' · en efectivo' : x.banco ? ' · ' + bkDe(x.banco) : '');
-  (D.fin.movs || []).filter((x) => x.mes === m && x.hecho && (x.tipo === 'cobro' || x.tipo === 'variable')).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => {
+  (D.fin.movs || []).filter((x) => x.mes === m && x.hecho && x.sub !== 'Traspaso' && (x.tipo === 'cobro' || x.tipo === 'variable')).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => {
     const deu = x.tipo === 'cobro' ? D.fin.deudas.find((d) => d.id === x.deuda_id) : null, nom = deu ? deu.nombre : x.concepto || x.sub || 'Ingreso';
     entra.push({ k: x.tipo === 'cobro' ? 'cobro' : 'var', v: x.tipo === 'variable' && x.sub === 'Ingreso variable' ? x : null, ini: (nom[0] || '?').toUpperCase(), nombre: nom, sub: `${deu ? 'Te ha pagado' : x.sub || 'Ingreso'} · ${fechaC(x.fecha).replace(/ de \d{4}$| \d{4}$/, '')}${enMano(x)}`, imp: n(x.monto), cobrado: true });
   });

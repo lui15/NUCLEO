@@ -126,7 +126,7 @@ export function personalMes(m) {
   const fijP = r2(fijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const ingF = r2(ingFijosMes(m, pag).reduce((a, f) => a + (typeof pag[f.id] === 'number' ? pag[f.id] : 0), 0));
   const deudas = F.deudas.map((d) => { const cob = r2(F.movs.filter((x) => x.tipo === 'cobro' && x.deuda_id === d.id).reduce((a, x) => a + n(x.monto), 0)); return { ...d, cob, pend: r2(Math.max(0, n(d.total) - cob)) }; });
-  const varC = suma('variable', (x) => x.hecho), extP = suma('extra', (x) => x.hecho && x.sub !== 'Traspaso'), cob = suma('cobro');
+  const varC = suma('variable', (x) => x.hecho && x.sub !== 'Traspaso'), extP = suma('extra', (x) => x.hecho && x.sub !== 'Traspaso'), cob = suma('cobro');
   return { m, pag, nomina, ref: n(F.config.sueldo_ref), deudas, varC, extP, cob, fijP, ingF, ahoMes, rec: r2((nomina || 0) + varC + cob + ingF), gas: r2(fijP + extP) };
 }
 export function casaMes(m) {
@@ -161,7 +161,7 @@ export function pagosMes(m) {
   pm.deudas.filter((d) => d.pend > 0).forEach((d) => entra.push({ k: 'deuda', id: d.id, nombre: d.nombre, ok: false, sub: d.cob ? `Ya te ha pagado ${eur(d.cob)}` : 'Te debe', imp: d.pend }));
   ingFijosMes(m, pm.pag).forEach((f) => { const ok = typeof pm.pag[f.id] === 'number'; entra.push({ k: 'fijo', id: f.id, nombre: f.nombre, ok, sub: (f.hasta ? 'Ingreso temporal' : 'Ingreso fijo') + (f.dia ? ' · día ' + f.dia : ''), imp: r2(ok ? pm.pag[f.id] : n(f.monto)) }); });
   F.movs.filter((x) => enMes(x) && x.tipo === 'variable' && !x.hecho).forEach((x) => entra.push({ k: 'var', id: x.id, nombre: x.concepto || 'Ingreso', ok: false, sub: 'Pendiente de cobrar', imp: n(x.monto) }));
-  F.movs.filter((x) => x.mes === m && x.hecho && ['cobro', 'variable'].includes(x.tipo)).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => {
+  F.movs.filter((x) => x.mes === m && x.hecho && x.sub !== 'Traspaso' && ['cobro', 'variable'].includes(x.tipo)).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => {
     const d = x.tipo === 'cobro' && F.deudas.find((y) => y.id === x.deuda_id), b = bkDe(x.banco);
     entra.push({ k: x.tipo === 'variable' && x.sub === 'Ingreso variable' ? 'var' : 'cobro', id: x.id, nombre: d ? d.nombre : x.concepto || x.sub || 'Ingreso', ok: true, sub: `${fechaDM(x.fecha)}${b === 'Otro' ? '' : ' · ' + b}`, imp: n(x.monto) });
   });
