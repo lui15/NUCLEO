@@ -818,6 +818,7 @@ function vEmpresaDinero() {
   ${empresaCabHTML(e)}
   <div class="mt">${empresaDineroHTML()}</div>`;
 }
+const avisoCierre = (j) => (j.status === 'pendiente_revision' ? '<span class="tc-aviso">Toca para revisarlo y cerrarlo</span>' : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? '<span class="tc-aviso">Toca para cerrar el trabajo</span>' : '');
 function vTrabajos() {
   let js = D.jobs.slice();
   if (jobFilter === 'proximos') js = js.filter((j) => j.job_date >= HOYS && j.status !== 'cancelado').sort((a, b) => (a.job_date + a.start_time).localeCompare(b.job_date + b.start_time));
@@ -828,15 +829,15 @@ function vTrabajos() {
   const tabs = [['proximos', 'Próximos'], ['mes', `De ${mesCorto(mesFin)}`], ['revision', 'En revisión'], ['finalizados', 'Finalizados'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
   return `${srcErr('tramo')}${head('Trabajos', `${D.jobs.length} trabajos en Tramo · lo facturado por tipo y la meta están en <a href="#empresa-dinero">Empresa</a>`, mesNavHTML() + '<button class="btn" data-act="nuevoTrabajo">+ Nuevo trabajo</button>')}
   <section class="card"><div class="card-h"><h2>Lista de trabajos</h2><div class="tabs">${tabs.map(([k, l]) => `<button data-jf="${k}" class="${jobFilter === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-  <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th><th class="r"><span class="vh">Acciones</span></th></tr></thead><tbody>
-  ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${j.status === 'pendiente_revision' ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? ` <button class="btn2 sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : ''}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td><td class="r"><span class="tj-acc"><button class="btn-ic sm" data-editjob="${esc(j.id)}" title="Editar" aria-label="Editar ${esc(j.client_name)}"><svg class="i"><use href="#i-editar"/></svg></button><button class="btn-ic sm" data-borrajob="${esc(j.id)}" title="Eliminar" aria-label="Eliminar ${esc(j.client_name)}"><svg class="i"><use href="#i-borrar"/></svg></button></span></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
+  <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajo</th><th>Cliente</th><th>Lugar</th><th>Encargado</th><th>Estado</th><th class="r">Importe</th></tr></thead><tbody>
+  ${js.map((j) => `<tr class="tj-fila" data-cjob="${esc(j.id)}"><td class="num">${esc(fecha(j.job_date))}<div class="mut xs">${esc(hora(j.start_time))}</div></td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dot" style="background:var(${COL_TIPO[j.job_type]})"></span>${esc(TIPO[j.job_type])}</span></td><td>${esc(j.client_name)}<div class="mut xs">${esc(j.client_phone)}</div></td><td class="sm">${esc(lugar(j))}</td><td>${esc(nombre(j.encargado_id))}</td><td>${pill(j.status)}${avisoCierre(j)}</td><td class="r num">${j.status === 'finalizado' ? `<b>${eur(ingresoJob(j))}</b>` : j.price_amount ? `<span class="mut">${eur(j.price_amount)}${j.price_type !== 'fijo' ? '/' + esc(j.price_type) : ''}</span>` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nada en esta lista.</td></tr>'}
   </tbody></table></div>
-  <div class="tcards">${js.map((j) => { const x = j.job_date ? dParse(j.job_date) : null; const tel = String(j.client_phone || '').replace(/[^\d+]/g, '');
-    return `<div class="tc-job" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><div class="tc-l1"><span>${x ? esc(cap(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))) + ' ' + x.getDate() : '—'}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''}</span>${pill(j.status)}</div>
+  <div class="tcards">${js.map((j) => { const x = j.job_date ? dParse(j.job_date) : null; 
+    return `<button type="button" class="tc-job" data-cjob="${esc(j.id)}" style="--c:var(${COL_TIPO[j.job_type] || '--mut'})"><span class="tc-l1"><span>${x ? esc(cap(x.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', ''))) + ' ' + x.getDate() : '—'}${j.start_time ? ' · ' + esc(hora(j.start_time)) : ''}</span>${pill(j.status)}</span>
       <b class="tc-t">${esc(TIPO[j.job_type] || j.job_type)} · ${esc(j.client_name || '—')}</b>${lugar(j) ? `<span class="sm mut">${esc(lugar(j))}</span>` : ''}
-      <div class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></div>
-      <div class="tc-acc">${j.status === 'pendiente_revision' ? `<button class="btn sm" data-cjob="${esc(j.id)}">Revisar y cerrar</button>` : ['confirmado', 'en_curso'].includes(j.status) && j.job_date <= HOYS ? `<button class="btn sm" data-cjob="${esc(j.id)}">Cerrar trabajo</button>` : `<button class="btn-suave sm" data-cjob="${esc(j.id)}">Ver</button>`}${tel ? `<a class="btn-suave sm" href="tel:${esc(tel)}">Llamar</a>` : ''}<button class="btn-suave sm" data-editjob="${esc(j.id)}"><svg class="i"><use href="#i-editar"/></svg> Editar</button><button class="btn-suave sm" data-borrajob="${esc(j.id)}" aria-label="Eliminar"><svg class="i"><use href="#i-borrar"/></svg></button></div></div>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
-  <p class="mut sm">Pulsa un trabajo para verlo, editarlo o eliminarlo, aunque ya esté cerrado. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
+      <span class="tc-l3">${j.encargado_id ? `<span class="sm">${esc(nombre(j.encargado_id))}</span>` : '<span class="pill est-mal">Sin encargado</span>'}<b class="num">${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) : '—'}</b></span>
+      ${avisoCierre(j)}</button>`; }).join('') || vacio('i-trabajos', 'Nada en esta lista', 'Cambia el filtro de arriba para ver otros trabajos.')}</div></section>
+  <p class="mut sm">Pulsa un trabajo para ver todo sobre él. Dentro tienes el botón Editar (cambiar datos, fotos, WhatsApp y eliminar), aunque ya esté cerrado. Los trabajos los cierras tú o la secretaria: el encargado ya no tiene que mandar nada. Para cancelar un trabajo usa la app de Tramo.</p>`;
 }
 
 // Botones para contestar al cliente: abren WhatsApp, el teléfono o el correo con el mensaje ya escrito (lo envías tú)
@@ -3747,7 +3748,7 @@ function abrirFotoVisor(url) {
   document.addEventListener('keydown', onKey);
   document.body.appendChild(v);
 }
-async function cargarFotosTrabajo(jobId, containerId) {
+async function cargarFotosTrabajo(jobId, containerId, soloVer = false) {
   const box = $(containerId);
   if (!box || !jobId) return;
   try {
@@ -3762,6 +3763,11 @@ async function cargarFotosTrabajo(jobId, containerId) {
     }
     if (!$(containerId)) return;
     const inputId = `jfAdd_${containerId}`;
+    if (soloVer) {
+      box.innerHTML = lista.length ? `<div class="foto-grid">${lista.map((r, i) => { const u = urls[i]?.signedUrl || ''; return `<div class="foto-item">${u ? `<button type="button" class="foto-thumb" data-fotourl="${esc(u)}" aria-label="Ampliar foto"><img src="${esc(u)}" alt="Foto del trabajo" loading="lazy"></button>` : '<div class="foto-thumb mut xs">Sin vista</div>'}</div>`; }).join('')}</div>` : '<div class="sin-fotos">No hay fotos</div>';
+      box.querySelectorAll('[data-fotourl]').forEach((b) => { b.onclick = () => abrirFotoVisor(b.dataset.fotourl); });
+      return;
+    }
     box.innerHTML = `<div class="foto-sec-h"><span class="sm mut">${lista.length ? `${lista.length} foto${lista.length === 1 ? '' : 's'}` : 'Sin fotos todavía'}</span><label class="btn2 sm foto-add" for="${inputId}"><svg class="i"><use href="#i-foto"/></svg>Añadir fotos</label><input id="${inputId}" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
       ${lista.length ? `<div class="foto-grid">${lista.map((r, i) => {
         const u = urls[i]?.signedUrl || '';
@@ -3793,11 +3799,23 @@ async function cargarFotosTrabajo(jobId, containerId) {
   }
 }
 function verTrabajo(j) {
+  const tel = String(j.client_phone || '').replace(/[^\d+]/g, '');
+  const precio = j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '';
+  const fila = (l, v) => `<div class="vt-f"><dt>${l}</dt><dd>${v}</dd></div>`;
+  const sec = (t, cuerpo) => `<section class="vt-sec"><h3>${t}</h3><dl>${cuerpo}</dl></section>`;
+  const dir = j.job_type === 'mudanza'
+    ? fila('Origen', esc(j.pickup_point) || '<span class="mut">—</span>') + fila('Destino', esc(j.dropoff_point) || '<span class="mut">—</span>')
+    : fila('Dirección', esc(j.work_point) || '<span class="mut">—</span>');
   abrirModal(`<h2>${ICO_JOB[j.job_type]} ${esc(TIPO[j.job_type])} · ${esc(j.client_name)}</h2>
-  <dl class="ficha"><dt>Cuándo</dt><dd>${esc(fechaL(j.job_date))} a las ${esc(hora(j.start_time))}</dd><dt>Estado</dt><dd>${pill(j.status)}</dd><dt>Lugar</dt><dd>${esc(lugar(j)) || '—'}</dd><dt>Teléfono</dt><dd>${esc(j.client_phone) || '—'}</dd><dt>Encargado</dt><dd>${esc(nombre(j.encargado_id))}</dd><dt>Precio</dt><dd>${j.status === 'finalizado' ? eur(ingresoJob(j)) : j.price_amount ? eur(j.price_amount) + (j.price_type !== 'fijo' ? ' por ' + esc(j.price_type) : '') : '—'}</dd>${j.details ? `<dt>Detalles</dt><dd style="white-space:pre-wrap;font-weight:400">${esc(j.details)}</dd>` : ''}</dl>
-  <div class="job-fotos-wrap"><div class="jf-l" style="margin-bottom:6px">Fotos del trabajo (JPG, PNG o WEBP, máx. 6 MB)</div><div id="jobFotosVer" class="job-fotos-sec"><div class="mut sm">Cargando fotos…</div></div></div>
-  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : ''}<div class="row"><button class="btn" data-editjob="${esc(j.id)}"><svg class="i"><use href="#i-editar"/></svg> Editar</button><button class="btn2" data-act="cerrar">Cerrar</button></div>`);
-  cargarFotosTrabajo(j.id, 'jobFotosVer');
+  <div class="vt-estado">${pill(j.status)}</div>
+  ${sec('Cuándo', fila('Día', esc(fechaL(j.job_date))) + fila('Hora', esc(hora(j.start_time)) || '<span class="mut">—</span>'))}
+  ${sec('Cliente', fila('Nombre', esc(j.client_name) || '<span class="mut">—</span>') + fila('Teléfono', tel ? `<a class="vt-tel" href="tel:${esc(tel)}">${SVG_TEL} ${esc(j.client_phone)}</a>` : '<span class="mut">Sin teléfono</span>'))}
+  ${sec('Dónde', dir)}
+  ${sec('Descripción', `<div class="vt-desc">${j.details ? esc(j.details) : '<span class="mut">Sin descripción</span>'}</div>`)}
+  ${sec('Precio y equipo', fila('Precio', precio ? `<b>${precio}</b>` : '<span class="mut">Sin precio</span>') + fila('Encargado', esc(nombre(j.encargado_id)) || '<span class="mut">Sin encargado</span>'))}
+  ${sec('Fotos', '<div id="jobFotosVer" class="job-fotos-sec"><div class="mut sm">Cargando fotos…</div></div>')}
+  ${j.status === 'pendiente_revision' ? '<div id="revJob" class="rev-job"><div class="mut sm">Cargando la revisión…</div></div>' : ['confirmado', 'en_curso'].includes(j.status) ? '<div id="cieJob" class="rev-job"><div class="mut sm">Cargando el equipo…</div></div>' : ''}<div class="pie-trabajo"><button class="btn2" data-editjob="${esc(j.id)}"><svg class="i"><use href="#i-editar"/></svg> Editar</button></div>`);
+  cargarFotosTrabajo(j.id, 'jobFotosVer', true);
   if (j.status === 'pendiente_revision') cargarRevision(j);
   if (['confirmado', 'en_curso'].includes(j.status)) cargarCierre(j);
 }
@@ -3821,19 +3839,23 @@ const ciePide = (p) => !p.is_fixed && cieAuto(p) === null;
 function pintarCierre() {
   const box = $('cieJob'); if (!box || !CIE) return;
   const u = CIE.unit === 'dias' ? 'días' : 'h', uu = CIE.unit === 'dias' ? 'día' : 'hora';
-  box.innerHTML = `<h3 class="sm" style="margin:14px 0 8px">${CIE.corr ? 'Horas, equipo y cobro' : 'Cerrar el trabajo'}</h3>
+  box.innerHTML = `<div class="cie-panel">
+    <h3 class="cie-tit">${CIE.corr ? 'Horas, equipo y cobro' : 'Cerrar el trabajo'}</h3>
     <div class="form cie-form">
-      <label>Cómo se cuenta<select id="cieUnit"><option value="horas"${CIE.unit === 'horas' ? ' selected' : ''}>Por horas</option><option value="dias"${CIE.unit === 'dias' ? ' selected' : ''}>Por días</option></select></label>
+      <label class="full">Cómo se cuenta<select id="cieUnit"><option value="horas"${CIE.unit === 'horas' ? ' selected' : ''}>Por horas</option><option value="dias"${CIE.unit === 'dias' ? ' selected' : ''}>Por días</option></select></label>
       <label>Cuánto duró (${u})<input id="cieVal" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(CIE.valor)}"></label>
       <label>Cobrado al cliente (€)<input id="cieCobro" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(CIE.cobro)}"></label>
-      ${CIE.corr ? '' : `<label>Terminó el día<input id="cieFecha" type="date" value="${esc(HOYS)}"></label>`}
+      ${CIE.corr ? '' : `<label class="full">Terminó el día<input id="cieFecha" type="date" value="${esc(HOYS)}"></label>`}
     </div>
-    <div class="xs mut" style="margin:10px 0 4px">Quién trabajó (marca y pon sus ${u} si no estuvo todo el tiempo)</div>
-    <div class="list">${CIE.team.map((p) => { const on = CIE.sel.has(p.employee_id), h = CIE.ya.get(p.employee_id)?.hours_or_days;
-      return `<div class="item cie-p"><label class="chkrow grow" style="min-width:0"><input type="checkbox" data-ciesel="${esc(p.employee_id)}"${on ? ' checked' : ''}> <b class="sm">${esc(p.full_name)}</b> <span class="xs mut">${p.is_fixed ? 'sueldo fijo' : cieAuto(p) !== null ? `${eur(cieAuto(p))}/${uu}` : ''}</span></label>
-        ${on ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="0.5" data-cieh="${esc(p.employee_id)}" placeholder="todo" value="${h != null && n(h) !== n(CIE.valor) ? esc(h) : ''}" title="${u}"><span class="xs mut">${u}</span>${ciePide(p) ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="1" data-cier="${esc(p.employee_id)}" placeholder="€/${uu}" title="Precio por ${uu}" value="${CIE.ya.get(p.employee_id)?.day_rate != null ? esc(n(CIE.ya.get(p.employee_id).day_rate)) : ''}">` : ''}` : ''}</div>`; }).join('') || '<div class="empty">No hay encargados ni ayudantes activos.</div>'}</div>
-    <p class="xs mut" style="margin:8px 0 0">${CIE.corr ? 'Se vuelve a calcular lo que gana cada uno y se ajusta lo que se le debe (si a alguien se le quita, se le resta). A quien le cambie se le avisa.' : 'Al cerrarlo queda <b>Finalizado</b>: se calcula lo que gana cada uno y se le avisa. No se puede deshacer.'}</p>
-    <div class="row" style="margin-top:10px"><button class="btn" data-ciejob="${esc(CIE.id)}">${CIE.corr ? '✓ Guardar corrección' : '✓ Cerrar y aprobar'}</button></div>`;
+    <div class="cie-sec">
+      <div class="cie-sub"><b>Quién trabajó</b> <span>(marca y pon sus ${u} si no estuvo todo el tiempo)</span></div>
+      <div class="cie-lista">${CIE.team.map((p) => { const on = CIE.sel.has(p.employee_id), h = CIE.ya.get(p.employee_id)?.hours_or_days;
+      return `<div class="cie-p${on ? ' on' : ''}"><label class="chkrow grow" style="min-width:0"><input type="checkbox" data-ciesel="${esc(p.employee_id)}"${on ? ' checked' : ''}> <span class="cie-nom"><b class="sm">${esc(p.full_name)}</b> <span class="xs mut">${p.is_fixed ? 'sueldo fijo' : cieAuto(p) !== null ? `${eur(cieAuto(p))}/${uu}` : ''}</span></span></label>
+        ${on ? `<div class="cie-campos"><input class="cie-h" type="number" inputmode="decimal" min="0" step="0.5" data-cieh="${esc(p.employee_id)}" placeholder="todo" value="${h != null && n(h) !== n(CIE.valor) ? esc(h) : ''}" title="${u}"><span class="xs mut">${u}</span>${ciePide(p) ? `<input class="cie-h" type="number" inputmode="decimal" min="0" step="1" data-cier="${esc(p.employee_id)}" placeholder="€/${uu}" title="Precio por ${uu}" value="${CIE.ya.get(p.employee_id)?.day_rate != null ? esc(n(CIE.ya.get(p.employee_id).day_rate)) : ''}">` : ''}</div>` : ''}</div>`; }).join('') || '<div class="empty">No hay encargados ni ayudantes activos.</div>'}</div>
+    </div>
+    <p class="cie-aviso">${CIE.corr ? 'Se vuelve a calcular lo que gana cada uno y se ajusta lo que se le debe (si a alguien se le quita, se le resta). A quien le cambie se le avisa.' : 'Al cerrarlo queda <b>Finalizado</b>: se calcula lo que gana cada uno y se le avisa. No se puede deshacer.'}</p>
+    <button class="btn cie-ok" data-ciejob="${esc(CIE.id)}">${CIE.corr ? '✓ Guardar corrección' : '✓ Cerrar y aprobar'}</button>
+  </div>`;
 }
 document.addEventListener('change', (e) => {
   if (!CIE || !e.target.closest('#cieJob')) return;
@@ -4015,6 +4037,9 @@ function formTrabajo(pre = {}) {
     <div class="full row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button><button class="btn">${edita ? 'Guardar datos' : 'Revisar'}</button></div>
   </form>
   ${edita && pre.status === 'finalizado' ? '<div id="cieJob" class="rev-job ed-cierre"><div class="mut sm">Cargando horas y equipo…</div></div>' : ''}
+  ${edita ? (() => { const t = String(pre.client_phone || '').replace(/[^\d+]/g, ''), wa = t ? (t.startsWith('+') ? t.slice(1) : t.length === 9 ? '34' + t : t) : '', nom = String(pre.client_name || '').split(' ')[0];
+    const msg = `Hola ${nom}, soy Luis. Te confirmo tu ${(TIPO[pre.job_type] || 'trabajo').toLowerCase()} el ${pre.job_date ? fechaL(pre.job_date).toLowerCase() : ''}${pre.start_time ? ' a las ' + hora(pre.start_time) : ''}${lugar(pre) ? ' en ' + lugar(pre) : ''}. Cualquier cosa, me dices.`;
+    return wa ? `<div class="ed-wa"><div class="sm"><b>Avisar al cliente</b><div class="xs mut">Se abre WhatsApp con el mensaje ya escrito. Lo envías tú.</div></div><a class="btn-wa sm" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${SVG_WA} WhatsApp</a></div>` : ''; })() : ''}
   ${edita ? `<div class="ed-borrar"><div class="sm"><b>Eliminar trabajo</b><div class="xs mut">${pre.status === 'finalizado' ? 'Se borra para siempre y se resta a cada uno lo que ganó en él.' : 'Se borra para siempre de Tramo y de Núcleo.'}</div></div><button type="button" class="btn-peligro sm" data-borrajob="${esc(pre.id)}"><svg class="i"><use href="#i-borrar"/></svg> Eliminar</button></div>` : ''}`);
   if (edita) {
     cargarFotosTrabajo(pre.id, 'jobFotosEdit');
