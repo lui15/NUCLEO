@@ -485,3 +485,17 @@ body.mini #vozPill,body.mini .toast{display:none!important}
 
 .nuc .k.topes .tp-prev{display:inline-flex;align-items:center;gap:8px}.nuc .k.topes .tp-rayas{display:inline-block;width:18px;height:10px;border-radius:99px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 3px,transparent 3px 6px)}
 .nuc .k.topes .tp-ahora>b{display:block;font-size:15px;font-weight:700}.nuc .k.topes .tp-ahora span b{display:inline;font-size:inherit;font-weight:800}.nuc .k.topes .tp-tit{font-weight:700}.nuc .k.topes .tp-n{font-weight:700}
+
+/* (11-12, Luis) Barra de lo COBRADO: vacía = no te han pagado nada, llena = ya te pagaron todo */
+.nuc .f .t .cob{display:block;height:7px;border-radius:99px;background:var(--soft2,var(--line));overflow:hidden;margin-top:7px}
+.nuc .f .t .cob i{display:block;height:100%;border-radius:99px;background:var(--ok-t)}
+
+/* (11-12, Luis) Cada tarjeta del Informe con su color (--k1/--k2 = degradado, --kt = texto). Mismas paletas que el panel, con contraste comprobado. */
+html .nuc .k.kc-turquesa.kc-turquesa:nth-child(n){--k1:#0a8579;--k2:#0a5a56;--kt:#fff}
+html .nuc .k.kc-petroleo.kc-petroleo:nth-child(n){--k1:#0e7490;--k2:#0a4a5e;--kt:#fff}
+html .nuc .k.kc-fucsia.kc-fucsia:nth-child(n){--k1:#b923c9;--k2:#7a1488;--kt:#fff}
+html .nuc .k.kc-ambar.kc-ambar:nth-child(n){--k1:#fcd34d;--k2:#f59e0b;--kt:#3a2500}
+html .nuc .k.kc-verde.kc-verde:nth-child(n){--k1:#177a3e;--k2:#0e5a2c;--kt:#fff}
+html .nuc .k.kc-esmeralda.kc-esmeralda:nth-child(n){--k1:#0a825a;--k2:#076043;--kt:#fff}
+html .nuc .k.kc-granate.kc-granate:nth-child(n){--k1:#a31238;--k2:#58081f;--kt:#fff}
+html .nuc .k.kc-violeta.kc-violeta:nth-child(n){--k1:#7c4ae6;--k2:#5428b0;--kt:#fff}

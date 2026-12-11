@@ -536,6 +536,12 @@ function apilada(segs) {
   const tot = segs.reduce((a, s) => a + s.val, 0) || 1;
   return `<div class="stack">${segs.filter((s) => s.val).map((s) => `<i style="width:${(s.val / tot) * 100}%;background:var(${s.col})" data-tip="${esc(`${s.label}: ${s.val}`)}"></i>`).join('')}</div><div class="legend" style="margin-top:8px">${segs.map((s) => `<span><i style="background:var(${s.col})"></i>${esc(s.label)} <b class="num" style="color:var(--ink)">${s.val}</b></span>`).join('')}</div>`;
 }
+// Barra de lo COBRADO (Luis, 11-12): vacía = no te han pagado nada, llena = ya te pagaron todo. Sirve para cualquier préstamo de «me deben».
+const cobradoPct = (p) => (p.prestado > 0 ? Math.max(0, Math.min(100, (p.devuelto / p.prestado) * 100)) : 0);
+function barraCobro(p) {
+  const pc = cobradoPct(p), txt = `Cobrado ${eur(p.devuelto)} de ${eur(p.prestado)}`;
+  return `<div style="margin:10px 0"><div class="row between sm"><span>${esc(p.nombre)}</span><b class="num">Falta ${eur(p.falta)}</b></div><div class="bar" style="margin-top:5px" role="img" aria-label="${esc(txt)} (${Math.round(pc)} %)"><i style="width:${pc}%;background:var(--ok-t)"></i></div><div class="xs mut" style="margin-top:3px">${txt} · ${Math.round(pc)} %</div></div>`;
+}
 // Barras horizontales
 function hbars(items, { money = true } = {}) {
   if (!items.length) return '<div class="empty">Sin datos todavía.</div>';
@@ -1347,7 +1353,10 @@ function vInforme() {
 
   // ---- «Aquí mis cosas» (Luis, 11-12): mismo estilo que las 4 tarjetas grandes (kpi: color, título, cifra, detalle y mini-gráfica de 7 días).
   // Todo sale de datos y funciones que ya existen. Si no hay datos, la cifra lo dice («Sin datos», «En pausa»…).
-  const kpiA = (href, cls, ic, lab, val, foot, serie = [], foot2 = '') => `<a class="kpi ${cls}" href="${href}"><div class="k-top"><span class="k-ic" aria-hidden="true">${ic}</span><span class="k-lab">${esc(lab)}</span></div><div class="k-val num">${rojoNeg(val)}</div><div class="k-foot">${rojoNeg(foot)}</div>${foot2 ? `<div class="k-foot k-foot2">${foot2}</div>` : ''}${spark(serie)}</a>`;
+  // Color propio de cada tarjeta (Luis, 11-12): un modificador mc-c-… por tarjeta, definido en estilo.css (--m1, --m y --kt = texto). Va por icono; las webs, por su dominio.
+  const MC_COL = { '🚚': 'petroleo', '📅': 'cielo', '🎯': 'dorado', '🧾': 'esmeralda', '🏦': 'marino', '🐷': 'lima', '👛': 'turquesa', '⬆️': 'verde', '⬇️': 'granate', '📌': 'coral', '📥': 'ambar', '💶': 'rosa', '📣': 'grafito', '🔎': 'azulreal', '📘': 'indigo', '📩': 'fucsia', '🧰': 'violeta', '🗓️': 'ciruela' };
+  const mcCol = (ic, lab) => { if (ic === '🌐') { const d = norm(String(lab)); return d.includes('arma') ? 'cobre' : d.includes('obra') ? 'bosque' : d.includes('mudanza') ? 'mar' : 'grafito'; } return MC_COL[ic] || 'grafito'; };
+  const kpiA = (href, cls, ic, lab, val, foot, serie = [], foot2 = '') => `<a class="kpi ${cls} mc-c-${mcCol(ic, lab)}" href="${href}"><div class="k-top"><span class="k-ic" aria-hidden="true">${ic}</span><span class="k-lab">${esc(lab)}</span></div><div class="k-val num">${rojoNeg(val)}</div><div class="k-foot">${rojoNeg(foot)}</div>${foot2 ? `<div class="k-foot k-foot2">${foot2}</div>` : ''}${spark(serie)}</a>`;
   const pl = (x, uno, varios) => `${x} ${x === 1 ? uno : varios}`;
   const dias7 = Array.from({ length: 7 }, (_, i) => dAdd(HOYS, i - 6));
   const adsTarjeta = (plat, tit, ico) => {
@@ -1463,7 +1472,7 @@ function vInforme() {
     ${card('Fijos pendientes y te deben', P ? `Faltan ${fijosSinMarcar.length} partidas · te deben ${eur(PR.meDebenT)}` : '', P ? `
       <div class="list">${fijosSinMarcar.length ? fijosSinMarcar.map((f) => `<div class="item"><span class="ico">📌</span><div class="grow"><b class="sm">${esc(f.nombre)}</b><div class="xs mut">${P.fijT ? Math.round(pct(f.monto, P.fijT)) : 0} % del total de fijos</div></div><b class="num sm">${eur(f.monto)}</b></div>`).join('') : '<div class="sm pos">Todos los fijos del mes están marcados.</div>'}</div>
       <div class="inf-subh">Te deben (${eur(PR.meDebenT)} · <a href="#finanzas?prestamos">ver préstamos</a>)</div>
-      ${PR.meDeben.length ? hbars(PR.meDeben.slice().sort((a, b) => b.falta - a.falta).map((d) => ({ label: `${d.nombre} (${d.prestado ? Math.round(pct(d.falta, d.prestado)) : 0} % pend.)`, val: d.falta, col: '--s5' }))) : '<div class="xs mut">Nadie te debe dinero ahora mismo.</div>'}
+      ${PR.meDeben.length ? PR.meDeben.slice().sort((x, y) => y.falta - x.falta).map(barraCobro).join('') : '<div class="xs mut">Nadie te debe dinero ahora mismo.</div>'}
     ` : '<div class="empty">Sin datos.</div>')}
   </div>
 
@@ -1614,8 +1623,8 @@ function pagosMesDatos(m = MES_ACT) {
   const dn = n(D.fin.config?.dia_nomina) || 29, casa = casaMes(m);
   const entra = [{ k: 'nomina', ini: 'N', nombre: 'Nómina', sub: pm.nomina !== null ? 'Cobrada este mes' : `Suele llegar el ${dn}–30`, imp: pm.nomina ?? pm.ref, cobrado: pm.nomina !== null, atraso: esHoy && diaHoy > dn + 1 }];
   if (casa) entra.push({ k: 'casa', ini: 'C', nombre: 'Casa', sub: casa.faltan ? `Tus hermanos: ${eur(casa.herm)} de ${eur(casa.debenHerm)}` : `Completa · ${casa.n} transferencia${casa.n === 1 ? '' : 's'} de tus hermanos`, mini: casa.debenHerm ? Math.min(100, (casa.herm / casa.debenHerm) * 100) : 0, imp: casa.faltan || casa.herm, cobrado: !casa.faltan, falta: casa.faltan });
-  adelantos().filter((a) => a.debe > 0.009).forEach((a) => entra.push({ k: 'adelanto', ini: (a.quien[0] || '?').toUpperCase(), nombre: a.quien, sub: 'Te tiene que devolver', imp: a.debe, cobrado: false, falta: a.debe }));
-  pm.deudas.filter((d) => d.pend > 0).forEach((d) => entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: d.cob ? `Te debe · ya te ha pagado ${eur(d.cob)}` : 'Te debe', imp: d.pend, cobrado: false, falta: d.pend }));
+  adelantos().filter((a) => a.debe > 0.009).forEach((a) => entra.push({ k: 'adelanto', ini: (a.quien[0] || '?').toUpperCase(), nombre: a.quien, sub: `Cobrado ${eur(a.devuelto)} de ${eur(a.pagado)}`, mini: a.pagado > 0 ? Math.max(0, Math.min(100, (a.devuelto / a.pagado) * 100)) : 0, imp: a.debe, cobrado: false, falta: a.debe }));
+  pm.deudas.filter((d) => d.pend > 0).forEach((d) => entra.push({ k: 'deuda', id: d.id, ini: (d.nombre[0] || '?').toUpperCase(), nombre: d.nombre, sub: `Cobrado ${eur(d.cob)} de ${eur(d.total)}`, mini: n(d.total) > 0 ? Math.max(0, Math.min(100, (d.cob / n(d.total)) * 100)) : 0, imp: d.pend, cobrado: false, falta: d.pend }));
   ingFijosMes(m, pm.pag).forEach((f) => { const cob = typeof pm.pag[f.id] === 'number', c = cuotaDe(f, m);
     entra.push({ k: 'ifijo', f, ini: (f.nombre[0] || '?').toUpperCase(), nombre: f.nombre, sub: `${f.hasta ? 'Ingreso temporal' : 'Ingreso fijo'}${c ? ' · ' + c : ''}${f.dia ? ' · día ' + f.dia : ''}`, imp: r2(cob ? pm.pag[f.id] : n(f.monto)), cobrado: cob, falta: n(f.monto) }); });
   VAR.filter((x) => x.tipo === 'variable').forEach((x) => entra.push({ k: 'var', v: x, ini: (x.concepto || '?')[0].toUpperCase(), nombre: x.concepto || 'Ingreso variable', sub: 'Ingreso variable · pendiente', imp: n(x.monto), cobrado: false, falta: n(x.monto) }));
@@ -1695,7 +1704,7 @@ function personasHTML(m = MES_ACT) {
 // Escribe con lo que la app ya entiende (nuevoMov, fin_deudas y fin_banco_clasificar); la cuenta está en comun/prestamos.js.
 const tieneCol = (c) => (D.fin?.deudas || []).some((d) => c in d);
 function tarjetaPrestamo(p) {
-  const debo = p.sentido === 'debo', pc = p.prestado ? Math.min(100, (p.devuelto / p.prestado) * 100) : 0;
+  const debo = p.sentido === 'debo', pc = cobradoPct(p), cobTxt = debo ? `Devuelto ${eur(p.devuelto)} de ${eur(p.prestado)}` : `Cobrado ${eur(p.devuelto)} de ${eur(p.prestado)}`;
   const etq = debo ? 'Le debes tú' : p.tipo === 'trabajo' ? 'Te deben un trabajo' : p.tipo === 'adelanto' ? 'Pagaste por esta persona' : 'Te debe';
   const cuando = p.fecha ? `${debo ? 'Te prestó' : p.tipo === 'trabajo' ? 'Desde' : 'Le prestaste'} el ${esc(fechaC(p.fecha))}${p.fechaAprox ? ' (día en que se apuntó)' : ''}` : 'Sin fecha apuntada';
   const verbo = (h) => (h.tipo === 'prestamo' ? (debo ? 'Te prestó' : p.tipo === 'trabajo' ? 'Trabajo' : 'Le prestaste') : debo ? 'Le pagaste' : 'Te pagó');
@@ -1703,8 +1712,8 @@ function tarjetaPrestamo(p) {
   const k = esc(p.key);
   return `<section class="card persona prest${debo ? ' debo' : ''}${p.resuelto ? ' hecho' : ''}"><div class="cab"><span class="ico pr-av" aria-hidden="true">${esc((p.quien[0] || '?').toUpperCase())}</span><div class="grow" style="min-width:0"><h3>${esc(p.nombre)}</h3><div class="que">${etq} · ${p.origen === 'banco' ? 'sale del banco' : 'apuntado a mano'}</div></div></div>
     <div class="tres"><div><small>${debo ? 'Te prestó' : p.tipo === 'trabajo' ? 'Total' : 'Prestado'}</small><b class="num">${eur(p.prestado)}</b></div><div><small>${debo ? 'Has devuelto' : p.tipo === 'trabajo' ? 'Te han pagado' : 'Te ha devuelto'}</small><b class="num">${eur(p.devuelto)}</b></div><div><small>Falta</small><b class="num${p.falta ? ' sale' : ''}">${eur(p.falta)}</b></div></div>
-    <div class="barra" role="img" aria-label="${Math.round(pc)} % devuelto"><span style="width:${pc}%;background:var(--ok-t)"></span></div>
-    <div class="xs mut">${Math.round(pc)} % devuelto · ${cuando}</div>
+    <div class="barra" role="img" aria-label="${esc(cobTxt)} (${Math.round(pc)} %)"><span style="width:${pc}%;background:var(--ok-t)"></span></div>
+    <div class="xs mut">${cobTxt} · ${Math.round(pc)} % · ${cuando}</div>
     ${hist ? `<details class="pr-hist"><summary>Historial (${p.hist.length})</summary><ul>${hist}</ul></details>` : ''}
     <div class="pie">${p.resuelto ? `<span class="pill est-bien">✓ ${debo ? 'Devuelto' : 'Pagado'}</span>${p.hist[0] ? `<span class="xs mut">Último: ${esc(fechaC(p.hist[0].fecha))}</span>` : ''}` : `<button class="btn2 sm" data-ppago="${k}">${debo ? 'Registrar lo que pago' : 'Registrar pago'}</button><button class="btn sm" data-ppago="${k}" data-todo="1">Marcar como pagado</button>`}</div></section>`;
 }

@@ -160,8 +160,8 @@ export function pagosMes(m) {
   const dn = n(F.config.dia_nomina) || 29, casa = casaMes(m);
   const entra = [{ k: 'nomina', id: 'nomina', nombre: 'Nómina', ok: pm.nomina !== null, sub: pm.nomina !== null ? 'Cobrada este mes' : `Suele llegar el ${dn}–30`, imp: pm.nomina ?? pm.ref }];
   if (casa) entra.push({ k: 'casa', id: 'casa', nombre: 'Casa', ok: !casa.faltan, sub: casa.faltan ? `Tus hermanos: ${eur(casa.herm)} de ${eur(casa.deben)}` : `Completa · ${casa.n} transferencias`, imp: casa.faltan || casa.herm });
-  adelantos().filter((a) => a.debe > 0.009).forEach((a) => entra.push({ k: 'adelanto', id: a.quien, nombre: a.quien, ok: false, sub: 'Te tiene que devolver', imp: a.debe }));
-  pm.deudas.filter((d) => d.pend > 0).forEach((d) => entra.push({ k: 'deuda', id: d.id, nombre: d.nombre, ok: false, sub: d.cob ? `Ya te ha pagado ${eur(d.cob)}` : 'Te debe', imp: d.pend }));
+  adelantos().filter((a) => a.debe > 0.009).forEach((a) => entra.push({ k: 'adelanto', id: a.quien, nombre: a.quien, ok: false, sub: `Cobrado ${eur(a.devuelto)} de ${eur(a.pagado)}`, pb: a.pagado > 0 ? (a.devuelto / a.pagado) * 100 : 0, imp: a.debe }));
+  pm.deudas.filter((d) => d.pend > 0).forEach((d) => entra.push({ k: 'deuda', id: d.id, nombre: d.nombre, ok: false, sub: `Cobrado ${eur(d.cob)} de ${eur(d.total)}`, pb: n(d.total) > 0 ? (d.cob / n(d.total)) * 100 : 0, imp: d.pend }));
   ingFijosMes(m, pm.pag).forEach((f) => { const ok = typeof pm.pag[f.id] === 'number'; entra.push({ k: 'fijo', id: f.id, nombre: f.nombre, ok, sub: (f.hasta ? 'Ingreso temporal' : 'Ingreso fijo') + (f.dia ? ' · día ' + f.dia : ''), imp: r2(ok ? pm.pag[f.id] : n(f.monto)) }); });
   F.movs.filter((x) => enMes(x) && x.tipo === 'variable' && !x.hecho).forEach((x) => entra.push({ k: 'var', id: x.id, nombre: x.concepto || 'Ingreso', ok: false, sub: 'Pendiente de cobrar', imp: n(x.monto) }));
   F.movs.filter((x) => x.mes === m && x.hecho && x.sub !== 'Traspaso' && ['cobro', 'variable'].includes(x.tipo)).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((x) => {

@@ -2567,3 +2567,28 @@ button.tj-st{cursor:pointer;-webkit-tap-highlight-color:transparent}button.tj-st
 .tp-prev{display:inline-flex;align-items:center;gap:8px}.tp-rayas{display:inline-block;width:18px;height:10px;border-radius:99px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 3px,transparent 3px 6px)}
 @media(max-width:640px){.mc-kpis .mc-ancho-m{grid-column:1/-1;min-height:0!important}}
 @media(max-width:699px){.tj-sin-mes .tj-mes{display:none}}
+
+/* (11-12, Luis) Cada tarjeta de «Aquí mis cosas» con su color: --m1 y --m = degradado, --kt = texto (contraste ≥ 4,5 comprobado) */
+.mc-kpis .kpi.mc-c-turquesa:not(#x){--m1:#0a8579;--m:#0a5a56;--kt:#fff}
+.mc-kpis .kpi.mc-c-cielo:not(#x){--m1:#bae6fd;--m:#7dd3fc;--kt:#0c2a4a}
+.mc-kpis .kpi.mc-c-dorado:not(#x){--m1:#fde68a;--m:#f5b82e;--kt:#3b2a00}
+.mc-kpis .kpi.mc-c-esmeralda:not(#x){--m1:#0a825a;--m:#076043;--kt:#fff}
+.mc-kpis .kpi.mc-c-marino:not(#x){--m1:#1e3a8a;--m:#0f1f4d;--kt:#fff}
+.mc-kpis .kpi.mc-c-lima:not(#x){--m1:#d9f99d;--m:#a3e635;--kt:#1c2f05}
+.mc-kpis .kpi.mc-c-petroleo:not(#x){--m1:#0e7490;--m:#0a4a5e;--kt:#fff}
+.mc-kpis .kpi.mc-c-verde:not(#x){--m1:#177a3e;--m:#0e5a2c;--kt:#fff}
+.mc-kpis .kpi.mc-c-granate:not(#x){--m1:#a31238;--m:#58081f;--kt:#fff}
+.mc-kpis .kpi.mc-c-coral:not(#x){--m1:#c93a22;--m:#a52a1a;--kt:#fff}
+.mc-kpis .kpi.mc-c-ambar:not(#x){--m1:#fcd34d;--m:#f59e0b;--kt:#3a2500}
+.mc-kpis .kpi.mc-c-rosa:not(#x){--m1:#d6246f;--m:#8f1048;--kt:#fff}
+.mc-kpis .kpi.mc-c-grafito:not(#x){--m1:#475569;--m:#1e293b;--kt:#fff}
+.mc-kpis .kpi.mc-c-azulreal:not(#x){--m1:#1d62d6;--m:#123f94;--kt:#fff}
+.mc-kpis .kpi.mc-c-indigo:not(#x){--m1:#5046d8;--m:#32299a;--kt:#fff}
+.mc-kpis .kpi.mc-c-fucsia:not(#x){--m1:#b923c9;--m:#7a1488;--kt:#fff}
+.mc-kpis .kpi.mc-c-cobre:not(#x){--m1:#c2501a;--m:#8a3410;--kt:#fff}
+.mc-kpis .kpi.mc-c-bosque:not(#x){--m1:#2f7d3a;--m:#1b4d24;--kt:#fff}
+.mc-kpis .kpi.mc-c-mar:not(#x){--m1:#0875b3;--m:#075384;--kt:#fff}
+.mc-kpis .kpi.mc-c-violeta:not(#x){--m1:#7c4ae6;--m:#5428b0;--kt:#fff}
+.mc-kpis .kpi.mc-c-ciruela:not(#x){--m1:#7a2a9e;--m:#471566;--kt:#fff}
+/* Barra de lo cobrado en deudores: fondo suave y relleno verde; a cero se ve solo el carril */
+.bar[role="img"]{background:var(--soft2)}
