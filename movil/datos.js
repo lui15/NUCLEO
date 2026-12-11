@@ -113,7 +113,7 @@ export const agendaDe = (s) => [
 ].sort((a, b) => a.t.localeCompare(b.t));
 
 // ================= mi dinero =================
-export const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : /efectivo/i.test(b || '') ? 'Efectivo' : 'Otro');
+export const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : /bbva/i.test(b || '') ? 'BBVA' : /efectivo/i.test(b || '') ? 'Efectivo' : 'Otro');
 const enRango = (f, m) => (!f.desde || f.desde.slice(0, 7) <= m) && (!f.hasta || f.hasta.slice(0, 7) >= m);
 const tocan = (L, m, pag) => L.filter((f) => typeof pag[f.id] === 'number' || (enRango(f, m) && (f.periodicidad !== 'anual' || (f.proxima_fecha || '').slice(0, 7) === m)));
 export const fijosMes = (m, pag = {}) => tocan(N.fin.fijos, m, pag);
@@ -181,9 +181,11 @@ function efectivoMovs() {
 // Al importar el extracto siguiente deja de sumarse, porque el saldo del banco ya lo incluye (Luis, 9-12).
 export const trasExtracto = (k, u) => r2(N.fin.movs.filter((x) => x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === k && (!u || String(x.creado || '') > u.created_at)).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
 export function cuentas() {
-  const M = mesAct(), B = N.banco, mes = B.movs.filter((x) => x.fecha.startsWith(M) && !['transferencia', 'ignorar', 'casa'].includes(x.destino));
+  const M = mesAct(), B = N.banco, mes = B.movs.filter((x) => x.fecha.startsWith(M) && !['transferencia', 'ignorar', 'casa'].includes(x.destino))
+    // BBVA aún no tiene extractos: lo que entra y sale es lo apuntado a mano
+    .concat(N.fin.movs.filter((x) => x.mes === M && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === 'BBVA').map((x) => ({ banco: 'BBVA', importe: (x.tipo === 'extra' ? -1 : 1) * n(x.monto) })));
   const suma = (L, s, v) => r2(L.filter((x) => s * n(x[v]) > 0).reduce((a, x) => a + s * n(x[v]), 0));
-  const L = ['Santander', 'Imagin'].map((k) => { const u = B.importes.find((x) => x.banco === k), Mb = mes.filter((x) => bkDe(x.banco) === k); return { k, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + trasExtracto(k, u)) : null, nota: u ? `Según el extracto del ${fechaDM(u.created_at)}` : 'Sin extractos aún', ent: suma(Mb, 1, 'importe'), sal: suma(Mb, -1, 'importe') }; });
+  const L = ['Santander', 'Imagin', 'BBVA'].map((k) => { const u = B.importes.find((x) => x.banco === k), Mb = mes.filter((x) => bkDe(x.banco) === k); return { k, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + trasExtracto(k, u)) : k === 'BBVA' && N.fin.movs.some((x) => bkDe(x.banco) === k) ? trasExtracto(k) : null, nota: u ? `Según el extracto del ${fechaDM(u.created_at)}` : k === 'BBVA' ? 'Según lo que apuntes' : 'Sin extractos aún', ent: suma(Mb, 1, 'importe'), sal: suma(Mb, -1, 'importe') }; });
   const E = efectivoMovs(), Em = E.filter((x) => x.fecha.startsWith(M));
   L.push({ k: 'Efectivo', saldo: E.length ? r2(E.reduce((a, x) => a + x.imp, 0)) : null, nota: 'En mano', ent: suma(Em, 1, 'imp'), sal: suma(Em, -1, 'imp') });
   const A = N.fin.movs.filter((x) => x.tipo === 'ahorro').map((x) => ({ mes: x.mes, imp: (x.sub === 'Retiro' ? -1 : 1) * n(x.monto) })), Am = A.filter((x) => x.mes === M);

@@ -86,7 +86,7 @@ function vNegocio() {
 }
 
 // ---------- MI DINERO ----------
-const COL_CTA = { Santander: '#d8062c', Imagin: '#0f6a99', Efectivo: '#0d7a66', Ahorro: '#fca311' };
+const COL_CTA = { Santander: '#d8062c', Imagin: '#0f6a99', BBVA: '#0a2f6b', Efectivo: '#0d7a66', Ahorro: '#fca311' };
 // Cifra grande con los céntimos y el € más pequeños
 const cif = (t) => String(t).replace(/(,\d+)?(\s?€)$/, '<u>$1$2</u>');
 const tic = (L) => `<div class="tic" aria-hidden="true">${[...L].sort((a, b) => Number(b.ok) - Number(a.ok)).map((x) => `<i class="${x.ok ? 'si' : ''}"></i>`).join('')}</div>`;
@@ -158,7 +158,7 @@ const H = {
   apuntar: (t) => {
     if (t) Object.assign(G, { t, v: '', cat: CATS[t][0] });
     const ch = (L, k) => `<div class="chips">${L.map((x) => `<button data-g="${k}:${x}" aria-pressed="${G[k] === x}">${x}</button>`).join('')}</div>`;
-    return ['Apuntar', `<div class="dos"><button data-hj="apuntar:gasto" aria-pressed="${G.t === 'gasto'}">Gasto</button><button data-hj="apuntar:ingreso" aria-pressed="${G.t === 'ingreso'}">Ingreso</button></div><div class="cantidad num" id="imp" aria-live="polite"></div>${ch(CATS[G.t], 'cat')}${ch(['Efectivo', 'Santander', 'Imagin'], 'cta')}<p class="sub" id="ctaNota"></p><div class="tec">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map((x) => `<button data-kp="${x}"${x === '⌫' ? ' aria-label="Borrar cifra"' : x === ',' ? ' aria-label="Coma"' : ''}>${x}</button>`).join('')}</div>${guardar('apuntar', 'Guardar ' + G.t)}`];
+    return ['Apuntar', `<div class="dos"><button data-hj="apuntar:gasto" aria-pressed="${G.t === 'gasto'}">Gasto</button><button data-hj="apuntar:ingreso" aria-pressed="${G.t === 'ingreso'}">Ingreso</button></div><div class="cantidad num" id="imp" aria-live="polite"></div>${ch(CATS[G.t], 'cat')}${ch(['Efectivo', 'Santander', 'Imagin', 'BBVA'], 'cta')}<p class="sub" id="ctaNota"></p><div class="tec">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map((x) => `<button data-kp="${x}"${x === '⌫' ? ' aria-label="Borrar cifra"' : x === ',' ? ' aria-label="Coma"' : ''}>${x}</button>`).join('')}</div>${guardar('apuntar', 'Guardar ' + G.t)}`];
   },
   nota: () => ['Nota', `<label class="c">¿Qué tienes en la cabeza?<textarea id="hNota" maxlength="2000"></textarea></label>${guardar('nota')}`],
   evento: () => ['Evento personal', campo('Qué', 'hTit', 'text', '', 'maxlength="120"') + campo('Fecha', 'hFec', 'date', hoy()) + campo('Hora (vacío: todo el día)', 'hHora', 'time') + guardar('evento')],
@@ -195,7 +195,7 @@ function importe() {
   const e = $('imp'); if (!e) return;
   e.textContent = (G.v || '0') + ' €'; e.classList.toggle('o', !G.v);
   D().querySelector('[data-guardar]').disabled = !(num(G.v) > 0);
-  $('ctaNota').textContent = G.cta === 'Efectivo' ? '' : `Ojo: si luego subes el extracto de ${G.cta}, puede salir dos veces.`;
+  $('ctaNota').textContent = ['Efectivo', 'BBVA'].includes(G.cta) ? '' : `Ojo: si luego subes el extracto de ${G.cta}, puede salir dos veces.`;
 }
 // Guarda, avisa y recarga esa parte
 async function hacer(fn, ok, partes = ['dinero'], deshacer = null) {

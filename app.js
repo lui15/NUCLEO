@@ -1331,7 +1331,7 @@ function vInforme() {
       <div class="inf-box" style="margin-top:12px">
         <div class="row between sm"><span>🐷 Ahorro este mes (objetivo ${eur(P.obj)})</span><b class="num pos">${eur(P.ahoMes)} · ${ahoPct} %</b></div>
         <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, Math.max(0, ahoPct))}%;background:var(--s4)"></i></div>
-        <div class="row between xs mut" style="margin-top:8px"><span>Bancos: ${['Santander', 'Imagin'].map((b) => { const u = ultSaldo(b); return `${b} ${u ? eur(u.saldo_final) : '—'}`; }).join(' · ')}</span><span>Hucha total: <b>${eur(P.ahoTotal)}</b></span></div>
+        <div class="row between xs mut" style="margin-top:8px"><span>Bancos: ${['Santander', 'Imagin', 'BBVA'].map((b) => { const u = ultSaldo(b); return `${b} ${u ? eur(u.saldo_final) : '—'}`; }).join(' · ')}</span><span>Hucha total: <b>${eur(P.ahoTotal)}</b></span></div>
       </div>
     ` : '<div class="empty">Sin datos de finanzas.</div>')}
     ${card('Fijos pendientes y te deben', P ? `Faltan ${fijosSinMarcar.length} partidas · te deben ${eur(P.debenT)}` : '', P ? `
@@ -1398,10 +1398,10 @@ async function cargarBanco() {
 }
 // ---------- colores de cada banco ----------
 // (Mi dinero v2, 3-12-2026) Colores propios de cada cuenta: variables --san, --ima y --efe de estilo.css
-const BK = { Santander: { col: 'var(--san)', ic: '' }, Imagin: { col: 'var(--ima)', ic: '' }, Efectivo: { col: 'var(--efe)', ic: '' }, Otro: { col: 'var(--mut)', ic: '' } };
-const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : /efectivo/i.test(b || '') ? 'Efectivo' : 'Otro');
+const BK = { Santander: { col: 'var(--san)', ic: '' }, Imagin: { col: 'var(--ima)', ic: '' }, BBVA: { col: 'var(--bbva)', ic: '' }, Efectivo: { col: 'var(--efe)', ic: '' }, Otro: { col: 'var(--mut)', ic: '' } };
+const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : /bbva/i.test(b || '') ? 'BBVA' : /efectivo/i.test(b || '') ? 'Efectivo' : 'Otro');
 const SVGI = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
-const CTA = { Santander: ['san', 'i-tarjeta'], Imagin: ['ima', 'i-tarjeta'], Efectivo: ['efe', 'i-billete'] };
+const CTA = { Santander: ['san', 'i-tarjeta'], Imagin: ['ima', 'i-tarjeta'], BBVA: ['bbva', 'i-tarjeta'], Efectivo: ['efe', 'i-billete'] };
 // Insignia de cuenta: esquinas de 6 px e icono (las píldoras de estado son redondas, así no se confunden)
 const cuentaChip = (b) => { const k = bkDe(b); if (k === 'Otro') return `<span class="cuenta sin">${esc(b || 'Sin cuenta')}</span>`; return `<span class="cuenta ${CTA[k][0]}">${SVGI(CTA[k][1])}${k}</span>`; };
 const bkChip = cuentaChip;
@@ -1494,7 +1494,7 @@ function pagosMesCard(m = MES_ACT) {
     <span class="fp-imp num${x.cobrado ? '' : ' entra'}">${eur(x.imp)}</span><span class="fp-est">${x.cobrado ? (x.k === 'ifijo' ? `<button class="pill est-bien" data-fijo="${esc(x.f.id)}" aria-label="Desmarcar ${esc(x.nombre)}">✓ Cobrado</button>` : '<span class="pill est-bien">✓ Cobrado</span>') : x.k === 'ifijo' ? `<button class="btn2 sm" data-fijo="${esc(x.f.id)}">Me lo han dado</button>` : x.k === 'var' ? `<button class="btn2 sm" data-varmov="${esc(x.v.id)}">Me lo han dado</button>` : x.k === 'nomina' ? `<span class="pill ${x.atraso ? 'est-mal' : 'est-neutro'}">Pendiente</span>` : `<span class="pill est-atencion">Falta ${eur(x.falta)}</span>`}</span></div>`; };
   const grupo = (tit, L, tot, fila) => L.length ? `<div class="grupo"><div class="grupo-cab"><span>${tit}</span><span class="num">${eur(tot)}</span></div>${L.map(fila).join('')}</div>` : '';
   // lo que falta por pagar en cada cuenta: para saber cuánto dejar en cada banco
-  const ctas = ['Santander', 'Imagin', 'Efectivo'].map((k) => ({ k, v: sum(porPagar.filter((x) => x.cta === k)) })).filter((c) => c.v);
+  const ctas = ['Santander', 'Imagin', 'BBVA', 'Efectivo'].map((k) => ({ k, v: sum(porPagar.filter((x) => x.cta === k)) })).filter((c) => c.v);
   const sinCta = sum(porPagar.filter((x) => !x.cta));
   const sinDia = sale.filter((x) => !x.dia && x.f.periodicidad !== 'anual').length;
   const pct = tTot ? Math.round((tPag / tTot) * 100) : 0;
@@ -1562,7 +1562,7 @@ function mesesPersHTML() {
 //   variable  → fin_movs (extra = gasto, variable = ingreso), una sola vez; pendiente hasta pagarlo o cobrarlo
 //   temporal  → fin_fijos con desde/hasta: cada mes durante un tiempo (p. ej. una financiación)
 // Quitar un fijo = activo false (deja de salir; lo pagado se queda). Quitar un variable lo borra.
-const ctaOpc = (sel) => `<option value="">Sin elegir</option>${['Santander', 'Imagin', 'Efectivo'].map((k) => `<option${bkDe(sel) === k && sel ? ' selected' : ''}>${k}</option>`).join('')}`;
+const ctaOpc = (sel) => `<option value="">Sin elegir</option>${['Santander', 'Imagin', 'BBVA', 'Efectivo'].map((k) => `<option${bkDe(sel) === k && sel ? ' selected' : ''}>${k}</option>`).join('')}`;
 // (4-12, Luis) solo dos tipos: Fijo (cada mes; si acaba, «Hasta un mes concreto») y Variable u ocasional (una vez)
 const TIPO_AN = [['fijo', 'Fijo', 'Se repite cada mes'], ['variable', 'Variable', 'Ocasional, una sola vez']];
 function ventanaAnadir(sentido, ed = {}) {
@@ -1651,7 +1651,7 @@ document.addEventListener('submit', (e) => {
 // Ventanas de Pagos y cobros: elegir cuenta, poner días y cobros
 function elegirCuenta(id) {
   const f = D.fin.fijos.find((x) => x.id === id); if (!f) return;
-  abrirModal(`<h2>¿De qué cuenta sale ${esc(f.nombre)}?</h2><div class="opciones">${['Santander', 'Imagin', 'Efectivo'].map((k) => `<button type="button" data-fcta="${esc(id)}|${k}"${bkDe(f.banco) === k ? ' aria-current="true"' : ''}>${cuentaChip(k)}</button>`).join('')}</div>
+  abrirModal(`<h2>¿De qué cuenta sale ${esc(f.nombre)}?</h2><div class="opciones">${['Santander', 'Imagin', 'BBVA', 'Efectivo'].map((k) => `<button type="button" data-fcta="${esc(id)}|${k}"${bkDe(f.banco) === k ? ' aria-current="true"' : ''}>${cuentaChip(k)}</button>`).join('')}</div>
     <p class="sm mut" style="margin:12px 0 0">Se guarda para los próximos meses.</p><div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn2" data-act="cerrar">Cancelar</button></div>`);
 }
 function ponerDias() {
@@ -1691,12 +1691,13 @@ document.addEventListener('submit', (e) => {
 function cuentasDatos() {
   const B = D.banco || { importes: [], movs: [] };
   const ultImp = (b) => (B.importes || []).find((x) => x.banco === b);
-  const mes = (B.movs || []).filter((m) => m.fecha.startsWith(MES_ACT) && !['transferencia', 'ignorar', 'casa'].includes(m.destino));
+  const mes = (B.movs || []).filter((m) => m.fecha.startsWith(MES_ACT) && !['transferencia', 'ignorar', 'casa'].includes(m.destino))
+    .concat((D.fin?.movs || []).filter((x) => x.mes === MES_ACT && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === 'BBVA').map((x) => ({ banco: 'BBVA', importe: (x.tipo === 'extra' ? -1 : 1) * n(x.monto) })));
   const diasExt = D.ajustes?.extracto_dias || 7;
-  const L = BANCOS_EXT.map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b);
+  const L = [...BANCOS_EXT, 'BBVA'].map((b) => { const u = ultImp(b), Mb = mes.filter((m) => bkDe(m.banco) === b);
     const dias = u ? Math.floor((Date.now() - new Date(u.created_at)) / 864e5) : null;
-    const tras = r2((D.fin?.movs || []).filter((x) => x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === b && u && String(x.creado || '') > u.created_at).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
-    return { k: b, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + tras) : null, desde: u ? u.created_at.slice(0, 10) : null, viejo: dias !== null && dias >= diasExt, dias,
+    const tras = r2((D.fin?.movs || []).filter((x) => x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === b && (u ? String(x.creado || '') > u.created_at : b === 'BBVA')).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
+    return { k: b, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + tras) : b === 'BBVA' && (D.fin?.movs || []).some((x) => bkDe(x.banco) === b) ? tras : null, desde: u ? u.created_at.slice(0, 10) : null, viejo: dias !== null && dias >= diasExt, dias,
       ent: r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0)), sal: r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)) }; });
   // Efectivo: lo apuntado en Mi dinero con cuenta «Efectivo» (cobros, ingresos y gastos) y los fijos que se pagan en efectivo
   const E = efectivoMovs(), sumE = (L) => r2(L.reduce((a, x) => a + x.imp, 0));
@@ -1722,7 +1723,7 @@ function efectivoMovs() {
 function tarjetaCuenta(c, { baja = false, filtro = false } = {}) {
   const clase = c.k === 'Efectivo' ? 'efe2' : c.k === 'Ahorro' ? 'aho' : CTA[c.k][0], mesC = mesCorto(MES_ACT);
   const cab = `<div class="fila"><span class="banco">${c.k}</span>${c.k === 'Ahorro' ? '<span aria-hidden="true" style="font-size:24px;line-height:1">🐷</span>' : c.k === 'Efectivo' ? SVGI('i-billete', 'i billete') : '<span class="chip-tarjeta" aria-hidden="true"></span>'}</div>`;
-  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Ahorro' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes apartado') : c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : 'Sin extractos aún'}</small></div>`;
+  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Ahorro' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes apartado') : c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : c.k === 'BBVA' ? 'Según lo que apuntes' : 'Sin extractos aún'}</small></div>`;
   // (Mi dinero v3) pie con dos cajitas alineadas, sin iconos
   const mc = mesC.toLowerCase();
   const pie = baja || c.sinDatos ? '' : `<div class="pie-t">${c.viejo ? `<span class="extracto-viejo">Extracto de hace ${c.dias} días</span>` : ''}<div class="mes2"><div><small>Entró en ${esc(mc)}.</small><b class="num">${eur(c.ent)}</b></div><div><small>Salió en ${esc(mc)}.</small><b class="num">${eur(c.sal)}</b></div></div></div>`;
@@ -2089,7 +2090,7 @@ function vBanco() {
   const lista = Object.entries(G).map(([f, l]) => `<div class="bkd"><div class="bkd-f">${esc(cap(new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}</div>${l.map(fila).join('')}</div>`).join('')
     || `<div class="empty">${bancoFiltro === 'Efectivo' ? 'El efectivo todavía no tiene movimientos.' : 'No hay movimientos con este filtro.'}</div>`;
   const chip = (attr, k, l, on) => `<button data-${attr}="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}">${l}</button>`;
-  const filtros = `<div class="filtros-mov"><div class="chips" aria-label="Tipo">${[['todo', 'Todo'], ['ing', 'Ingresos'], ['gas', 'Gastos']].map(([k, l]) => chip('mtipo', k, l, movTipo === k)).join('')}</div><div class="chips" aria-label="Cuenta">${[['todos', 'Todas'], ['Santander', 'Santander'], ['Imagin', 'Imagin'], ['Efectivo', 'Efectivo']].map(([k, l]) => chip('bkf', k, l, bancoFiltro === k)).join('')}</div></div>`;
+  const filtros = `<div class="filtros-mov"><div class="chips" aria-label="Tipo">${[['todo', 'Todo'], ['ing', 'Ingresos'], ['gas', 'Gastos']].map(([k, l]) => chip('mtipo', k, l, movTipo === k)).join('')}</div><div class="chips" aria-label="Cuenta">${[['todos', 'Todas'], ['Santander', 'Santander'], ['Imagin', 'Imagin'], ['BBVA', 'BBVA'], ['Efectivo', 'Efectivo']].map(([k, l]) => chip('bkf', k, l, bancoFiltro === k)).join('')}</div></div>`;
   return `${srcErr('banco')}${head('Movimientos', act.length ? `${act.length} ${act.length === 1 ? 'banco conectado' : 'bancos conectados'} · solo lectura · se sincroniza solo 2 veces al día` : 'Lo que tienes en cada banco y de dónde entra cada cosa · con los extractos de Santander e Imagin', act.length ? '<button class="btn2" data-act="bancoSync">↻ Sincronizar ahora</button>' : '')}
   ${tocaExt.length ? `<div class="aviso izq" role="status"><span class="av-ic"><svg class="i"><use href="#i-alerta"/></svg></span><div class="grow">${tocaExt.map((b) => { const u = ultImp(b); return u ? `El extracto de ${esc(b)} es del ${esc(fechaC(u.hasta || u.created_at.slice(0, 10)))}.` : `Aún no has subido ningún extracto de ${esc(b)}.`; }).join(' ')} Súbelo de nuevo para cuadrar tus cuentas.</div>${tocaExt.map((b) => `<label class="btn2 sm">${tocaExt.length > 1 ? 'Subir de ' + esc(b) : 'Subir extracto'}<input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" data-extfile="${esc(b)}" hidden></label>`).join('')}</div>` : ''}
   <div class="tarjetas cuentas-filtro mt" aria-label="Filtrar por cuenta">${(() => { const C = cuentasDatos(); return [...C.L, C.efe].map((c) => tarjetaCuenta(c, { baja: true, filtro: true })).join(''); })()}</div>
@@ -2208,7 +2209,7 @@ function vFinanzas() {
   const nf = faltan.length;
   return `${srcErr('finanzas')}${h}
   <div class="md-kpis">
-    ${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'Lo que hay ahora en Santander, Imagin, en mano y en ahorro', ' dest')}
+    ${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'Lo que hay ahora en Santander, Imagin, BBVA, en mano y en ahorro', ' dest')}
     ${kpi('Gastos fijos que faltan', eur(tFal), nf ? `${nf} ${nf === 1 ? 'recibo' : 'recibos'} por pagar este mes${C.hay ? ` · después te quedan ${eur(r2(C.total - tFal))}` : ''}` : 'Todo pagado este mes', ' amar')}
     ${kpi('Ingresos del mes', `<span class="entra">${eur(p.rec)}</span>`, `Todo lo que te ha entrado${ingD ? ': ' + ingD : ': nada todavía'}${ant ? vs(p.rec, ant.rec) : ''}`)}
     ${kpi('Gastos del mes', `<span class="sale">${eur(p.gas)}</span>`, `Todo lo que ha salido${gasD ? ': ' + gasD : ': nada todavía'}${ant ? vs(p.gas, ant.gas, true) : ''}`)}
