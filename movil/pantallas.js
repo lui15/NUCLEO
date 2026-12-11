@@ -70,7 +70,7 @@ function vInicio() {
 // Ingresos y gastos del trabajo este mes (lo abre el widget)
 function cajaTrabajo() {
   const m = mesAct(), em = empresaMes(m), g = N.expenses.filter((e) => e.expense_date?.startsWith(m));
-  return card('dinero', 'El trabajo en ' + mesNom(m), `<div class="g2">${kpi('Ingresos', eur(em.ing), `${em.nFin} ${em.nFin === 1 ? 'trabajo terminado' : 'trabajos terminados'}`, 'ver')}${kpi('Gastos', eur(em.gas), `te quedan ${eur(em.margen)}`)}</div>${g.map((e) => fila({ ini: dia(e.expense_date), t: cap(e.expense_type || 'Gasto'), s: 'Gasto del trabajo', r: signo(-n(e.amount)) })).join('')}`, '', 'caja');
+  return card('dinero', 'El trabajo en ' + mesNom(m), `<div class="g2">${kpi('Te queda', eur(em.margen), 'ingresos menos gastos', 'ancho')}${kpi('Ingresos', eur(em.ing), `${em.nFin} ${em.nFin === 1 ? 'trabajo terminado' : 'trabajos terminados'}`, 'ver')}${kpi('Gastos', eur(em.gas), `${g.length} apunte${g.length === 1 ? '' : 's'}`)}</div>${g.map((e) => fila({ ini: dia(e.expense_date), t: cap(e.expense_type || 'Gasto'), s: 'Gasto del trabajo', r: signo(-n(e.amount)) })).join('')}`, '', 'caja');
 }
 // ---------- NEGOCIO (primera parte: ver; crear y cambiar llegan después) ----------
 function vNegocio() {
@@ -78,9 +78,9 @@ function vNegocio() {
   const H = hoy(), prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
   const sol = N.requests.filter((r) => !r.reviewed_at);
   return `${fallo('negocio', 'sol')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${cif(eur(prox.reduce((a, j) => a + precioJob(j), 0)))}</b><span>en ${prox.length} trabajo${prox.length === 1 ? '' : 's'} por hacer</span></div></section>
+  ${cajaTrabajo()}
   ${card('trabajos', 'Trabajos por hacer', prox.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer.'))}`}
   ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Las solicitudes tienen su propia clave. Entra una vez en Más → Solicitudes.'))}
-  ${N.error.negocio ? '' : cajaTrabajo()}
   ${N.error.negocio ? '' : card('tarea', 'Últimos terminados', fin.map((j) => jobFila(j, true)).join('') || vacio('Ninguno todavía.'))}
   <a class="b2" href="#trabajos">Crear o cambiar trabajos</a>`;
 }
