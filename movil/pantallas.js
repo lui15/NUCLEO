@@ -1,6 +1,8 @@
 // Núcleo en el móvil · pantallas nuevas (diseño aprobado por Luis el 8-12-2026): Inicio, Negocio, Mi dinero y Más, y las hojas del «+».
 import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNom, shiftMes, dAdd, fechaDM, hora, cap, cargar, TIPO, COL_TIPO, ESTADO, WEB, nombre, lugar, sinEncargado, equipoDe, precioJob, empresaMes, facturadoAntes, agendaDe, personalMes, casaMes, adelantos, pagosMes, presupuestos, cuentas, movimientos, guardarMes, nuevoMov, cambiarMov, nuevaNota, nuevoEvento, guardarMeta } from './datos.js';
-import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/topes.js?v=1';
+import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/topes.js?v=3';
+import { finanzasHTML, historialHTML, iniciarHistorial, guardarCierre } from './historial.js?v=13';
+import { avisosTrabajo, telefonoWhatsApp } from '../comun/confirmar-trabajo.js?v=1';
 
 const P={inversiones:'M3 17l6-6 4 4 8-8M15 7h6v6',banco:'M3 9l9-5 9 5M4 9h16M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18',inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5'};
 export const I = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
@@ -52,6 +54,27 @@ function pendientes() {
   const oc = ocultos();
   return L.filter((x) => !oc.includes(x.k));
 }
+export function avisosTrabajosHTML(desde = 'inicio') {
+  if (!N.ok || N.error.negocio) return '';
+  const avisos = avisosTrabajo(N.jobs);
+  if (!avisos.length) return '';
+  const filas = avisos.map(({ j, nuevo, manana }) => {
+    const tipo = TIPO[j.job_type] || 'Trabajo';
+    const cliente = j.client_name || 'Cliente sin nombre';
+    const cuando = manana ? 'Mañana' : j.job_date === hoy() ? 'Hoy' : fechaDM(j.job_date) || 'Sin fecha';
+    const h = hora(j.start_time);
+    const url = '#trabajos?' + new URLSearchParams({job:j.id, desde}).toString();
+    const tieneWa = !!telefonoWhatsApp(j.client_phone);
+    return `<article class="av-trabajo" style="--av-c:${COL_TIPO[j.job_type] || '#0f6a99'}" aria-label="${esc(tipo + ' · ' + cliente)}">
+      <a class="av-trabajo-ficha" href="${esc(url)}" aria-label="Ver trabajo: ${esc(tipo + ' · ' + cliente)}">
+        <div class="av-trabajo-meta"><span class="av-trabajo-dia">${esc(cuando)}</span>${nuevo ? '<span class="av-trabajo-nuevo">Nuevo trabajo</span>' : ''}<span class="av-trabajo-hora num">${esc(h || 'Sin hora')}</span></div>
+        <div class="av-trabajo-info"><span>${esc(tipo)}</span><h3>${esc(cliente)}</h3>${manana ? `<p>${tieneWa ? 'Pide confirmación al cliente' : 'Falta un teléfono válido para confirmar por WhatsApp'}</p>` : ''}</div>
+      </a>
+      ${tieneWa ? `<a class="b2 wa av-trabajo-wa" href="${esc(url + '&wa=1')}">Confirmar por WhatsApp</a>` : ''}
+    </article>`;
+  }).join('');
+  return card('bell', 'Avisos de trabajos', filas);
+}
 function vInicio() {
   if (!N.ok) return cargando();
   const m = mesAct(), H = hoy(), em = empresaMes(m), obj = n(N.metas[m]?.objetivo), p = obj ? Math.round((em.ing / obj) * 100) : 0;
@@ -59,9 +82,10 @@ function vInicio() {
   const A = pendientes(), jh = N.jobs.filter((j) => j.job_date === H && j.status !== 'cancelado'), ag = agendaDe(H), man = agendaDe(dAdd(H, 1)), si = X.porDecidir();
   const van = [...new Set(jh.flatMap(equipoDe))], negOk = !N.error.negocio, meta = negOk && !N.error.central;
   const atencion = A.slice(0, ver ? 99 : 5).map((x) => `<div class="fx">${x.h}<button class="ico qui" data-ocultar="${esc(x.k)}" aria-label="Ocultar hasta mañana: ${esc(x.t)}">${I('x')}</button></div>`).join('') + (A.length > 5 ? `<button class="vt" data-abre="aten">${ver ? 'Ver menos' : `Ver los ${A.length}`}</button>` : '');
-  return `${fallo('negocio', 'central', 'dinero', 'sol')}
+  return `${fallo('negocio', 'central', 'dinero')}
   <section class="hero"><div><h1>Hola, Luis</h1><span>${esc(cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}${meta ? `<br><strong>Trabajos:</strong> ${eur(em.ing)}${obj ? ` de ${eur(obj)}` : ''}` : ''}</span></div>${obj && meta ? anillo(p) : ''}</section>
-  <div class="g3">${[['#negocio', negOk ? jh.length : '—', jh.length === 1 ? 'trabajo hoy' : 'trabajos hoy'], ['#negocio', N.solOk ? nuevas() : '—', !N.solOk ? 'solicitudes sin conectar' : nuevas() === 1 ? 'solicitud nueva' : 'solicitudes nuevas'], ['#propuestas', si, si === 1 ? 'espera tu sí' : 'esperan tu sí']].map((x, i) => `<a class="k ${['kc-turquesa', 'kc-fucsia', 'kc-ambar'][i]}" href="${x[0]}"><b class="num">${x[1]}</b><span>${x[2]}</span></a>`).join('')}</div>
+  <div class="g3">${[['#negocio', negOk ? jh.length : '—', jh.length === 1 ? 'trabajo hoy' : 'trabajos hoy'], ['#negocio', N.solOk ? nuevas() : '—', !N.solOk ? 'solicitudes no disponibles' : nuevas() === 1 ? 'solicitud nueva' : 'solicitudes nuevas'], ['#propuestas', si, si === 1 ? 'espera tu sí' : 'esperan tu sí']].map((x, i) => `<a class="k ${['kc-turquesa', 'kc-fucsia', 'kc-ambar'][i]}" href="${x[0]}"><b class="num">${x[1]}</b><span>${x[2]}</span></a>`).join('')}</div>
+  ${avisosTrabajosHTML()}
   ${card('bell', 'Qué requiere tu atención', atencion || vacio('Todo hecho por hoy.'))}
   ${negOk ? card('calendario', 'Agenda de hoy', ag.map(cosaFila).join('') || vacio('Hoy no tienes nada.')) : ''}
   ${man.length ? card('calendario', 'Mañana', man.map(cosaFila).join('')) : ''}
@@ -73,18 +97,19 @@ function vInicio() {
 // (11-12, Luis) «Ingresos» ahora es una tarjeta larga con barra por topes (encargado, furgoneta, equipo y luego dinero limpio): comun/topes.js
 function cajaTrabajo() {
   const m = mesAct(), em = empresaMes(m), g = N.expenses.filter((e) => e.expense_date?.startsWith(m));
-  const T = calcTopes({ ing: em.ing, previsto: em.previsto, furgoneta: N.fin ? furgonetaDe(N.fin.fijos) : null, equipo: pendienteEquipo({ profiles: N.profiles, parts: N.parts, settlements: N.settlements }) });
-  return card('dinero', 'El trabajo en ' + mesNom(m), `<div class="g2">${kpi('Te queda', eur(em.margen), 'ingresos menos gastos', 'ancho kc-petroleo')}<div class="k ver ancho topes">${topesHTML(T, { mes: mesNom(m), esc, eur })}</div>${kpi('Gastos', eur(em.gas), `${g.length} apunte${g.length === 1 ? '' : 's'}`, 'kc-granate')}${kpi('Trabajos', String(em.nFin), em.nFin === 1 ? 'terminado' : 'terminados', 'kc-turquesa')}</div>${g.map((e) => fila({ ini: dia(e.expense_date), t: cap(e.expense_type || 'Gasto'), s: 'Gasto del trabajo', r: signo(-n(e.amount)) })).join('')}`, '', 'caja');
+  const T = calcTopes({ ing: em.margen, previsto: em.previsto, furgoneta: N.fin ? furgonetaDe(N.fin.fijos) : null, equipo: pendienteEquipo({ profiles: N.profiles, parts: N.parts, settlements: N.settlements }) });
+  return card('dinero', 'El trabajo en ' + mesNom(m), `<div class="g2">${kpi('Te queda', eur(em.margen), 'ingresos menos gastos', 'ancho kc-petroleo')}<div class="k ver ancho topes">${topesHTML(T, { mes: mesNom(m), esc, eur, base: 'Te queda' })}</div>${kpi('Facturado según trabajos', eur(em.ing), 'Importe de trabajos terminados, no cobro confirmado', 'kc-verde')}${kpi('Gastos', eur(em.gas), `${g.length} apunte${g.length === 1 ? '' : 's'}`, 'kc-granate')}${kpi('Trabajos', String(em.nFin), em.nFin === 1 ? 'terminado' : 'terminados', 'kc-turquesa')}</div>`, '', 'caja');
 }
 // ---------- NEGOCIO (primera parte: ver; crear y cambiar llegan después) ----------
 function vNegocio() {
   if (!N.ok) return cargando();
   const H = hoy(), prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
   const sol = N.requests.filter((r) => !r.reviewed_at);
-  return `${fallo('negocio', 'sol')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${cif(eur(prox.reduce((a, j) => a + precioJob(j), 0)))}</b><span>en ${prox.length} trabajo${prox.length === 1 ? '' : 's'} por hacer</span></div></section>
+  return `${fallo('negocio')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${cif(eur(prox.reduce((a, j) => a + precioJob(j), 0)))}</b><span>en ${prox.length} trabajo${prox.length === 1 ? '' : 's'} por hacer</span></div></section>
   ${cajaTrabajo()}
+  ${historialHTML('empresa', mesAct())}
   ${card('trabajos', 'Trabajos por hacer', prox.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer.'))}`}
-  ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Las solicitudes tienen su propia clave. Entra una vez en Más → Solicitudes.'))}
+  ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Solicitudes todavía no está conectado. Tu dinero y tus trabajos sí están al día.'))}
   ${N.error.negocio ? '' : card('tarea', 'Últimos terminados', fin.map((j) => jobFila(j, true)).join('') || vacio('Ninguno todavía.'))}
   <a class="b2" href="#trabajos">Crear o cambiar trabajos</a>`;
 }
@@ -104,7 +129,7 @@ function cartera(L) {
   const est = (c, i) => `style="--c:${COL_CTA[c.k]};view-transition-name:cta${i}"`, mc = mesNom(mesAct()).slice(0, 3);
   const cara = (c) => `<span class="cab2"><span>${c.k}</span><b class="num">${c.saldo === null ? '—' : cif(eur(c.saldo))}</b></span><span class="nu">${esc(c.nota)}</span><span class="mv"><span>Entró en ${mc}.<em class="num">${eur(c.ent)}</em></span><span>Salió en ${mc}.<em class="num">${eur(c.sal)}</em></span></span>`;
   if (E.cart === null) return `<div class="pila" id="pila">${L.map((c, i) => `<button class="cta" ${est(c, i)} data-cart="${i}" aria-label="Abrir ${c.k}, ${c.saldo === null ? 'sin saldo' : eur(c.saldo)}">${cara(c)}</button>`).join('')}</div>`;
-  return `<div><div class="cuentas" id="carr" tabindex="0" aria-label="Mis tarjetas, desliza">${L.map((c, i) => `<article class="cta" ${est(c, i)}>${cara(c)}<div class="bl${c.k === 'Ahorro' ? ' tres' : ''}">${c.k === 'Ahorro' ? '<button data-hj="aho:Apartar">Apartar</button><button data-hj="aho:Sacar">Sacar</button>' : ''}<button data-hj="movs:${c.k}">Movimientos</button></div></article>`).join('')}</div><div class="punt" aria-hidden="true">${L.map((c, i) => `<i class="${i === E.cart ? 'on' : ''}"></i>`).join('')}</div></div>`;
+  return `<div><div class="cuentas" id="carr" tabindex="0" aria-label="Mis tarjetas, desliza">${L.map((c, i) => `<article class="cta" ${est(c, i)}>${cara(c)}<div class="bl${c.k === 'Ahorro' ? ' tres' : ''}">${c.k === 'Ahorro' ? '<button data-hj="aho:Apartar">Apartar</button><button data-hj="aho:Sacar">Sacar</button>' : ''}<button data-mov-personal="${esc(c.k)}">Movimientos personales</button></div></article>`).join('')}</div><div class="punt" aria-hidden="true">${L.map((c, i) => `<i class="${i === E.cart ? 'on' : ''}"></i>`).join('')}</div></div>`;
 }
 const movFila = (m) => fila({ ini: dia(m.fecha), t: m.nombre, s: [m.sub, m.cta === 'Otro' ? '' : m.cta].filter(Boolean).join(' · '), r: signo(m.imp) + (m.duda ? '<br><span class="p av2">¿Qué fue?</span>' : '') });
 function mesBarras(L) {
@@ -112,26 +137,29 @@ function mesBarras(L) {
   return `<div class="ley"><span>Ingresos</span><span>Gastos</span></div><div class="mm" aria-hidden="true">${[...L].reverse().map((x) => `<div><p><i style="height:${alto(x.rec)}%"></i><i style="height:${alto(x.gas)}%"></i></p>${cap(mesNom(x.m).slice(0, 3))}</div>`).join('')}</div>`;
 }
 function vDinero() {
+  return '<header class="fin-cab suelo-personal"><span>PERSONAL</span><h1>Mi dinero</h1><p>Tus cuentas, ahorro, pagos y cobros personales.</p></header>'
+    + vDineroLegado() + historialHTML('personal', E.mes);
+}
+function vDineroLegado() {
   if (!N.ok) return cargando();
   if (!N.fin) return fallo('dinero') || vacio('No hay datos de dinero.');
-  const m = E.mes, esHoy = m === mesAct(), { pm, sale, entra } = pagosMes(m), C = cuentas(), fp = sale.filter((x) => !x.ok), fc = entra.filter((x) => !x.ok), M = movimientos();
+  const m = E.mes, esHoy = m === mesAct(), { pm, sale, entra } = pagosMes(m), C = cuentas(), fp = sale.filter((x) => !x.ok), fc = entra.filter((x) => !x.ok);
   const meses = [0, -1, -2, -3].map((k) => personalMes(shiftMes(m, k))).filter((x) => x.rec || x.gas);
   const casa = casaMes(m), ade = adelantos().filter((a) => a.debe > 0.009), deu = pm.deudas.filter((d) => d.pend > 0);
   const personas = (casa ? fila({ ini: av('C'), t: 'Casa', s: `Tú pones ${eur(casa.parte)} · te han pasado ${eur(casa.herm)} de ${eur(casa.deben)}`, pb: casa.deben > 0 ? (casa.herm / casa.deben) * 100 : 0, r: casa.faltan ? `Faltan ${eur(casa.faltan)}` : '<span class="p ok">Completa</span>' }) : '')
     + ade.map((a) => fila({ ini: av(a.quien[0]), t: a.quien, s: `Cobrado ${eur(a.devuelto)} de ${eur(a.pagado)}`, pb: a.pagado > 0 ? (a.devuelto / a.pagado) * 100 : 0, r: eur(a.debe) })).join('')
     + deu.map((d) => fila({ ini: av(d.nombre[0]), t: d.nombre, s: `Cobrado ${eur(d.cob)} de ${eur(d.total)}`, pb: Number(d.total) > 0 ? (d.cob / Number(d.total)) * 100 : 0, r: eur(d.pend), hj: 'cobro:' + d.id })).join('');
-  const inv = N.inversiones, dt = (a, v) => (v ? `<div class="dt"><span>${a}</span><b class="num">${signo(v)}</b></div>` : '');
+  const dt = (a, v) => (v ? `<div class="dt"><span>${a}</span><b class="num">${signo(v)}</b></div>` : '');
   return `${fallo('dinero')}
   <div class="par"><button style="--c:#b45309" data-ir="pagas"><span>Gastos pagados</span><b class="num">${sale.length - fp.length} de ${sale.length}</b><em>${fp.length ? `${eur(suma(fp))} te faltan` : 'Todo pagado'}</em>${tic(sale)}</button><button style="--c:#047857" data-ir="cobras"><span>Ingresos cobrados</span><b class="num">${entra.length - fc.length} de ${entra.length}</b><em>${fc.length ? `${eur(suma(fc))} te faltan` : 'Todo cobrado'}</em>${tic(entra)}</button></div>
   <div class="mesn"><button class="ico" data-mesd="-1" aria-label="Mes anterior">${I('atras')}</button><b>${mesLabel(m)}</b><button class="ico der" data-mesd="1" aria-label="Mes siguiente"${esHoy ? ' disabled' : ''}>${I('atras')}</button></div>
-  <div class="g2">${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'ahora: bancos, en mano y ahorro', 'neg ancho')}${kpi('Ingresos del mes', eur(pm.rec), 'nómina y cobros', 'ver kc-verde')}${kpi('Gastos del mes', eur(pm.gas), 'fijos, comida y ocio', 'kc-granate')}</div>
-  <div class="ch suelto" id="tarjetas"><h2>Mis tarjetas</h2><button data-cart="${E.cart === null ? 0 : 'x'}">${E.cart === null ? 'Deslizar' : 'Apilar'}</button></div>${cartera(C.L)}
-  ${card('dinero', 'Últimos movimientos', M.slice(0, 4).map(movFila).join('') || vacio('Sin movimientos.'), '<button data-hj="movs">Ver todo</button>')}
+  <div class="g2">${kpi('Ingresos personales apuntados', eur(pm.rec), 'nómina y otros cobros registrados', 'ver kc-verde')}${kpi('Gastos personales apuntados', eur(pm.gas), 'pagos fijos y gastos anotados', 'kc-granate')}</div>
+  <div class="ch suelto" id="tarjetas"><h2>Mis tarjetas</h2><button data-cart="${E.cart === null ? 0 : 'x'}">${E.cart === null ? 'Deslizar' : 'Apilar'}</button></div><p class="fin-nota-tarjetas">Las tarjetas muestran el saldo estimado de cada cuenta. Si una cuenta se usa para la empresa y para ti, su saldo no es solo personal.</p>${cartera(C.L)}
+
   ${card('archivo', 'Lo que pagas', listaPagos('sale', sale, 'Ya pagados'), '', 'pagas')}
   ${card('ahorro', 'Lo que cobras', listaPagos('entra', entra, 'Ya cobrados'), '', 'cobras')}
   ${personas ? card('equipo', 'Dinero con otras personas', personas) : ''}
   ${card('informe', 'Gasto del día a día', presupuestos(m).map((b) => `<div class="ch pre"><span>${esc(b.nombre)}</span><b class="num${b.usado > b.tope ? ' dn' : ''}">${eur(b.usado)} de ${eur(b.tope)}</b></div>${barra(b.tope ? (b.usado / b.tope) * 100 : 0)}`).join('') || vacio('Sin límites puestos.'))}
-  ${inv.length ? card('meta', 'Inversiones', inv.slice(0, 4).map((x) => fila({ ini: x.fecha ? dia(x.fecha) : '', t: x.concepto || 'Inversión', s: x.categoria || '', r: eur(x.importe ?? x.monto) })).join('')) : ''}
   ${card('proyectos', 'De dónde entra y a dónde va', dt('Nómina', pm.nomina) + dt('Te pagaron lo que te debían', pm.cob) + dt('Otros ingresos', r2(pm.varC + pm.ingF)) + dt('Gastos fijos', -pm.fijP) + dt('Comida, ocio y demás', -pm.extP) + dt('Apartado al ahorro', -pm.ahoMes) || vacio('Nada todavía este mes.'))}
   ${meses.length ? card('calendario', 'Mes a mes', mesBarras(meses) + meses.map((x) => fila({ t: mesLabel(x.m), s: `Ingresos ${eur(x.rec)} · gastos ${eur(x.gas)}`, r: signo(r2(x.rec - x.gas)) })).join('')) : ''}`;
 }
@@ -139,13 +167,14 @@ function vDinero() {
 // ---------- MÁS ----------
 function vMas() {
   const sol = nuevas();
-  const L = [['', [['#avisos', 'Agentes', 'agentes', '#0a6fb8', X.agentes().length], ['#hablar', 'Nova', 'nova', '#d9430f'], ['#notas', 'Notas', 'nota', '#b45309'], ['#ajustes', 'Ajustes', 'ajustes', '#1e2f66']]],
-    ['Negocio', [['#solicitudes', 'Solicitudes', 'solicitudes', '#c8102e', sol], ['#trabajos', 'Trabajos', 'trabajos', '#0f6a99'], ['#calendario', 'Calendario', 'calendario', '#0a6fb8'], ['#equipo', 'Equipo', 'equipo', '#0f6b5b']]],
-    ['Dinero', [['#empresa-dinero', 'Empresa', 'empresa', '#b45309'], ['#finanzas', 'Finanzas', 'dinero', '#0f6b5b'], ['#banco', 'Movimientos', 'banco', '#1e2f66'], ['#inversiones', 'Inversiones', 'inversiones', '#0f6a99']]],
+  const L = [['', [['#finanzas', 'Finanzas', 'dinero', '#0f6b5b'], ['#hablar', 'Nova', 'nova', '#d9430f'], ['#notas', 'Notas', 'nota', '#b45309'], ['#calendario', 'Calendario', 'calendario', '#0a6fb8'], ['#avisos', 'Agentes', 'agentes', '#0a6fb8', X.agentes().length], ['#ajustes', 'Ajustes', 'ajustes', '#1e2f66']]],
+    ['Negocio', [['#solicitudes', 'Solicitudes', 'solicitudes', '#c8102e', sol], ['#trabajos', 'Trabajos', 'trabajos', '#0f6a99'], ['#equipo', 'Equipo', 'equipo', '#0f6b5b']]],
+    ['Dinero', [['#banco', 'Cuentas', 'banco', '#1e2f66'], ['#inversiones', 'Inversiones', 'inversiones', '#0f6a99'], ['#empresa-dinero', 'Empresa', 'empresa', '#b45309']]],
     ['Crecer', [['#webs', 'Webs', 'webs', '#0f6a99'], ['#anuncios', 'Anuncios', 'anuncios', '#c8102e'], ['#proyectos', 'Proyectos', 'proyectos', '#1e2f66'], ['#informe', 'Informe', 'informe', '#b45309'], ['#cerebro', 'Cerebro', 'cerebro', '#d9430f']]]];
   return L.map(([t, l]) => `${t ? `<p class="gr">${t}</p>` : ''}<section class="rej">${l.map((x) => `<a style="--c:${x[3]}" href="${x[0]}"><span class="tile">${I(x[2])}</span>${x[1].toUpperCase()}${x[4] ? `<span class="gl">${x[4]}</span>` : ''}</a>`).join('')}</section>`).join('');
 }
-export const PANTALLAS = { inicio: [vInicio, 'INICIO'], negocio: [vNegocio, 'NEGOCIO'], dinero: [vDinero, 'MI DINERO'], mas: [vMas, 'MÁS'] };
+const conCierre = (f) => () => { guardarCierre(); return f(); };
+export const PANTALLAS = { inicio: [conCierre(vInicio), 'INICIO'], negocio: [vNegocio, 'NEGOCIO'], dinero: [vDinero, 'MI DINERO'], finanzas: [conCierre(() => finanzasHTML(E.mes)), 'FINANZAS'], mas: [vMas, 'MÁS'] };
 
 // ---------- hojas ----------
 const campo = (l, id, t = 'text', v = '', x = '') => `<label class="c">${l}<input id="${id}" type="${t}" value="${esc(v)}" ${t === 'number' ? 'inputmode="decimal" step="0.01" min="0"' : ''} ${x}></label>`;
@@ -257,11 +286,12 @@ export function irParte(ir, k = 0) {
   if (!['caja', 'tarjetas', 'ahorro'].includes(ir)) return;
   const el = $(ir === 'ahorro' ? 'tarjetas' : ir);
   if (!el) { if (k < 40) espIr = setTimeout(() => irParte(ir, k + 1), 250); return; }
-  if (ir === 'ahorro') { E.cart = 3; X.pintar(); const c = $('carr'); if (c?.children[3]) c.scrollLeft = c.children[3].offsetLeft - c.offsetLeft - 16; }
+  if (ir === 'ahorro') { E.cart = 4; X.pintar(); const c = $('carr'); if (c?.children[4]) c.scrollLeft = c.children[4].offsetLeft - c.offsetLeft - 16; }
   $(ir === 'ahorro' ? 'tarjetas' : ir).scrollIntoView();
 }
 export function iniciar(prestado) {
   X = prestado;
+  iniciarHistorial(() => X.pintar());
   let arrastre = false; // tras deslizar la pila, el toque no cuenta
   document.addEventListener('click', (e) => {
     if (e.target === D()) return cierra();
@@ -269,7 +299,7 @@ export function iniciar(prestado) {
     const x = b.dataset;
     if (b.tagName === 'A') { if (b.closest('#d')) cierra(); return; }
     if ('x' in x) cierra();
-    else if (x.hj && x.hj.startsWith('job:')) { cierra(); location.hash = '#trabajos?job=' + encodeURIComponent(x.hj.slice(4)); }
+    else if (x.hj && x.hj.startsWith('job:')) { cierra(); const origen = location.hash.split('?')[0]; location.hash = '#trabajos?job=' + encodeURIComponent(x.hj.slice(4)) + '&desde=' + encodeURIComponent(origen); }
     else if (x.hj) hoja(x.hj);
     else if (x.soljob) { cierra(); location.hash = '#solicitudes?conv=' + encodeURIComponent(x.soljob); }
     else if (x.solrev) { const [id, si] = x.solrev.split('|'); hacer(() => revisarSol(id, si === '1'), si === '1' ? 'Marcada como vista' : 'Vuelve a nueva', ['sol']); }
@@ -283,7 +313,8 @@ export function iniciar(prestado) {
     else if (x.cx) { const [l, k, ...id] = x.cx.split('|'); marcar(l, k, id.join('|')); }
     else if (x.cart) { if (arrastre) arrastre = false; else aCart(x.cart === 'x' ? null : Number(x.cart)); }
     else if (x.mesd) { const s = shiftMes(E.mes, Number(x.mesd)); if (s <= mesAct()) { E.mes = s; X.pintar(); } }
-    else if (x.ir) $(x.ir).scrollIntoView({ behavior: quieto ? 'auto' : 'smooth' });
+    else if (x.movPersonal) { $('hz-personal')?.scrollIntoView({behavior: quieto ? 'auto' : 'smooth'}); }
+    else if (x.ir) $(x.ir)?.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth' });
     else if (x.abre) { if (!E.abierto.delete(x.abre)) E.abierto.add(x.abre); X.pintar(); }
     else if (x.ocultar) { localStorage.setItem('hoy-ocultos', JSON.stringify({ dia: hoy(), k: [...ocultos(), x.ocultar] })); X.pintar(); }
     else if ('recargar' in x) { b.disabled = true; cargar().then(X.pintar); }

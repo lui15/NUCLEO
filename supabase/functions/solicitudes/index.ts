@@ -49,7 +49,7 @@ const json = (o: unknown, status: number, origin: string | null) =>
 function clienteSol() {
   const url = (Deno.env.get("SOL_URL") ?? "").trim();
   const clave = (Deno.env.get("SOL_SERVICE_KEY") ?? "").trim();
-  if (!url || !clave) return null;
+  if (url.replace(/\/$/, "") !== "https://obdetimymgchgqnlxbew.supabase.co" || !clave) return null;
   return createClient(url, clave, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
@@ -85,9 +85,14 @@ Deno.serve(async (req) => {
 
   try {
     if (accion === "listar") {
-      const { data, error } = await sol.from("requests").select(COLUMNAS).order("created_at", { ascending: false });
-      if (error) throw error;
-      return json({ ok: true, requests: data ?? [] }, 200, origin);
+      const requests = [];
+      for (let i = 0; ; i += 250) {
+        const { data, error } = await sol.from("requests").select(COLUMNAS).order("created_at", { ascending: false }).order("id").range(i, i + 249);
+        if (error) throw error;
+        requests.push(...(data ?? []));
+        if (!data || data.length < 250) break;
+      }
+      return json({ ok: true, requests }, 200, origin);
     }
     if (accion === "revisar") {
       if (!UUID.test(id)) return json({ error: "Solicitud no válida" }, 400, origin);
@@ -104,7 +109,7 @@ Deno.serve(async (req) => {
     }
     return json({ error: "Acción desconocida" }, 400, origin);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
-    return json({ error: `Base de solicitudes: ${msg}` }, 502, origin);
+    console.error("Falló una operación del puente de Solicitudes.");
+    return json({ error: "No se pudo completar la consulta." }, 502, origin);
   }
 });

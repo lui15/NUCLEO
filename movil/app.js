@@ -8,7 +8,7 @@ import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos } from './datos.js';
 import { esDebo } from '../comun/prestamos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=49';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -466,18 +466,25 @@ function tarjeta(i) {
     acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : `<button class="ok" data-aghecho="${i.k}">${i.tipo === 'inf' ? 'Hecho' : 'Entendido'}</button>`;
   }
   const resumen = i.tabla === 'cos_informes' ? esc(x.resumen || '') : i.tabla === 'cos_oportunidades' ? esc(x.beneficio || '') : '';
-  return `<article class="card ag${ab ? ' abierta' : ''}${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}" style="--a:${a.c}"><div class="ag-cab"><span class="ag-ic" aria-hidden="true">${a.i}</span><span class="ag-q"><b>${esc(a.n)}</b><small>${x.web && WEB_OPP[x.web] ? esc(WEB_OPP[x.web]) + ' · ' : ''}${fechaCorta(i.fecha)}${i.estado === 'nuevo' && !['prop', 'subir'].includes(i.tipo) ? ' · <b class="ag-nuevo">Nuevo</b>' : ''}</small></span></div><h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="sm mut">${resumen}</div>` : ''}
-    <div class="acc"><span class="pill ${PILL[cls] || 'est-neutro'}">${et}</span><button class="lnk" style="flex:none" data-abrir="${i.k}">${ab ? 'Cerrar' : i.tipo === 'inf' ? 'Leer entero' : 'Ver'}</button>${acc ? `<span class="fin">${acc}</span>` : ''}</div></article>`;
+  return `<article class="card ag${ab ? ' abierta' : ''}${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}" style="--a:${a.c}">
+    <div class="ag-cab"><span class="ag-ic" aria-hidden="true">${a.i}</span><span class="ag-q"><b>${esc(a.n)}</b><small>${x.web && WEB_OPP[x.web] ? esc(WEB_OPP[x.web]) + ' · ' : ''}${esc(fechaCorta(i.fecha))}</small></span><span class="pill ${PILL[cls] || 'est-neutro'}">${esc(et)}</span></div>
+    <h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="ag-resumen">${resumen}</div>` : ''}
+    <div class="ag-acciones"><button type="button" class="lnk" data-abrir="${esc(i.k)}" aria-expanded="${ab}">${ab ? 'Cerrar detalle' : i.tipo === 'inf' ? 'Leer informe' : 'Ver detalle'}</button>${acc ? `<div class="ag-decision">${acc}</div>` : ''}</div>
+  </article>`;
 }
 function vAvisos() {
-  const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a,b) => String(b.fecha).localeCompare(String(a.fecha)));
   const L = vivos.filter((i) => enFiltro(agF, i)).sort(ordenAg);
-  let lista = '', g = -1;
-  for (const i of L) { if (grupoAg(i) !== g) { g = grupoAg(i); lista += `<div class="sec">${GRUPOS_AG[g]}</div>`; } lista += tarjeta(i); }
-  const chips = `<div class="chips ag-chips">${FILTROS_AG.map(([k, l]) => `<button class="${agF === k ? 'on' : ''}" data-agf="${k}">${l} <b>${vivos.filter((i) => enFiltro(k, i)).length}</b></button>`).join('')}</div>`;
-  const hechas = D.tareas.length ? `<div class="sec">Tu equipo ha terminado</div>${D.tareas.map((t) => `<div class="card"><div class="meta"><span>Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</div>`).join('')}` : '';
-  return `<section class="pag">${chips}${lista || vacio('Todo al día ✓', `No tienes nada pendiente de tus agentes${agF === 'todo' ? '' : ' en este apartado'}.`)}
-    <details class="ag-hechos"><summary>Hecho y archivado (30 días) · ${hechos.length}</summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
+  const grupos = GRUPOS_AG.map((t,g) => ({ t, g, items:L.filter((i) => grupoAg(i) === g) })).filter(({ items }) => items.length);
+  const lista = grupos.map(({t,g,items}) => `<section class="ag-grupo" aria-labelledby="ag-grupo-${g}"><h2 id="ag-grupo-${g}">${esc(t)}<span>${items.length}</span></h2>${items.map(tarjeta).join('')}</section>`).join('');
+  const chips = `<div class="chips ag-chips" role="group" aria-label="Filtrar por tipo">${FILTROS_AG.map(([k,l]) => `<button type="button" class="${agF === k ? 'on' : ''}" data-agf="${k}" aria-pressed="${agF === k}"><span>${esc(l)}</span><b>${vivos.filter((i) => enFiltro(k,i)).length}</b></button>`).join('')}</div>`;
+  const decidir = vivos.filter((i) => grupoAg(i) === 0).length;
+  const hechas = D.tareas.length ? `<section class="ag-grupo"><h2>Tu equipo ha terminado<span>${D.tareas.length}</span></h2>${D.tareas.map((t) => `<article class="card ag-equipo"><div class="meta"><span>${esc(fechaCorta(t.hecha_at || t.updated_at))}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</article>`).join('')}</section>` : '';
+  return `<section class="pag ag-bandeja" aria-label="Bandeja de agentes">
+    <header class="ag-portada"><p>Actividad de tu equipo</p><h1>Bandeja de agentes</h1><div class="ag-totales"><div><strong>${decidir}</strong><span>Por decidir</span></div><div><strong>${vivos.length}</strong><span>Sin archivar</span></div></div></header>
+    ${chips}
+    ${lista || `<section class="ag-vacio">${vacio(agF === 'todo' ? 'Todo al día ✓' : 'Sin resultados', agF === 'todo' ? 'No tienes elementos sin archivar de tus agentes.' : 'No hay elementos en este filtro.')}</section>`}
+    <details class="ag-hechos"><summary><span>Hecho y archivado <small>Últimos 30 días</small></span><b>${hechos.length}</b></summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
 }
 // Campana: los avisos con data.id se quitan al abrir su elemento; los viejos (sin id), al entrar en Avisos.
 function marcarCampana(ids) {
@@ -529,17 +536,31 @@ const ICO_N = [[/llam|tel[eé]f|whats/i, '📞'], [/pag|factur|seguro|banco|reci
 const icoNota = (t) => (ICO_N.find(([r]) => r.test(t)) || [0, '📝'])[1];
 const cuandoTxt = (iso) => { const f = new Date(iso), d = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })) + ', ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
 function vNotas() {
-  const btn = (x, b) => `<button class="nt${b ? ' borrada' : ''}" data-${b ? 'vuelve' : 'nota'}="${x.id}" style="--c:${colorNota(x.id)}"${b ? ' aria-label="Recuperar nota: ' + esc(x.texto.slice(0, 80)) + '"' : ''}><span class="ic" aria-hidden="true">${icoNota(x.texto)}</span><span class="t">${esc(x.texto)}${x.recordar_en && !b ? `<small class="${new Date(x.recordar_en) < new Date() ? 'ya' : ''}">🔔 ${cuandoTxt(x.recordar_en)}${new Date(x.recordar_en) < new Date() ? ' · ya pasó' : ''}</small>` : ''}${b ? '<small>Toca para recuperarla</small>' : ''}</span></button>`;
-  // Cada nota va sobre un fondo rojo «Borrar» que asoma al deslizarla a la izquierda (11-12)
-  const fila = (x, b) => (b ? btn(x, b) : `<div class="nt-w"><span class="nt-fondo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Borrar</span>${btn(x)}</div>`);
-  const rec = D.notas.filter((x) => x.recordar_en).sort((a, b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
-  const dia = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  const tit = (t, k) => `<h2>${t} <span class="nt-n">${k}</span></h2>`;
-  return `<section class="pag notas"><div class="nt-dia">${dia[0].toUpperCase() + dia.slice(1)}</div>
-    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off" enterkeyhint="done"><button class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg></button></form>
-    ${D.notas.length ? '<p class="nt-ayuda">Toca una nota para cambiarla. Deslízala a la izquierda para borrarla.</p>' : ''}
-    ${rec.length ? tit('Para recordar', rec.length) + rec.map((x) => fila(x)).join('') : ''}${not.length ? tit('Notas', not.length) + not.map((x) => fila(x)).join('') : ''}${D.notas.length ? '' : `<div class="nt-vacio"><span aria-hidden="true">📝</span><b>No tienes nada apuntado</b>Escribe arriba o dile a Nova «apúntame…».</div>`}
-    <button class="nota-mas" data-act="hechas" aria-expanded="${!!D.hechas}">${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>${D.hechas ? (D.hechas.length ? D.hechas.map((x) => fila(x, true)).join('') : '<p class="nt-ayuda">No hay notas borradas.</p>') : ''}</section>`;
+  const ahora = new Date();
+  const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+  const volver = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h10a4 4 0 0 1 0 8h-3M5 10l4-4M5 10l4 4"/></svg>';
+  const fila = (x, borrada = false) => {
+    const texto = String(x.texto || ''), en = x.recordar_en && !borrada ? new Date(x.recordar_en) : null, valida = en && !Number.isNaN(+en), pasada = valida && en < ahora;
+    const accion = borrada ? 'Recuperar nota' : 'Editar nota';
+    const boton = `<button type="button" class="nt${borrada ? ' borrada' : ''}" data-${borrada ? 'vuelve' : 'nota'}="${esc(x.id)}" style="--c:${colorNota(x.id)}" aria-label="${accion}: ${esc(texto.slice(0,100))}">
+      <span class="ic" aria-hidden="true">${icoNota(texto)}</span><span class="t"><span class="nt-texto">${esc(texto)}</span>
+      ${valida ? `<small class="nt-recordatorio${pasada ? ' ya' : ''}">🔔 <time datetime="${en.toISOString()}">${esc(cuandoTxt(x.recordar_en))}</time>${pasada ? ' · ya pasó' : ''}</small>` : ''}
+      ${borrada ? '<small>Toca para recuperarla</small>' : ''}</span><span class="nt-accion" aria-hidden="true">${borrada ? volver : chevron}</span></button>`;
+    return borrada ? boton : `<div class="nt-w"><span class="nt-fondo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Borrar</span>${boton}</div>`;
+  };
+  const rec = D.notas.filter((x) => x.recordar_en).sort((a,b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
+  const dia = ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const grupo = (k,t,L) => L.length ? `<section class="nt-grupo" aria-labelledby="nt-${k}"><h2 id="nt-${k}">${t}<span class="nt-n">${L.length}</span></h2><div class="nt-lista">${L.map((x) => fila(x)).join('')}</div></section>` : '';
+  return `<section class="pag notas" aria-label="Notas y recordatorios">
+    <div class="nt-portada"><p class="nt-dia">${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}</p><h1>Tus apuntes</h1>
+      <p class="nt-intro">Ideas, pendientes y recordatorios.</p>
+      <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off" enterkeyhint="done"><button type="submit" class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></form>
+    </div>
+    ${grupo('rec','Para recordar',rec)}${grupo('apuntes','Notas',not)}
+    ${D.notas.length ? '<p class="nt-ayuda">Toca para editar. Desliza a la izquierda para borrar.</p>' : '<div class="nt-vacio"><span aria-hidden="true">📝</span><b>No tienes nada apuntado</b><span>Escribe arriba o dile a Nova «apúntame…».</span></div>'}
+    <button type="button" class="nota-mas" data-act="hechas" aria-expanded="${!!D.hechas}"${D.hechas ? ' aria-controls="nt-borradas"' : ''}>${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>
+    ${D.hechas ? `<div class="nt-lista" id="nt-borradas">${D.hechas.length ? D.hechas.map((x) => fila(x,true)).join('') : '<p class="nt-ayuda">No hay notas borradas.</p>'}</div>` : ''}
+   </section>`;
 }
 // Borrar = se guarda como hecha (se puede recuperar en «Ver las borradas»)
 async function borrarNota(id) {
@@ -565,7 +586,7 @@ function editarNota(id) {
   }
   const loc = (f) => new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   dl.innerHTML = `<form method="dialog" id="fEdit" data-id="${x.id}"><div class="asa" aria-hidden="true"></div><h3 id="dNotaT">Editar nota</h3>
-    <textarea id="eTxt" maxlength="2000" rows="3" style="--c:${colorNota(x.id)}">${esc(x.texto)}</textarea>
+    <textarea id="eTxt" aria-label="Texto de la nota" maxlength="2000" rows="3" style="--c:${colorNota(x.id)}">${esc(x.texto)}</textarea>
     <div class="et">Avisarme</div><div class="chips-av">${AV_N.map(([k, l]) => `<button type="button" data-av="${k}" class="${(x.recordar_en ? 'elegir' : 'no') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <input type="datetime-local" id="eCuando" value="${x.recordar_en ? loc(new Date(x.recordar_en)) : ''}" ${x.recordar_en ? '' : 'hidden'}>
     <div class="bts"><button type="button" class="b" data-borra="${x.id}">🗑️ Borrar</button><button class="g" value="ok">Guardar</button></div></form>`;
@@ -656,18 +677,35 @@ function vAjustes() {
     </section>`;
 }
 // Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
-const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'MOVIMIENTOS', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
+const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', banco: 'CUENTAS', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
 const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.html' : '../index.html';
-let marco = null, panelAl = 0, marcoDia = '';
-function abrirSeccion() {
-  // (11-12) el panel calcula «hoy» y «este mes» al cargar: si la app lleva abierta desde otro día, se vuelve a cargar
-  // (si no, Anuncios, Informe o Calendario seguían en el día o el mes de cuando se abrió)
+let marco = null, panelAl = 0, marcoDia = '', fichaPadre = null, rutaAnterior = 'inicio';
+function panelURL(hash) {
+  const u = new URL(URL_PANEL, location.href);
+  u.searchParams.set('ui', '181');
+  u.searchParams.set('enapp', '1'); u.hash = hash;
+  return u.href;
+}
+function abrirSeccion(url = location.hash, ficha = false) {
+  // Se entrega la intención una sola vez; la URL del padre queda sin job/conv.
   if (marco && marcoDia !== hoy()) { marco.remove(); marco = null; }
-  if (!marco) { marcoDia = hoy(); marco = document.createElement('iframe'); marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now(); marco.src = `${URL_PANEL}?enapp=1${location.hash}`; $('main').after(marco); return; }
-  const w = marco.contentWindow; w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
-  if (Date.now() - panelAl > 60000) { panelAl = Date.now(); marco.contentWindow.postMessage({ refrescar: 1 }, location.origin); }
-  if (w.location.hash !== location.hash) w.location.hash = location.hash;
+  if (!marco) {
+    marcoDia = hoy(); marco = document.createElement('iframe');
+    marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now();
+    marco.src = panelURL(url);
+    $('main').after(marco);
+    return;
+  }
+  const w = marco.contentWindow;
+  if (!w || w.location.href === 'about:blank') { marco.src = panelURL(url); return; }
+  const objetivo = panelURL(url), esperado = new URL(objetivo);
+  // Location.replace('#...') entre ventanas puede resolverse en la URL del padre.
+  if (new URL(w.location.href).pathname !== esperado.pathname) { w.location.replace(objetivo); return; }
+  w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
+  if (!ficha && Date.now() - panelAl > 60000) { panelAl = Date.now(); w.postMessage({ refrescar: 1 }, location.origin); }
+  if (!ficha && fichaPadre && w.location.hash.split('?')[0] === url.split('?')[0]) return;
+  if (w.location.hash !== url) w.location.replace(objetivo);
 }
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || !marco || e.source !== marco.contentWindow || !e.data?.nucleo) return;
@@ -675,9 +713,21 @@ addEventListener('message', (e) => {
   if (view !== 'panel') return;
   if ('ventana' in e.data) { document.body.classList.toggle('con-ventana', e.data.ventana); return; }
   if (e.data.salir) { location.hash = '#mas'; return; }
-  if (e.data.volver) { history.length > 1 ? history.back() : (location.hash = '#inicio'); return; }
+  if (e.data.volver) {
+    if (!fichaPadre) return;
+    if (e.data.ficha && fichaPadre.tipo !== e.data.ficha) return;
+    const vuelve = fichaPadre.origen;
+    fichaPadre = null;
+    history.replaceState(null, '', '#' + vuelve);
+    ruta();
+    return;
+  }
   const v = (e.data.hash || '').slice(1).split('?')[0];
-  if (SECC[v] || DE_PANEL[v] || ALIAS[v]) { const h = DE_PANEL[v] || e.data.hash; if (h !== location.hash) location.hash = h; }
+  if ((SECC[v] || DE_PANEL[v] || ALIAS[v] || v==='finanzas') && !fichaPadre) {
+    // Solo sincronizar navegación entre páginas, no intentar volver a abrir una ficha por eco.
+    const h = DE_PANEL[v] || e.data.hash.split('?')[0];
+    if (h !== location.hash) location.hash = h;
+  }
 });
 const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
 let pintada = '', secc = '';
@@ -698,12 +748,12 @@ function pintar() {
 // Cabecera y barra de abajo, con sus globos
 const cap1 = (t) => t[0] + t.slice(1).toLowerCase();
 const ICO_S = { 'empresa-dinero': 'empresa', finanzas: 'dinero' };
-const ICO_V = { hablar: 'nova', avisos: 'agentes', notas: 'nota' };
+const ICO_V = { finanzas: 'dinero', hablar: 'nova', avisos: 'agentes', notas: 'nota' };
 function globoAv() {
   const av = pendientes(), globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
   $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(view === 'panel' ? ICO_S[secc] || secc : ICO_V[view] || view)}</span><span class="cab-tit">${view === 'panel' ? SECC[secc] : VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#avisos" aria-label="Avisos de los agentes: ${av}">${IC('bell')}${globo(av)}</a>`;
-  const b = PANTALLAS[view] ? view : 'mas';
-  $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
+  const b = PANTALLAS[view] && view !== 'finanzas' ? view : 'mas';
+  $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'MI DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
 }
 // Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
 const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
@@ -714,9 +764,21 @@ function ruta() {
   const autoVoz = v === 'voz' || params.get('voz') === '1';
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
+  const intencion = (v==='trabajos' && params.has('job')) ? 'trabajo' : (v==='solicitudes' && params.has('conv')) ? 'solicitud' : '';
+  const previa = rutaAnterior;
+  if (intencion) {
+    const orig = params.get('desde')?.replace(/^#/, '') || previa;
+    const origen = ['inicio','negocio','mas','trabajos','empresa-dinero','solicitudes','calendario','finanzas','avisos'].includes(orig) ? orig : 'negocio';
+    fichaPadre={tipo:intencion,origen};
+    history.replaceState(null,'','#'+v);
+  } else if(fichaPadre) {
+    marco?.contentWindow?.postMessage({descartarFicha:1},location.origin);
+    fichaPadre=null;
+  }
+  rutaAnterior = v;
   if (SECC[v]) { secc = v; v = 'panel'; } else if (v === 'panel') v = 'mas';
   view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if ($('dNota')?.open) $('dNota').close(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
-  if (view === 'panel') abrirSeccion();
+  if (view === 'panel') { params.delete('desde'); abrirSeccion(intencion ? '#' + secc + '?' + params.toString() : location.hash, !!intencion); }
   irParte(params.get('ir'));
   if (params.get('sol') && view === 'negocio') { const id = params.get('sol'); history.replaceState(null, '', '#negocio'); abrirSol(id); }
   if (autoVoz && view === 'hablar') {
@@ -749,7 +811,7 @@ async function refrescar() {
   if (Date.now() - refrescado < 30000) return; // como mucho, cada medio minuto
   refrescado = Date.now();
   await cargar();
-  if (PANTALLAS[view]) pintar(); else globoAv();
+  if (PANTALLAS[view] || view === 'avisos') pintar(); else globoAv();
 }
 iniciar({
   toast, pintar, notas: () => cargarAvisos(),

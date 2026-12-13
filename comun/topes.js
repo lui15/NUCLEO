@@ -79,7 +79,7 @@ export function calcTopes({ ing = 0, previsto = 0, furgoneta = null, equipo = nu
 }
 
 // Tarjeta (misma pieza en el panel y en el móvil; el estilo va en estilo.css y en movil/nucleo.css)
-export function topesHTML(T, { mes = '', esc = escT, eur = eurT } = {}) {
+export function topesHTML(T, { mes = '', esc = escT, eur = eurT, base = 'Facturado' } = {}) {
   const P = (v) => `${Math.max(0, Math.min(100, (v / T.escala) * 100)).toFixed(2)}%`;
   const seg = [...T.tramos.filter((t) => t.imp > 0), { k: 'limpio', desde: T.cubre, hasta: T.escala }];
   const lleno = Math.min(T.ing, T.escala), prev = Math.min(T.ing + T.previsto, T.escala);
@@ -87,17 +87,23 @@ export function topesHTML(T, { mes = '', esc = escT, eur = eurT } = {}) {
   const llenando = actual ? `Llenando: ${esc(actual.nombre.toLowerCase())}` : `¡Topes cubiertos! Ya es dinero limpio`;
   const sigTxt = T.sig ? `Faltan <b class="num">${eur(T.falta)}</b> para ${esc(T.sig.para)}` : '';
   const ok = (total) => T.ing + 0.009 >= total;
-  const filaT = (t) => `<li class="${ok(t.hasta) ? 'si' : ''}${t === actual ? ' ahora' : ''}"><span class="tp-pt tp-${t.k}" aria-hidden="true"></span><span class="tp-n">${esc(t.nombre)}${t.k === 'eq' ? `<small>${t.sin ? 'sin pendiente' : esc(t.por.map((x) => `${x.nombre.split(' ')[0]} ${eur(x.imp)}`).join(' · '))}</small>` : t.k === 'enc' ? '<small>Lo que te pagas tú</small>' : t.k === 'fur' ? '<small>Gasto fijo de Mi dinero</small>' : ''}</span><span class="tp-i num">${t.sin ? '0 €' : '+' + eur(t.imp)}<small>${ok(t.hasta) ? '✓ cubierto' : 'hasta ' + eur(t.hasta)}</small></span></li>`;
+  // (12-12, Luis) las metas van por orden: cada barra empieza en 0 % y no sube hasta que la anterior está completa
+  const meta = (desde, total) => {
+    const p = total > desde ? Math.max(0, Math.min(100, Math.floor(((T.ing - desde) / (total - desde)) * 100))) : (ok(total) ? 100 : 0);
+    const txt = ok(total) ? '100 %' : T.ing + 0.009 < desde ? `0 % · empieza al llegar a ${eur(desde)}` : `${p} % · faltan ${eur(r2(total - T.ing))}`;
+    return `<span class="tp-meta"><span class="tp-mb" role="img" aria-label="${p} %"><i style="width:${p}%"></i></span><span class="num">${txt}</span></span>`;
+  };
+  const filaT = (t) => `<li class="${ok(t.hasta) ? 'si' : ''}${t === actual ? ' ahora' : ''}"><span class="tp-pt tp-${t.k}" aria-hidden="true"></span><span class="tp-n">${esc(t.nombre)}${t.k === 'eq' ? `<small>${t.sin ? 'sin pendiente' : esc(t.por.map((x) => `${x.nombre.split(' ')[0]} ${eur(x.imp)}`).join(' · '))}</small>` : t.k === 'enc' ? '<small>Lo que te pagas tú</small>' : t.k === 'fur' ? '<small>Gasto fijo de Mi dinero</small>' : ''}</span><span class="tp-i num">${t.sin ? '0 €' : '+' + eur(t.imp)}<small>${ok(t.hasta) ? '✓ cubierto' : 'hasta ' + eur(t.hasta)}</small></span>${meta(t.desde, t.hasta)}</li>`;
   // se ven los 2 primeros hitos (500 y 1.000) y, según se van logrando, el siguiente
   const verH = T.hitos.filter((h, i) => i < 2 || ok(T.hitos[i - 1].total));
-  const filaH = (h) => `<li class="hito${ok(h.total) ? ' si' : ''}"><span class="tp-pt tp-limpio" aria-hidden="true"></span><span class="tp-n">${esc(h.nombre)}<small>${eur(h.extra)} limpios para ti</small></span><span class="tp-i num">${eur(h.total)}<small>${ok(h.total) ? '✓ logrado' : 'facturado'}</small></span></li>`;
+  const filaH = (h) => `<li class="hito${ok(h.total) ? ' si' : ''}"><span class="tp-pt tp-limpio" aria-hidden="true"></span><span class="tp-n">${esc(h.nombre)}<small>${eur(h.extra)} limpios para ti</small></span><span class="tp-i num">${eur(h.total)}<small>${ok(h.total) ? '✓ logrado' : base === 'Facturado' ? 'facturado' : 'te quede'}</small></span>${meta(r2(h.total - T.cfg.paso), h.total)}</li>`;
   const avisos = [];
   if (!T.furgoneta) avisos.push('No encuentro el gasto fijo «Furgoneta» en Mi dinero: ese tope no sale.');
   if (!T.equipo) avisos.push('No he podido leer lo que se debe al equipo: ese tope no sale (no es cero).');
   return `<div class="tp" role="group" aria-label="Ingresos del mes con topes">
     <div class="tp-cab"><span class="tp-tit">Ingresos${mes ? ' de ' + esc(mes) : ''} · topes</span>${T.previsto > 0 ? `<span class="tp-prev"><i class="tp-rayas" aria-hidden="true"></i>+${eur(T.previsto)} por confirmar</span>` : ''}</div>
-    <div class="tp-dos"><div><span class="tp-lab">Facturado</span><b class="tp-val num">${eur(T.ing)}</b></div><div class="tp-limpio-c"><span class="tp-lab">Limpio para ti</span><b class="tp-val num">${eur(T.limpio)}</b></div></div>
-    <div class="tp-barra" role="img" aria-label="${esc(`Facturado ${eur(T.ing)}${T.previsto ? ` y ${eur(T.previsto)} por confirmar` : ''}. ${actual ? 'Llenando ' + actual.nombre : 'Topes cubiertos'}.`)}">
+    <div class="tp-dos"><div><span class="tp-lab">${esc(base)}</span><b class="tp-val num">${eur(T.ing)}</b></div><div class="tp-limpio-c"><span class="tp-lab">Limpio para ti</span><b class="tp-val num">${eur(T.limpio)}</b></div></div>
+    <div class="tp-barra" role="img" aria-label="${esc(`${base} ${eur(T.ing)}${T.previsto ? ` y ${eur(T.previsto)} por confirmar` : ''}. ${actual ? 'Llenando ' + actual.nombre : 'Topes cubiertos'}.`)}">
       ${seg.map((s) => { const w = s.hasta - s.desde, f = w > 0 ? Math.max(0, Math.min(1, (lleno - s.desde) / w)) * 100 : 0; return `<span class="tp-s tp-${s.k}" style="left:${P(s.desde)};width:calc(${P(s.hasta)} - ${P(s.desde)})"><i style="width:${f.toFixed(1)}%"></i></span>`; }).join('')}
       ${prev > lleno ? `<span class="tp-prevb" style="left:${P(lleno)};width:calc(${P(prev)} - ${P(lleno)})"></span>` : ''}
       ${T.marcas.filter((m) => m.total < T.escala).map((m) => `<i class="tp-m${ok(m.total) ? ' si' : ''}" style="left:${P(m.total)}"></i>`).join('')}

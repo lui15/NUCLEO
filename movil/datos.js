@@ -1,6 +1,7 @@
 // Núcleo en el móvil · datos y cuentas. Las fórmulas son las mismas que en el panel (../app.js): si cambia una allí, cámbiala aquí.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { calcPrestamos, esDebo } from '../comun/prestamos.js';
+import { crearAccesoSolicitudes } from '../comun/solicitudes.js?v=2';
 
 // Proyecto de las solicitudes de las webs: tiene su propia sesión (la misma que usa el panel en este navegador)
 const sol = createClient('https://obdetimymgchgqnlxbew.supabase.co', 'sb_publishable_vGYxgkMKDNJr1G0aq7vBMQ_lLUQfJqn', { auth: { storageKey: 'cos-sol', persistSession: true, autoRefreshToken: true } });
@@ -26,8 +27,8 @@ export const hora = (s) => (s ? String(s).slice(0, 5) : '');
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export const N = { ok: false, error: {}, profiles: [], jobs: [], parts: [], expenses: [], eventos: [], metas: {}, inversiones: [], fin: null, banco: null, requests: [], solOk: false };
-let sb = null;
-export const conectar = (cliente) => { sb = cliente; };
+let sb = null, accesoSol = null;
+export const conectar = (cliente) => { sb = cliente; accesoSol = crearAccesoSolicitudes(sb, sol); };
 const chk = (...rs) => { for (const r of rs) if (r.error) throw r.error; };
 async function todas(hacer) {
   const out = [];
@@ -37,10 +38,10 @@ async function todas(hacer) {
 async function cargarNegocio() {
   const [p, j, jp, e, st] = await Promise.all([
     sb.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at,salary_type,payment_method'),
-    sb.from('jobs').select('id,job_type,client_name,client_phone,pickup_point,dropoff_point,work_point,job_date,start_time,status,price_type,price_amount,closed_price,total_cost,encargado_id').order('job_date', { ascending: false }),
+    sb.from('jobs').select('id,job_type,client_name,client_phone,pickup_point,dropoff_point,work_point,job_date,start_time,status,price_type,price_amount,closed_price,total_cost,encargado_id,created_at').order('job_date', { ascending: false }),
     sb.from('job_participants').select('job_id,employee_id,amount_earned'),
-    sb.from('expenses').select('id,expense_type,amount,expense_date').order('expense_date', { ascending: false }),
-    sb.from('settlements').select('employee_id,amount'), // (11-12) para lo pendiente de pagar al equipo (misma regla que payroll)
+    sb.from('expenses').select('id,expense_type,amount,expense_date,description').order('expense_date', { ascending: false }),
+    sb.from('settlements').select('employee_id,amount,settlement_date,kind'), // (11-12) para lo pendiente de pagar al equipo (misma regla que payroll)
   ]);
   chk(p, j, jp, e);
   // si los pagos no se pueden leer, «sin dato» (null), nunca cero
@@ -64,15 +65,18 @@ async function cargarDinero() {
   N.banco = { importes: im.data, movs: bm };
 }
 async function cargarSol() {
-  const { data: s } = await sol.auth.getSession();
-  if (!s.session) { N.solOk = false; N.requests = []; return; }
-  const { data, error } = await sol.from('requests').select('id,source,name,phone,email,service,description,details,created_at,reviewed_at').order('created_at', { ascending: false });
-  if (error) throw error;
-  N.requests = data; N.solOk = true;
+  N.requests = await accesoSol.listar();
+  N.solOk = true;
 }
-// Solicitudes: marcar vista / volver a nueva y eliminar (lo que ya se podía en Tramo, 9-12)
-export async function revisarSol(id, si) { const { error } = await sol.from('requests').update({ reviewed_at: si ? new Date().toISOString() : null }).eq('id', id); if (error) throw error; const r = N.requests.find((x) => x.id === id); if (r) r.reviewed_at = si ? new Date().toISOString() : null; }
-export async function borrarSol(id) { const { error } = await sol.from('requests').delete().eq('id', id); if (error) throw error; N.requests = N.requests.filter((x) => x.id !== id); }
+export async function revisarSol(id, si) {
+  const x = await accesoSol.revisar(id, si);
+  const fila = N.requests.find(r => r.id === id);
+  if (fila) fila.reviewed_at = x.reviewed_at ?? null;
+}
+export async function borrarSol(id) {
+  await accesoSol.borrar(id);
+  N.requests = N.requests.filter(x => x.id !== id);
+}
 export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol']) {
   const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol };
   await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Núcleo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));
@@ -120,7 +124,7 @@ export const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|c
 const enRango = (f, m) => (!f.desde || f.desde.slice(0, 7) <= m) && (!f.hasta || f.hasta.slice(0, 7) >= m);
 const tocan = (L, m, pag) => L.filter((f) => typeof pag[f.id] === 'number' || (enRango(f, m) && (f.periodicidad !== 'anual' || (f.proxima_fecha || '').slice(0, 7) === m)));
 export const fijosMes = (m, pag = {}) => tocan(N.fin.fijos, m, pag);
-const ingFijosMes = (m, pag = {}) => tocan(N.fin.ingFijos, m, pag);
+export const ingFijosMes = (m, pag = {}) => tocan(N.fin.ingFijos, m, pag);
 export function personalMes(m) {
   const F = N.fin; if (!F) return null;
   const md = F.meses[m] || {}, pag = md.pagados || {}, nomina = md.nomina === null || md.nomina === undefined ? null : n(md.nomina);
@@ -182,7 +186,9 @@ function efectivoMovs() {
 }
 // Lo apuntado a mano en un banco después de su último extracto (Nova, Mi dinero): baja o sube ya el saldo.
 // Al importar el extracto siguiente deja de sumarse, porque el saldo del banco ya lo incluye (Luis, 9-12).
-export const trasExtracto = (k, u) => r2(N.fin.movs.filter((x) => x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === k && (!u || String(x.creado || '') > u.created_at)).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
+// (12-12) Lo enlazado a un movimiento del extracto ya está en su saldo, aunque se apunte después: no se suma otra vez.
+const delExtracto = () => new Set((N.banco?.movs || []).flatMap((x) => [x.apuntado?.fin_mov, ...(x.apuntado?.fin_movs || [])]).filter(Boolean).map(String));
+export const trasExtracto = (k, u, ya = delExtracto()) => r2(N.fin.movs.filter((x) => !(u && ya.has(String(x.id))) && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === k && (!u || String(x.creado || '') > u.created_at)).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
 export function cuentas() {
   const M = mesAct(), B = N.banco, mes = B.movs.filter((x) => x.fecha.startsWith(M) && !['transferencia', 'ignorar', 'casa'].includes(x.destino))
     // BBVA aún no tiene extractos: lo que entra y sale es lo apuntado a mano
@@ -217,9 +223,37 @@ export async function guardarMes(m, patch) {
   for (const k of Object.keys(row.pagados)) if (row.pagados[k] === null) delete row.pagados[k];
   const { error } = await sb.from('fin_meses').upsert(row); if (error) throw error;
 }
+// cierre del mes: solo toca la columna «cierre», sin pisar lo pagado ni la nómina
+export async function guardarCierreMes(m, cierre) {
+  const { data, error } = await sb.from('fin_meses').update({ cierre }).eq('mes', m).select('mes'); if (error) throw error;
+  if (!data?.length) { const r = await sb.from('fin_meses').insert({ mes: m, pagados: {}, cierre }); if (r.error) throw r.error; }
+  if (N.fin) N.fin.meses[m] = { ...(N.fin.meses[m] || { mes: m, pagados: {}, nomina: null }), cierre };
+}
 const meter = async (tabla, fila) => { const { error } = await sb.from(tabla).insert(fila); if (error) throw error; };
 export const nuevoMov = (x) => meter('fin_movs', { hecho: true, ...x, mes: x.fecha.slice(0, 7) });
 export async function cambiarMov(id, v) { const { error } = await sb.from('fin_movs').update(v).eq('id', id); if (error) throw error; }
 export const nuevaNota = (texto) => meter('cos_notas', { texto: texto.slice(0, 2000), tipo: 'nota', para: 'bandeja', prioridad: 'media' });
 export const nuevoEvento = (v) => meter('cos_eventos', { categoria: 'personal', repite: 'no', dias_semana: [], excepciones: [], hechos: [], ...v });
 export async function guardarMeta(m, objetivo) { const { error } = await sb.from('cos_metas').upsert({ mes: m, objetivo, updated_at: new Date().toISOString() }); if (error) throw error; }
+
+// Consultas mensuales de la vista Dinero: separadas del resumen antiguo del móvil.
+export async function leerDineroMes(mes) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Error('Mes inválido');
+  const desde = mes + '-01', hasta = shiftMes(mes, 1) + '-01';
+  const rango = (tabla, campos, dia) => todas(() => sb.from(tabla).select(campos).gte(dia,desde).lt(dia,hasta).order(dia,{ascending:false}).order('id'));
+  const lecturas = {
+    banco: () => rango('fin_banco_movs','*','fecha'),
+    manual: () => todas(() => sb.from('fin_movs').select('*').eq('mes',mes).order('fecha',{ascending:false}).order('id')),
+    empresa: () => rango('expenses','id,expense_date,expense_type,description,amount','expense_date'),
+    equipo: async () => {
+      const columnas='id,employee_id,settlement_date,amount,kind,note';
+      try { return await rango('settlements',columnas+',settlement_time','settlement_date'); }
+      catch (e) { if (!['42703','PGRST204'].includes(e?.code)) throw e; return rango('settlements',columnas,'settlement_date'); }
+    }
+  };
+  const salida={errores:{}};
+  await Promise.all(Object.entries(lecturas).map(async ([k,consulta]) => {
+    try { salida[k]=await consulta(); } catch { salida[k]=[]; salida.errores[k]=true; }
+  }));
+  return salida;
+}
