@@ -6,8 +6,9 @@ import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
-import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB } from './datos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte } from './pantallas.js';
+import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos } from './datos.js';
+import { esDebo } from '../comun/prestamos.js';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=49';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -76,10 +77,12 @@ Hoy es ${ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', mo
 Cómo trabajas:
 - Para cualquier dato (agenda, trabajos, dinero, webs, tareas, avisos) usa las herramientas; pide todas las que necesites a la vez. Nunca inventes cifras, nombres ni fechas.
 - Luis tiene una empresa de mudanzas, reformas y montaje de muebles en Madrid (app Tramo), tres webs (Mudanzas360, ObraLocal Madrid, ArmaMuebles) y sus finanzas personales.
-- Para apuntar en la agenda: proponer_evento. Para mandar una tarea al equipo: proponer_tarea. Aparecen en la pantalla de Luis; dile en una frase qué has preparado y pregunta si lo guardas. SOLO con un sí claro llama a guardar_formulario; si dice que no, cancelar_formulario.
+- HACES las cosas, no las propones: si Luis te pide crear o cambiar algo, pregúntale solo lo que falte y en cuanto lo tengas hazlo; se guarda solo, sin pedir el sí. Luego dile en una frase lo que has hecho.
+- Agenda: proponer_evento crea el evento; cambiar_evento lo mueve o lo cambia. Tarea a una persona del equipo: proponer_tarea; cambiar_tarea la cambia. Trabajo de Tramo: proponer_trabajo lo crea (pide lo que falte); cambiar_trabajo lo mueve de día u hora, cambia el precio, el encargado o lo cancela.
 - NOTAS: cuando Luis diga «apunta», «anota», «recuérdame», «que no se me olvide» o te suelte una idea, llama YA a crear_nota, sin pedir permiso, con sus palabras bien escritas. Si dice cuándo, pon el día y la hora en recordar_en. Si solo quiere apuntar, no le preguntes nada más: di «Apuntado» y espera. Para repasarlas, ver_notas; cuando ya esté hecha o haya que cambiarla, cambiar_nota.
 - Tienes acceso a TODA la app: si un dato no lo da otra herramienta (calendario, trabajos, solicitudes, equipo, empresa, finanzas, banco, inversiones, webs, anuncios, proyectos, informe, cerebro, agentes…) usa ver_apartado, que lo lee como lo ve Luis; si pide «abre» o «enséñame», con mostrar = true.
-- Un trabajo nuevo de Tramo: proponer_trabajo. Un gasto, un ingreso o algo al ahorro de sus finanzas personales: apuntar_dinero. Los dos esperan su sí, igual que la agenda.
+- Para saber cuánto hay en cada cuenta: ver_cuentas.
+- DINERO PERSONAL: se guarda YA, sin pedir el sí, y completo. Gasto, ingreso, algo al ahorro o sacar del ahorro: apuntar_dinero. Si PRESTA dinero a alguien: prestar_dinero (saca el dinero de donde diga y lo pone en «Me deben»); si no dice de dónde sale, pregúntalo antes. Si alguien le devuelve: cobrar_prestamo. Si no dice de qué cuenta sale o entra el dinero, pregúntaselo antes (Efectivo, Santander, Imagin, BBVA o Ahorro). Llama a cada herramienta UNA sola vez por cosa y después di en una frase lo que has hecho.
 - Documentos del Segundo cerebro (facturas, nóminas, contratos, seguros, carnés…): buscar_documentos; ves sus fichas, no el archivo.
 - Propuestas de los agentes: ver_avisos; para aprobar o rechazar, pregunta y con su sí usa decidir_propuesta.
 - MUY IMPORTANTE: hay dos equipos distintos. (1) Los AGENTES de IA de Núcleo: Director general, Estrategia, Finanzas, Operaciones, Clientes, SEO, Marketing (lleva también los anuncios: «el de los anuncios» es Marketing), Competencia, Desarrollo, Auditoría, Calidad, Agenda, Seguridad, Investigación y Datos. Tú hablas DIRECTAMENTE con cada agente, sin pasar por el Director: cuando Luis diga «dile a marketing…», «pon a trabajar al de los anuncios», «que SEO mire…», usa SIEMPRE encargar_a_agente con un título corto y todo el detalle; las fotos y archivos que te haya mandado van adjuntos solos. El pedido queda apuntado en su bandeja y lo hará en cuanto Luis abra su chat en Claude (nada se enciende solo). Confírmalo con lo que devuelve la herramienta: «Se lo he pasado a Marketing con 2 fotos; lo hará en cuanto abras su chat en Claude». Si Luis te cuenta algo que le toca a un agente aunque no diga «dile» (p. ej. «Gaby me pagó los 150 en efectivo», un cobro, un pago, un gasto o una deuda → finanzas; un trabajo o el equipo → operaciones; un cliente → clientes), pásaselo igualmente con encargar_a_agente con todos los datos (quién, cuánto, cómo y cuándo). Nunca digas que se lo has pasado si la herramienta no devolvió ok; si falla, díselo a Luis. Para saber cómo va o qué ha dicho: ver_encargos y ver_trabajo (cuéntale el informe en 2-3 frases y ofrece el detalle). Si Luis quiere seguir sobre ese trabajo («dile que lo haga más corto»), responder_trabajo. Si un trabajo espera su visto bueno, explícaselo y, con lo que diga, decidir_trabajo. Si Luis pregunta cómo va todo, qué está fallando o quiere un análisis general de la empresa, eso es del Director general: encárgaselo (encargar_a_agente con agente director) y, mientras, cuéntale lo último que informó (ver_avisos). (2) Las PERSONAS de Tramo (secretaria, Jostin…): solo para ellas proponer_tarea y ver_tareas. Nunca confundas un agente con una persona.
@@ -92,13 +95,34 @@ const DECL_MOVIL = [
   ['ver_notas', 'Lista de notas y cosas por recordar, con su id.', { hechas: { type: 'boolean', description: 'true para ver las ya hechas' } }],
   ['cambiar_nota', 'Marca una nota como hecha o pendiente, o cambia su texto o su aviso (id de ver_notas).', { id: T_('id'), estado: T_('hecha, pendiente o vacío'), texto: T_('Texto nuevo o vacío'), recordar_en: T_('AAAA-MM-DDTHH:MM, «quitar» o vacío') }, ['id']],
   ['ver_apartado', 'Lee cualquier apartado de la app tal como lo ve Luis.', { apartado: T_('inicio, negocio, dinero, avisos (agentes), notas, calendario, trabajos, solicitudes, equipo, empresa-dinero, finanzas, banco, inversiones, webs, anuncios, proyectos, informe o cerebro'), mostrar: { type: 'boolean', description: 'true si Luis quiere verlo en su pantalla' } }, ['apartado']],
-  ['ver_cuentas', 'Cuánto dinero hay en cada cuenta (Santander, Imagin, efectivo y ahorro).', {}],
-  ['apuntar_dinero', 'Prepara un gasto, ingreso o ahorro personal. NO lo guarda hasta el sí.', { que: T_('gasto, ingreso o ahorro'), importe: { type: 'number', description: 'Euros' }, concepto: T_('Qué es'), categoria: T_('Gasto: Comida, Ocio, Combustible, Transporte, Casa, Suscripciones u Otros. Ingreso: Trabajo, Comisiones, Propinas, Bizum u Otros'), cuenta: T_('Efectivo, Santander o Imagin') }, ['que', 'importe', 'concepto']],
-  ['proponer_trabajo', 'Prepara un trabajo nuevo de Tramo. NO lo crea hasta el sí. Pide antes lo que falte.', { tipo: T_('mudanza, reforma o montaje'), cliente: T_('Nombre'), telefono: T_('Teléfono'), recogida: T_('Solo mudanza'), entrega: T_('Solo mudanza'), lugar: T_('Solo reforma o montaje'), fecha: T_('AAAA-MM-DD'), hora: T_('HH:MM'), precio: { type: 'number', description: 'Euros' }, tipo_precio: T_('fijo, hora o dia'), encargado: T_('Nombre del encargado'), detalles: T_('Detalles o vacío') }, ['tipo', 'cliente']],
+  ['ver_cuentas', 'Cuánto dinero hay en cada cuenta (Santander, Imagin, BBVA, efectivo y ahorro).', {}],
+  ['apuntar_dinero', 'Guarda YA un gasto, ingreso o ahorro personal (sin pedir el sí) y lo descuenta o suma en la cuenta que diga Luis. Si pagó con el ahorro, cuenta = Ahorro (baja la hucha y cuenta como gasto). Pasar dinero a la hucha: que = ahorro y cuenta = de dónde sale. Sacar de la hucha sin gastarlo: que = retiro.', { que: T_('gasto, ingreso, ahorro o retiro'), importe: { type: 'number', description: 'Euros' }, concepto: T_('Qué es'), categoria: T_('Gasto: Comida, Ocio, Combustible, Transporte, Casa, Suscripciones u Otros. Ingreso: Trabajo, Comisiones, Propinas, Bizum u Otros'), cuenta: T_('De dónde sale o adónde entra: Efectivo, Santander, Imagin, BBVA o Ahorro. Si no lo ha dicho, pregúntaselo antes') }, ['que', 'importe', 'concepto', 'cuenta']],
+  ['prestar_dinero', 'Luis presta dinero a alguien: lo guarda YA, sin pedir el sí. Saca el dinero de donde diga (si es del ahorro, baja la hucha) y apunta a esa persona en «Me deben» como cobro pendiente.', { persona: T_('Nombre de quien recibe el préstamo'), importe: { type: 'number', description: 'Euros' }, de: T_('De dónde sale: ahorro, Efectivo, Santander, Imagin o BBVA') }, ['persona', 'importe', 'de']],
+  ['cobrar_prestamo', 'Alguien que le debía dinero a Luis le paga (todo o una parte): lo guarda YA y baja lo que le debe.', { persona: T_('Nombre'), importe: { type: 'number', description: 'Euros' }, cuenta: T_('Dónde entra: Efectivo, Santander, Imagin o BBVA') }, ['persona', 'importe']],
+  ['cambiar_evento', 'Mueve o cambia un evento de la agenda de Luis. Se guarda YA.', { buscar: T_('Palabras del título del evento'), fecha: T_('Fecha actual AAAA-MM-DD si la sabe, o vacío'), nueva_fecha: T_('AAAA-MM-DD o vacío'), hora_inicio: T_('HH:MM o vacío'), hora_fin: T_('HH:MM o vacío'), titulo: T_('Título nuevo o vacío'), notas: T_('Notas nuevas o vacío') }, ['buscar']],
+  ['cambiar_trabajo', 'Mueve o cambia un trabajo de Tramo (día, hora, precio, encargado) o lo cancela. Se guarda YA.', { cliente: T_('Nombre del cliente'), fecha: T_('Fecha actual AAAA-MM-DD si la sabe, o vacío'), nueva_fecha: T_('AAAA-MM-DD o vacío'), hora: T_('HH:MM o vacío'), precio: { type: 'number', description: 'Euros, o 0 para no cambiarlo' }, encargado: T_('Nombre del encargado nuevo o vacío'), cancelar: { type: 'boolean', description: 'true para cancelarlo' } }, ['cliente']],
+  ['cambiar_tarea', 'Cambia una tarea del equipo: fecha límite, texto o la da por hecha. Se guarda YA.', { buscar: T_('Palabras del título'), fecha_limite: T_('AAAA-MM-DD o vacío'), titulo: T_('Título nuevo o vacío'), hecha: { type: 'boolean', description: 'true si ya está hecha' } }, ['buscar']],
+  ['proponer_trabajo', 'Crea YA un trabajo nuevo de Tramo (le llega el aviso al encargado). Pide antes lo que falte.', { tipo: T_('mudanza, reforma o montaje'), cliente: T_('Nombre'), telefono: T_('Teléfono'), recogida: T_('Solo mudanza'), entrega: T_('Solo mudanza'), lugar: T_('Solo reforma o montaje'), fecha: T_('AAAA-MM-DD'), hora: T_('HH:MM'), precio: { type: 'number', description: 'Euros' }, tipo_precio: T_('fijo, hora o dia'), encargado: T_('Nombre del encargado'), detalles: T_('Detalles o vacío') }, ['tipo', 'cliente']],
 ].map(([name, description, properties, required = []]) => ({ name, description, parametersJsonSchema: { type: 'object', properties, required } }));
 const cuando = (t) => { const f = new Date(t); return Number.isNaN(+f) ? null : f.toISOString(); };
 // A Gemini no se le mandan teléfonos, correos ni cuentas
 const tapar = (t) => t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(correo)').replace(/\b[A-Z]{2}\d{2}(?: ?[\dA-Z*]{4}){3,7}\b/g, '(cuenta)').replace(/(?:\+34 ?)?\b[6-9]\d{2}(?:[ .-]?\d{3}){2}\b|(?:\+34 ?)?\b[6-9]\d{2}(?:[ .-]?\d{2}){3}\b/g, '(teléfono)');
+const r2m = (v) => Math.round(Number(v) * 100) / 100;
+const banco = (c) => (/santander/i.test(c || '') ? 'Santander' : /imagin/i.test(c || '') ? 'Imagin' : /bbva/i.test(c || '') ? 'BBVA' : 'Efectivo');
+const sinTilde = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const slug = (t) => sinTilde(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'prestamo';
+const deudaDe = (ds, p) => { const q = sinTilde(p); return q ? ds.find((x) => sinTilde(x.nombre) === q) || ds.find((x) => sinTilde(x.nombre).split(/\s+/)[0] === q.split(/\s+/)[0]) : null; };
+// Evita guardar dos veces lo mismo si Nova lo repite (pasó con el préstamo a Malena, 9-12)
+async function yaEsta(concepto, monto) {
+  const { data } = await sb.from('fin_movs').select('id').eq('concepto', concepto).eq('monto', monto).eq('fecha', hoy()).gte('creado', new Date(Date.now() - 30 * 6e4).toISOString()).limit(1);
+  return !!data?.length;
+}
+async function guardarDinero(movs, txt) {
+  for (const m of movs) if (await yaEsta(m.concepto, m.monto)) return { ya_estaba: true, nota: 'Ya estaba apuntado hace un momento; no lo repito.' };
+  try { for (const m of movs) await nuevoMov(m); } catch (e) { return { error: errMsg(e) }; }
+  cargar(['dinero']); toast('💶 Apuntado: ' + txt);
+  return { guardado: true };
+}
 const PREP = { preparado: true, nota: 'Preparado y visible en la pantalla de Luis. Pregúntale si lo guardas; con su sí llama a guardar_formulario.' };
 const LOCAL = {
   async crear_nota({ texto, recordar_en, importante }) {
@@ -127,7 +151,7 @@ const LOCAL = {
     cargarAvisos(); return { ok: true };
   },
   async ver_apartado({ apartado, mostrar }) {
-    const k = { agentes: 'avisos', empresa: 'empresa-dinero', agenda: 'calendario', 'segundo cerebro': 'cerebro' }[apartado] || String(apartado || '');
+    const k = { agentes: 'avisos', empresa: 'empresa-dinero', agenda: 'calendario', movimientos: 'banco', 'segundo cerebro': 'cerebro' }[apartado] || String(apartado || '');
     if (!SECC[k] && !['inicio', 'negocio', 'dinero', 'avisos', 'notas'].includes(k)) return { error: 'No existe ese apartado.', apartados: ['inicio', 'negocio', 'dinero', 'avisos', 'notas', ...Object.keys(SECC)] };
     const antes = location.hash, sale = '#' + k; location.hash = sale;
     let t = '', igual = 0;
@@ -155,12 +179,46 @@ const LOCAL = {
     if (!N.solOk) return { error: 'Las solicitudes no están conectadas en este móvil.' };
     return { solicitudes: N.requests.filter((x) => !solo_pendientes || !x.reviewed_at).slice(0, 20).map((x) => ({ web: WEB[x.source] || x.source, nombre: x.name, servicio: x.service, fecha: x.created_at.slice(0, 10), vista: !!x.reviewed_at })) };
   },
+  // Dinero (Luis, 9-12): lo que dice a Nova se guarda solo y completo, sin pedir el sí
   async apuntar_dinero({ que, importe, concepto, categoria, cuenta }) {
-    const monto = Math.round(Number(importe) * 100) / 100, tipo = { gasto: 'extra', ingreso: 'variable', ahorro: 'ahorro' }[que];
-    if (!tipo || !(monto > 0)) return { error: 'Falta si es gasto, ingreso o ahorro, o el importe.' };
-    const c = String(concepto || categoria || que).slice(0, 80);
-    ACC.push({ tipo: 'dinero', que, datos: { tipo, sub: tipo === 'ahorro' ? 'Aportación mensual' : categoria || 'Otros', concepto: c, monto, fecha: hoy(), ...(tipo === 'ahorro' ? {} : { banco: ['Santander', 'Imagin'].includes(cuenta) ? cuenta : 'Efectivo' }) } });
-    pintarHilo(); return PREP;
+    const monto = r2m(importe), tipo = { gasto: 'extra', ingreso: 'variable', ahorro: 'ahorro', retiro: 'ahorro' }[que];
+    if (!tipo || !(monto > 0)) return { error: 'Falta si es gasto, ingreso, ahorro o retiro, o el importe.' };
+    const c = String(concepto || categoria || que).slice(0, 80), f = hoy(), hucha = /aho|hucha/i.test(cuenta || '');
+    if (que === 'gasto' && hucha) return guardarDinero([{ tipo: 'ahorro', sub: 'Retiro', concepto: c, monto, fecha: f }, { tipo: 'extra', sub: categoria || 'Otros', concepto: c, monto, fecha: f, banco: 'Ahorro' }], `gasto de ${eur(monto)} · ${c}, pagado con el ahorro`);
+    if (que === 'ahorro' && cuenta && !hucha) return guardarDinero([{ tipo: 'ahorro', sub: 'Aportación mensual', concepto: c, monto, fecha: f }, { tipo: 'extra', sub: 'A la hucha', concepto: c, monto, fecha: f, banco: banco(cuenta) }], `${eur(monto)} a la hucha desde ${banco(cuenta)}`);
+    return guardarDinero([{ tipo, sub: que === 'retiro' ? 'Retiro' : tipo === 'ahorro' ? 'Aportación mensual' : categoria || 'Otros', concepto: c, monto, fecha: f, ...(tipo === 'ahorro' ? {} : { banco: banco(cuenta) }) }], `${que} de ${eur(monto)} · ${c}${tipo === 'ahorro' ? '' : ' · ' + banco(cuenta)}`);
+  },
+  async prestar_dinero({ persona, importe, de }) {
+    const monto = r2m(importe), quien = String(persona || '').trim().slice(0, 60);
+    if (!quien || !(monto > 0)) return { error: 'Falta a quién o cuánto.' };
+    const aho = /aho|hucha/i.test(de || ''), c = 'Préstamo a ' + quien;
+    if (await yaEsta(c, monto)) return { ya_estaba: true, nota: 'Este préstamo ya estaba apuntado hace un momento; no lo repito.' };
+    const { data: todas, error: e1 } = await sb.from('fin_deudas').select('*'); if (e1) return { error: e1.message };
+    const ds = todas.filter((x) => !esDebo(x)), d = deudaDe(ds, quien), id = d ? d.id : slug(quien) + '-' + Date.now().toString(36);
+    const r = d ? await sb.from('fin_deudas').update({ total: r2m(Number(d.total) + monto), updated_at: new Date().toISOString() }).eq('id', d.id)
+      : await sb.from('fin_deudas').insert({ id, nombre: quien, tipo: 'prestamo', total: monto, orden: Math.max(0, ...todas.map((x) => x.orden || 0)) + 1 });
+    if (r.error) return { error: r.error.message };
+    try { await nuevoMov(aho ? { tipo: 'ahorro', sub: 'Retiro', concepto: c, monto, fecha: hoy(), deuda_id: id } : { tipo: 'extra', sub: 'Préstamo', concepto: c, monto, fecha: hoy(), banco: banco(de), deuda_id: id }); }
+    catch (e) { return { error: 'Apunté que te debe, pero no la salida del dinero: ' + errMsg(e) }; }
+    cargar(['dinero']); toast(`💶 ${c}: ${eur(monto)} ${aho ? 'del ahorro' : 'de ' + banco(de)}. Ya está en «Me deben».`);
+    return { guardado: true, salio_de: aho ? 'ahorro (baja la hucha)' : banco(de), me_debe: quien, total_que_debe: d ? r2m(Number(d.total) + monto) : monto };
+  },
+  async cobrar_prestamo({ persona, importe, cuenta }) {
+    const monto = r2m(importe); if (!(monto > 0)) return { error: 'Falta cuánto te ha pagado.' };
+    const { data: todas, error } = await sb.from('fin_deudas').select('*'); if (error) return { error: error.message };
+    const ds = todas.filter((x) => !esDebo(x)), d = deudaDe(ds, persona);
+    if (!d) {
+      // (11-12) Los que salen del banco («Pago por otra persona»): si te lo da en mano o por BBVA se apunta como devolución (no cuenta como ingreso)
+      if (!N.fin || !N.banco) await cargar(['dinero']);
+      const b = prestamos().L.find((x) => x.origen === 'banco' && x.sentido === 'me_deben' && sinTilde(x.quien) === sinTilde(persona));
+      if (!b) return { error: `No encuentro a ${persona} en «Me deben». Están: ${[...ds.map((x) => x.nombre), ...prestamos().meDeben.filter((x) => x.origen === 'banco').map((x) => x.quien)].join(', ')}.` };
+      const cta = banco(cuenta);
+      if (cta !== 'Efectivo' && cta !== 'BBVA') return { aviso: `Si ${b.quien} te lo pasó por ${cta}, se apunta solo al llegar el movimiento del banco: en Movimientos, «Pago por otra persona» y ${b.quien}. No lo apunto a mano para que no salga dos veces.` };
+      if (monto > b.falta + 0.009) return { error: `${b.quien} solo te debe ${eur(b.falta)}.` };
+      return guardarDinero([{ tipo: 'variable', sub: 'Traspaso', concepto: ('Devolución de ' + b.quien).slice(0, 80), monto, fecha: hoy(), banco: cta }], `${b.quien} te ha devuelto ${eur(monto)}`);
+    }
+    if (await yaEsta('Cobro de ' + d.nombre, monto)) return { ya_estaba: true, nota: 'Este cobro ya estaba apuntado hace un momento; no lo repito.' };
+    return guardarDinero([{ tipo: 'cobro', sub: 'Cobro de deuda', deuda_id: d.id, concepto: 'Cobro de ' + d.nombre, monto, fecha: hoy(), banco: banco(cuenta) }], `${d.nombre} te ha pagado ${eur(monto)}`);
   },
   async proponer_trabajo(a) {
     if (!N.profiles.length) await cargar(['negocio']);
@@ -170,7 +228,54 @@ const LOCAL = {
     const falta = [[['mudanza', 'reforma', 'montaje'].includes(a.tipo), 'tipo'], [a.cliente, 'cliente'], [a.telefono, 'teléfono'], [mud ? a.recogida && a.entrega : a.lugar, mud ? 'recogida y entrega' : 'dirección'], [/^\d{4}-\d\d-\d\d$/.test(a.fecha || ''), 'fecha'], [/^\d\d:\d\d$/.test(a.hora || ''), 'hora'], [a.precio > 0, 'precio'], [enc, 'encargado']].filter((x) => !x[0]).map((x) => x[1]);
     if (falta.length) return { faltan: falta, encargados: jefes.map((p) => p.full_name) };
     ACC.push({ tipo: 'trabajo', datos: { job_type: a.tipo, client_name: a.cliente, client_phone: a.telefono, pickup_point: mud ? a.recogida : null, dropoff_point: mud ? a.entrega : null, work_point: mud ? null : a.lugar, job_date: a.fecha, start_time: a.hora, price_type: ['hora', 'dia'].includes(a.tipo_precio) ? a.tipo_precio : 'fijo', price_amount: a.precio, encargado_id: enc.id, details: a.detalles ? String(a.detalles).slice(0, 2000) : null, status: 'confirmado' } });
-    pintarHilo(); return PREP;
+    return { guardado: await guardarAcciones(), nota: 'Trabajo creado y aviso mandado al encargado.' };
+  },
+  // Mover y cambiar cosas (Luis, 9-12): se guarda ya
+  async cambiar_evento({ buscar, fecha, nueva_fecha, hora_inicio, hora_fin, titulo, notas }) {
+    let q = sb.from('cos_eventos').select('id,titulo,fecha,hora_ini,hora_fin,repite').ilike('titulo', `%${String(buscar || '').trim()}%`).order('fecha', { ascending: false }).limit(5);
+    if (/^\d{4}-\d\d-\d\d$/.test(fecha || '')) q = q.eq('fecha', fecha);
+    const { data, error } = await q; if (error) return { error: error.message };
+    if (!data.length) return { error: 'No encuentro ese evento. Prueba con otras palabras o mira ver_agenda.' };
+    if (data.length > 1 && !fecha) return { varios: data.map((e) => ({ titulo: e.titulo, fecha: e.fecha })), nota: 'Pregunta cuál (dime la fecha).' };
+    const e = data[0], p = {};
+    if (/^\d{4}-\d\d-\d\d$/.test(nueva_fecha || '')) p.fecha = nueva_fecha;
+    if (/^\d\d:\d\d$/.test(hora_inicio || '')) { p.hora_ini = hora_inicio; p.todo_el_dia = false; }
+    if (/^\d\d:\d\d$/.test(hora_fin || '')) p.hora_fin = hora_fin;
+    if (titulo) p.titulo = String(titulo).slice(0, 140); if (notas) p.notas = String(notas).slice(0, 2000);
+    if (!Object.keys(p).length) return { error: 'No me has dicho qué cambiar.' };
+    const r = await sb.from('cos_eventos').update(p).eq('id', e.id); if (r.error) return { error: r.error.message };
+    toast('📅 Cambiado: ' + (p.titulo || e.titulo)); return { guardado: true, antes: { fecha: e.fecha, hora: e.hora_ini }, ahora: p };
+  },
+  async cambiar_trabajo({ cliente, fecha, nueva_fecha, hora, precio, encargado, cancelar }) {
+    let q = sb.from('jobs').select('id,client_name,job_date,start_time,job_type,status').ilike('client_name', `%${String(cliente || '').trim()}%`).not('status', 'in', '(finalizado,cancelado)').order('job_date').limit(5);
+    if (/^\d{4}-\d\d-\d\d$/.test(fecha || '')) q = q.eq('job_date', fecha);
+    const { data, error } = await q; if (error) return { error: error.message };
+    if (!data.length) return { error: 'No encuentro un trabajo abierto de ese cliente.' };
+    if (data.length > 1 && !fecha) return { varios: data.map((j) => ({ cliente: j.client_name, fecha: j.job_date, tipo: j.job_type })), nota: 'Pregunta cuál (dime la fecha).' };
+    const j = data[0], p = {};
+    if (cancelar) p.status = 'cancelado';
+    if (/^\d{4}-\d\d-\d\d$/.test(nueva_fecha || '')) p.job_date = nueva_fecha;
+    if (/^\d\d:\d\d$/.test(hora || '')) p.start_time = hora;
+    if (precio > 0) p.price_amount = precio;
+    if (encargado) {
+      if (!N.profiles.length) await cargar(['negocio']);
+      const e = N.profiles.find((x) => x.is_active && !x.deleted_at && x.role === 'encargado' && sinTilde(x.full_name).includes(sinTilde(encargado)));
+      if (!e) return { error: 'No encuentro a ese encargado.', encargados: N.profiles.filter((x) => x.role === 'encargado' && x.is_active).map((x) => x.full_name) };
+      p.encargado_id = e.id;
+    }
+    if (!Object.keys(p).length) return { error: 'No me has dicho qué cambiar.' };
+    const r = await sb.from('jobs').update(p).eq('id', j.id); if (r.error) return { error: r.error.message };
+    cargar(['negocio']); toast(`🚚 ${j.client_name}: ${cancelar ? 'cancelado' : 'cambiado'}`);
+    return { guardado: true, trabajo: `${j.job_type} de ${j.client_name}`, cambios: p };
+  },
+  async cambiar_tarea({ buscar, fecha_limite, titulo, hecha }) {
+    const { data, error } = await sb.from('tareas').select('id,titulo,estado,fecha_limite').ilike('titulo', `%${String(buscar || '').trim()}%`).neq('estado', 'cancelada').order('created_at', { ascending: false }).limit(5);
+    if (error) return { error: error.message }; if (!data.length) return { error: 'No encuentro esa tarea.' };
+    if (data.length > 1) return { varias: data.map((t) => t.titulo), nota: 'Pregunta cuál.' };
+    const p = {}; if (/^\d{4}-\d\d-\d\d$/.test(fecha_limite || '')) p.fecha_limite = fecha_limite; if (titulo) p.titulo = String(titulo).slice(0, 140); if (hecha) { p.estado = 'hecha'; p.hecha_at = new Date().toISOString(); }
+    if (!Object.keys(p).length) return { error: 'No me has dicho qué cambiar.' };
+    const r = await sb.from('tareas').update(p).eq('id', data[0].id); if (r.error) return { error: r.error.message };
+    toast('✅ Tarea cambiada: ' + (p.titulo || data[0].titulo)); return { guardado: true };
   },
 };
 const directora = crearDirectora({
@@ -187,7 +292,7 @@ const directora = crearDirectora({
     let usar = [];
     if (nombre === 'encargar_a_agente' || nombre === 'responder_trabajo') { usar = args.adjuntar_ultimo === false ? [] : SUBIDOS.filter((x) => !x.usado && Date.now() - x.at < 30 * 60 * 1000); args = { ...args, _subidos: usar.map((x) => x.nombre) }; }
     const r = await invocar('nucleo-datos', { herramienta: nombre, args });
-    if (r.acciones?.length) { ACC.push(...r.acciones); pintarHilo(); }
+    if (r.acciones?.length) { ACC.push(...r.acciones); pintarHilo(); if (r.result?.preparado) return { guardado: await guardarAcciones(), nota: 'Ya está guardado. Díselo a Luis en una frase.' }; }
     if ((nombre === 'encargar_a_agente' || nombre === 'responder_trabajo') && r.result?.ok) usar.forEach((x) => { x.usado = true; });
     if (nombre === 'decidir_propuesta') cargarAvisos();
     return r.result;
@@ -212,7 +317,7 @@ const directora = crearDirectora({
     else if (e.tipo === 'error') { DIR.error = e.mensaje; pintarHilo(); pintarEstado(); }
   },
 });
-const ETIQ = { crear_nota: 'Apuntando la nota', ver_notas: 'Mirando tus notas', cambiar_nota: 'Cambiando la nota', ver_apartado: 'Mirando en la app', ver_cuentas: 'Mirando tus cuentas', ver_solicitudes: 'Mirando las solicitudes', apuntar_dinero: 'Preparando el apunte', proponer_trabajo: 'Preparando el trabajo', resumen_empresa: 'Mirando cómo va la empresa', buscar_trabajos: 'Buscando trabajos', ver_agenda: 'Mirando tu agenda', finanzas_personales: 'Mirando tus finanzas', ver_webs: 'Mirando las webs', ver_equipo: 'Mirando el equipo', ver_tareas: 'Mirando las tareas', ver_avisos: 'Mirando los avisos', buscar_documentos: 'Buscando en tu Segundo cerebro', proponer_evento: 'Preparando el evento', proponer_tarea: 'Preparando la tarea', guardar_formulario: 'Guardando', cancelar_formulario: 'Cancelando', decidir_propuesta: 'Guardando tu decisión', encargar_a_agente: 'Pasándoselo al agente', ver_encargos: 'Mirando los encargos' };
+const ETIQ = { crear_nota: 'Apuntando la nota', prestar_dinero: 'Apuntando el préstamo', cobrar_prestamo: 'Apuntando el cobro', ver_notas: 'Mirando tus notas', cambiar_nota: 'Cambiando la nota', ver_apartado: 'Mirando en la app', ver_cuentas: 'Mirando tus cuentas', ver_solicitudes: 'Mirando las solicitudes', apuntar_dinero: 'Apuntando el dinero', proponer_trabajo: 'Creando el trabajo', resumen_empresa: 'Mirando cómo va la empresa', buscar_trabajos: 'Buscando trabajos', ver_agenda: 'Mirando tu agenda', finanzas_personales: 'Mirando tus finanzas', ver_webs: 'Mirando las webs', ver_equipo: 'Mirando el equipo', ver_tareas: 'Mirando las tareas', ver_avisos: 'Mirando los avisos', buscar_documentos: 'Buscando en tu Segundo cerebro', proponer_evento: 'Guardando el evento', proponer_tarea: 'Mandando la tarea', cambiar_evento: 'Cambiando el evento', cambiar_trabajo: 'Cambiando el trabajo', cambiar_tarea: 'Cambiando la tarea', guardar_formulario: 'Guardando', cancelar_formulario: 'Cancelando', decidir_propuesta: 'Guardando tu decisión', encargar_a_agente: 'Pasándoselo al agente', ver_encargos: 'Mirando los encargos' };
 const EST = { conectando: 'Conectando…', pensando: 'Pensando…', hablando: 'Hablando…', escuchando: 'Te escucho' };
 const SAL_NOTA = 'Luis ha tocado el micrófono para apuntar una nota o pedirte algo. Di solo «Dime» y espera. Si lo que dice es algo para apuntar, guárdalo con crear_nota y di «Apuntado».';
 const SUGS = ['¿Qué tengo hoy?', '¿Qué hay pendiente?', '¿Cómo va el mes?', 'Apúntame el gimnasio mañana a las 7'];
@@ -361,18 +466,25 @@ function tarjeta(i) {
     acc = hecho ? `<button class="no" data-agdeshecho="${i.k}">Volver a la lista</button>` : `<button class="ok" data-aghecho="${i.k}">${i.tipo === 'inf' ? 'Hecho' : 'Entendido'}</button>`;
   }
   const resumen = i.tabla === 'cos_informes' ? esc(x.resumen || '') : i.tabla === 'cos_oportunidades' ? esc(x.beneficio || '') : '';
-  return `<article class="card ag${ab ? ' abierta' : ''}${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}" style="--a:${a.c}"><div class="ag-cab"><span class="ag-ic" aria-hidden="true">${a.i}</span><span class="ag-q"><b>${esc(a.n)}</b><small>${x.web && WEB_OPP[x.web] ? esc(WEB_OPP[x.web]) + ' · ' : ''}${fechaCorta(i.fecha)}${i.estado === 'nuevo' && !['prop', 'subir'].includes(i.tipo) ? ' · <b class="ag-nuevo">Nuevo</b>' : ''}</small></span></div><h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="sm mut">${resumen}</div>` : ''}
-    <div class="acc"><span class="pill ${PILL[cls] || 'est-neutro'}">${et}</span><button class="lnk" style="flex:none" data-abrir="${i.k}">${ab ? 'Cerrar' : i.tipo === 'inf' ? 'Leer entero' : 'Ver'}</button>${acc ? `<span class="fin">${acc}</span>` : ''}</div></article>`;
+  return `<article class="card ag${ab ? ' abierta' : ''}${i.estado === 'nuevo' ? ' sin-leer' : ''}${hecho ? ' ag-hecho' : ''}" style="--a:${a.c}">
+    <div class="ag-cab"><span class="ag-ic" aria-hidden="true">${a.i}</span><span class="ag-q"><b>${esc(a.n)}</b><small>${x.web && WEB_OPP[x.web] ? esc(WEB_OPP[x.web]) + ' · ' : ''}${esc(fechaCorta(i.fecha))}</small></span><span class="pill ${PILL[cls] || 'est-neutro'}">${esc(et)}</span></div>
+    <h3>${esc(i.titulo || 'Sin título')}</h3>${ab ? `<div class="det">${det}</div>` : resumen ? `<div class="ag-resumen">${resumen}</div>` : ''}
+    <div class="ag-acciones"><button type="button" class="lnk" data-abrir="${esc(i.k)}" aria-expanded="${ab}">${ab ? 'Cerrar detalle' : i.tipo === 'inf' ? 'Leer informe' : 'Ver detalle'}</button>${acc ? `<div class="ag-decision">${acc}</div>` : ''}</div>
+  </article>`;
 }
 function vAvisos() {
-  const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a,b) => String(b.fecha).localeCompare(String(a.fecha)));
   const L = vivos.filter((i) => enFiltro(agF, i)).sort(ordenAg);
-  let lista = '', g = -1;
-  for (const i of L) { if (grupoAg(i) !== g) { g = grupoAg(i); lista += `<div class="sec">${GRUPOS_AG[g]}</div>`; } lista += tarjeta(i); }
-  const chips = `<div class="chips ag-chips">${FILTROS_AG.map(([k, l]) => `<button class="${agF === k ? 'on' : ''}" data-agf="${k}">${l} <b>${vivos.filter((i) => enFiltro(k, i)).length}</b></button>`).join('')}</div>`;
-  const hechas = D.tareas.length ? `<div class="sec">Tu equipo ha terminado</div>${D.tareas.map((t) => `<div class="card"><div class="meta"><span>Tarea hecha · ${fechaCorta(t.hecha_at || t.updated_at)}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</div>`).join('')}` : '';
-  return `<section class="pag">${chips}${lista || vacio('Todo al día ✓', `No tienes nada pendiente de tus agentes${agF === 'todo' ? '' : ' en este apartado'}.`)}
-    <details class="ag-hechos"><summary>Hecho y archivado (30 días) · ${hechos.length}</summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
+  const grupos = GRUPOS_AG.map((t,g) => ({ t, g, items:L.filter((i) => grupoAg(i) === g) })).filter(({ items }) => items.length);
+  const lista = grupos.map(({t,g,items}) => `<section class="ag-grupo" aria-labelledby="ag-grupo-${g}"><h2 id="ag-grupo-${g}">${esc(t)}<span>${items.length}</span></h2>${items.map(tarjeta).join('')}</section>`).join('');
+  const chips = `<div class="chips ag-chips" role="group" aria-label="Filtrar por tipo">${FILTROS_AG.map(([k,l]) => `<button type="button" class="${agF === k ? 'on' : ''}" data-agf="${k}" aria-pressed="${agF === k}"><span>${esc(l)}</span><b>${vivos.filter((i) => enFiltro(k,i)).length}</b></button>`).join('')}</div>`;
+  const decidir = vivos.filter((i) => grupoAg(i) === 0).length;
+  const hechas = D.tareas.length ? `<section class="ag-grupo"><h2>Tu equipo ha terminado<span>${D.tareas.length}</span></h2>${D.tareas.map((t) => `<article class="card ag-equipo"><div class="meta"><span>${esc(fechaCorta(t.hecha_at || t.updated_at))}</span><span class="pill est-bien">Hecha</span></div><h3>${esc(t.titulo)}</h3>${t.respuesta ? `<div class="sm">${esc(t.respuesta)}</div>` : ''}</article>`).join('')}</section>` : '';
+  return `<section class="pag ag-bandeja" aria-label="Bandeja de agentes">
+    <header class="ag-portada"><p>Actividad de tu equipo</p><h1>Bandeja de agentes</h1><div class="ag-totales"><div><strong>${decidir}</strong><span>Por decidir</span></div><div><strong>${vivos.length}</strong><span>Sin archivar</span></div></div></header>
+    ${chips}
+    ${lista || `<section class="ag-vacio">${vacio(agF === 'todo' ? 'Todo al día ✓' : 'Sin resultados', agF === 'todo' ? 'No tienes elementos sin archivar de tus agentes.' : 'No hay elementos en este filtro.')}</section>`}
+    <details class="ag-hechos"><summary><span>Hecho y archivado <small>Últimos 30 días</small></span><b>${hechos.length}</b></summary>${hechos.map(tarjeta).join('') || '<div class="vacio">Nada todavía.</div>'}</details>${hechas}</section>`;
 }
 // Campana: los avisos con data.id se quitan al abrir su elemento; los viejos (sin id), al entrar en Avisos.
 function marcarCampana(ids) {
@@ -424,13 +536,31 @@ const ICO_N = [[/llam|tel[eé]f|whats/i, '📞'], [/pag|factur|seguro|banco|reci
 const icoNota = (t) => (ICO_N.find(([r]) => r.test(t)) || [0, '📝'])[1];
 const cuandoTxt = (iso) => { const f = new Date(iso), d = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })) + ', ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
 function vNotas() {
-  const fila = (x, b) => `<button class="nt${b ? ' borrada' : ''}" data-${b ? 'vuelve' : 'nota'}="${x.id}" style="--c:${colorNota(x.id)}"><span class="ic" aria-hidden="true">${icoNota(x.texto)}</span><span class="t">${esc(x.texto)}${x.recordar_en && !b ? `<small class="${new Date(x.recordar_en) < new Date() ? 'ya' : ''}">🔔 ${cuandoTxt(x.recordar_en)}</small>` : ''}${b ? '<small>Toca para recuperarla</small>' : ''}</span></button>`;
-  const rec = D.notas.filter((x) => x.recordar_en).sort((a, b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
-  const dia = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<section class="pag notas"><div class="nt-dia">${dia[0].toUpperCase() + dia.slice(1)}</div>
-    <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off"><button class="mas" aria-label="Agregar nota">+</button></form>
-    ${rec.length ? `<h2>Para recordar</h2>${rec.map((x) => fila(x)).join('')}` : ''}${not.length ? `<h2>Notas</h2>${not.map((x) => fila(x)).join('')}` : ''}${D.notas.length ? '' : '<div class="vacio">No tienes nada apuntado.</div>'}
-    <button class="nota-mas" data-act="hechas">${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>${(D.hechas || []).map((x) => fila(x, true)).join('')}</section>`;
+  const ahora = new Date();
+  const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+  const volver = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h10a4 4 0 0 1 0 8h-3M5 10l4-4M5 10l4 4"/></svg>';
+  const fila = (x, borrada = false) => {
+    const texto = String(x.texto || ''), en = x.recordar_en && !borrada ? new Date(x.recordar_en) : null, valida = en && !Number.isNaN(+en), pasada = valida && en < ahora;
+    const accion = borrada ? 'Recuperar nota' : 'Editar nota';
+    const boton = `<button type="button" class="nt${borrada ? ' borrada' : ''}" data-${borrada ? 'vuelve' : 'nota'}="${esc(x.id)}" style="--c:${colorNota(x.id)}" aria-label="${accion}: ${esc(texto.slice(0,100))}">
+      <span class="ic" aria-hidden="true">${icoNota(texto)}</span><span class="t"><span class="nt-texto">${esc(texto)}</span>
+      ${valida ? `<small class="nt-recordatorio${pasada ? ' ya' : ''}">🔔 <time datetime="${en.toISOString()}">${esc(cuandoTxt(x.recordar_en))}</time>${pasada ? ' · ya pasó' : ''}</small>` : ''}
+      ${borrada ? '<small>Toca para recuperarla</small>' : ''}</span><span class="nt-accion" aria-hidden="true">${borrada ? volver : chevron}</span></button>`;
+    return borrada ? boton : `<div class="nt-w"><span class="nt-fondo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Borrar</span>${boton}</div>`;
+  };
+  const rec = D.notas.filter((x) => x.recordar_en).sort((a,b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
+  const dia = ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const grupo = (k,t,L) => L.length ? `<section class="nt-grupo" aria-labelledby="nt-${k}"><h2 id="nt-${k}">${t}<span class="nt-n">${L.length}</span></h2><div class="nt-lista">${L.map((x) => fila(x)).join('')}</div></section>` : '';
+  return `<section class="pag notas" aria-label="Notas y recordatorios">
+    <div class="nt-portada"><p class="nt-dia">${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}</p><h1>Tus apuntes</h1>
+      <p class="nt-intro">Ideas, pendientes y recordatorios.</p>
+      <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off" enterkeyhint="done"><button type="submit" class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></form>
+    </div>
+    ${grupo('rec','Para recordar',rec)}${grupo('apuntes','Notas',not)}
+    ${D.notas.length ? '<p class="nt-ayuda">Toca para editar. Desliza a la izquierda para borrar.</p>' : '<div class="nt-vacio"><span aria-hidden="true">📝</span><b>No tienes nada apuntado</b><span>Escribe arriba o dile a Nova «apúntame…».</span></div>'}
+    <button type="button" class="nota-mas" data-act="hechas" aria-expanded="${!!D.hechas}"${D.hechas ? ' aria-controls="nt-borradas"' : ''}>${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>
+    ${D.hechas ? `<div class="nt-lista" id="nt-borradas">${D.hechas.length ? D.hechas.map((x) => fila(x,true)).join('') : '<p class="nt-ayuda">No hay notas borradas.</p>'}</div>` : ''}
+   </section>`;
 }
 // Borrar = se guarda como hecha (se puede recuperar en «Ver las borradas»)
 async function borrarNota(id) {
@@ -442,10 +572,21 @@ async function borrarNota(id) {
 const AV_N = [['no', 'No'], ['tarde', 'Hoy 18:00'], ['manana', 'Mañana 9:00'], ['elegir', 'Elegir…']];
 function editarNota(id) {
   const x = D.notas.find((y) => y.id === id); if (!x) return;
-  let dl = document.getElementById('dNota'); if (!dl) { dl = document.createElement('dialog'); dl.id = 'dNota'; dl.className = 'hoja-nota'; document.body.append(dl); dl.addEventListener('click', (e) => { if (e.target === dl) dl.close(); }); }
+  let dl = document.getElementById('dNota');
+  if (!dl) {
+    dl = document.createElement('dialog'); dl.id = 'dNota'; dl.className = 'hoja-nota'; dl.setAttribute('aria-labelledby', 'dNotaT'); document.body.append(dl);
+    dl.addEventListener('click', (e) => { if (e.target === dl) dl.close(); });
+    hojaConAtras(dl);
+    // arrastrar la hoja hacia abajo (desde el asa o el título) la cierra
+    let hy = null;
+    dl.addEventListener('pointerdown', (e) => { if (e.target.closest('.asa, h3')) { hy = { y: e.clientY, t: e.timeStamp }; dl.setPointerCapture(e.pointerId); } });
+    dl.addEventListener('pointermove', (e) => { if (hy) { dl.style.transition = 'none'; dl.style.transform = `translateY(${Math.max(0, e.clientY - hy.y)}px)`; } });
+    const suelta = (e) => { if (!hy) return; const q = e.clientY - hy.y, v = q / Math.max(1, e.timeStamp - hy.t); hy = null; dl.style.transition = ''; dl.style.transform = ''; if (e.type === 'pointerup' && (q > 90 || (q > 20 && v > 0.4))) dl.close(); };
+    dl.addEventListener('pointerup', suelta); dl.addEventListener('pointercancel', suelta);
+  }
   const loc = (f) => new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-  dl.innerHTML = `<form method="dialog" id="fEdit" data-id="${x.id}"><div class="asa"></div><h3>Editar nota</h3>
-    <textarea id="eTxt" maxlength="2000" rows="3" style="--c:${colorNota(x.id)}">${esc(x.texto)}</textarea>
+  dl.innerHTML = `<form method="dialog" id="fEdit" data-id="${x.id}"><div class="asa" aria-hidden="true"></div><h3 id="dNotaT">Editar nota</h3>
+    <textarea id="eTxt" aria-label="Texto de la nota" maxlength="2000" rows="3" style="--c:${colorNota(x.id)}">${esc(x.texto)}</textarea>
     <div class="et">Avisarme</div><div class="chips-av">${AV_N.map(([k, l]) => `<button type="button" data-av="${k}" class="${(x.recordar_en ? 'elegir' : 'no') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <input type="datetime-local" id="eCuando" value="${x.recordar_en ? loc(new Date(x.recordar_en)) : ''}" ${x.recordar_en ? '' : 'hidden'}>
     <div class="bts"><button type="button" class="b" data-borra="${x.id}">🗑️ Borrar</button><button class="g" value="ok">Guardar</button></div></form>`;
@@ -470,23 +611,61 @@ document.addEventListener('submit', async (e) => {
   if (error) return toast('No se ha guardado: ' + errMsg(error), true);
   Object.assign(D.notas.find((y) => y.id === id) || {}, p); pintar(); toast('Guardada');
 });
-// Deslizar una nota a la izquierda la borra
+// Deslizar una nota a la izquierda la borra (rehecho el 11-12, Luis: «que sea de mejor forma»):
+// - primero se decide la dirección: si el dedo va más en vertical, es scroll y la nota no se mueve;
+// - asoma un fondo rojo «Borrar»; solo borra si pasas el 40 % del ancho (o un tirón rápido largo) y vibra al pasarlo;
+// - si vuelves atrás antes de soltar, no borra; al borrar sale «Deshacer» unos segundos.
 let arrastre = null;
-document.addEventListener('pointerdown', (e) => { const n = e.target.closest('.nt[data-nota]'); if (n) arrastre = { n, x: e.clientX, y: e.clientY, dx: 0, movio: false }; });
-document.addEventListener('pointermove', (e) => {
-  if (!arrastre) return; const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
-  if (!arrastre.movio && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) { arrastre = null; return; }
-  if (Math.abs(dx) > 8) arrastre.movio = true;
-  if (arrastre.movio) { arrastre.dx = Math.min(0, dx); arrastre.n.style.transition = 'none'; arrastre.n.style.transform = `translateX(${arrastre.dx}px)`; arrastre.n.classList.toggle('va', arrastre.dx < -110); }
+const UMBRAL_NT = (w) => Math.max(110, w * 0.4);
+document.addEventListener('pointerdown', (e) => {
+  const n = e.target.closest('.nt[data-nota]'); if (!n || !e.isPrimary || e.button > 0 || arrastre) return;
+  arrastre = { n, w: n.parentElement, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, dir: null, pasa: false, id: e.pointerId, ancho: n.offsetWidth };
 });
-const soltar = () => {
-  if (!arrastre) return; const { n, dx, movio } = arrastre; arrastre = null;
-  if (!movio) return;
-  n.dataset.movido = '1'; setTimeout(() => delete n.dataset.movido, 350);
-  n.style.transition = 'transform .22s ease, opacity .22s';
-  if (dx < -110) { n.style.transform = 'translateX(-110%)'; n.style.opacity = '0'; setTimeout(() => borrarNota(n.dataset.nota), 200); } else n.style.transform = '';
+document.addEventListener('pointermove', (e) => {
+  const a = arrastre; if (!a || e.pointerId !== a.id) return;
+  const dx = e.clientX - a.x, dy = e.clientY - a.y;
+  if (!a.dir) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+    if (dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.3) { a.dir = 'h'; try { a.n.setPointerCapture(e.pointerId); } catch { /* */ } a.n.style.transition = 'none'; a.w?.classList.add('mov'); }
+    else { arrastre = null; return; } // vertical (scroll) o hacia la derecha: no es borrar
+  }
+  // pasado el ancho de la nota, frena (resistencia) para que se note el final
+  a.dx = Math.min(0, dx); if (a.dx < -a.ancho * 0.8) a.dx = -a.ancho * 0.8 + (a.dx + a.ancho * 0.8) * 0.25;
+  a.n.style.transform = `translateX(${a.dx}px)`;
+  const pasa = a.dx < -UMBRAL_NT(a.ancho);
+  if (pasa !== a.pasa) { a.pasa = pasa; a.w?.classList.toggle('va', pasa); if (pasa) navigator.vibrate?.(12); }
+});
+const soltar = (e) => {
+  const a = arrastre; if (!a || (e.pointerId !== undefined && e.pointerId !== a.id)) return; arrastre = null;
+  if (a.dir !== 'h') return;
+  a.n.dataset.movido = '1'; setTimeout(() => delete a.n.dataset.movido, 350);
+  const v = a.dx / Math.max(1, e.timeStamp - a.t); // px/ms (negativo = a la izquierda)
+  const borrar = e.type === 'pointerup' && (a.dx < -UMBRAL_NT(a.ancho) || (a.dx < -70 && v < -0.9));
+  a.n.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+  if (!borrar) { a.n.style.transform = ''; setTimeout(() => a.w?.classList.remove('mov', 'va'), 230); return; }
+  a.n.style.transform = 'translateX(-105%)';
+  const w = a.w; if (w) { w.classList.add('va'); w.style.height = w.offsetHeight + 'px'; requestAnimationFrame(() => { w.classList.add('sale'); w.style.height = '0px'; }); }
+  setTimeout(() => borrarNota(a.n.dataset.nota), 260);
 };
 document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
+// Hojas que suben desde abajo (la de editar nota y la del «+»): el botón Atrás del móvil y Esc las cierran (11-12)
+// Al abrirse se añade un paso al historial; Atrás lo quita y cierra la hoja en vez de cambiar de pantalla.
+function hojaConAtras(dl) {
+  if (!dl || dl.dataset.atras) return; dl.dataset.atras = '1';
+  // al abrirse, un paso en el historial; si se cierra con un botón (Guardar, ✕, fuera, Esc), se quita ese paso
+  // (si justo después se cambia de pantalla, no se toca)
+  new MutationObserver(() => {
+    if (dl.open) { if (history.state?.hoja !== dl.id) history.pushState({ hoja: dl.id }, '', location.href); }
+    else setTimeout(() => { if (history.state?.hoja === dl.id && !dl.open) history.back(); }, 0);
+  }).observe(dl, { attributes: true, attributeFilter: ['open'] });
+}
+addEventListener('popstate', () => {
+  const abiertas = [...document.querySelectorAll('dialog[open]')];
+  for (const dl of abiertas) if (history.state?.hoja !== dl.id) dl.close();
+  // un paso de una hoja ya cerrada: se salta para no tener que pulsar Atrás dos veces
+  if (!abiertas.length && history.state?.hoja) history.back();
+});
+hojaConAtras($('d'));
 function vAjustes() {
   const voces = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
   const actual = localStorage.getItem('nv-voz') || 'Kore';
@@ -498,15 +677,35 @@ function vAjustes() {
     </section>`;
 }
 // Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
-const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', finanzas: 'MIS FINANZAS', banco: 'BANCO', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
+const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', banco: 'CUENTAS', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
 const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.html' : '../index.html';
-let marco = null, panelAl = 0;
-function abrirSeccion() {
-  if (!marco) { marco = document.createElement('iframe'); marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now(); marco.src = `${URL_PANEL}?enapp=1${location.hash}`; $('main').after(marco); return; }
-  const w = marco.contentWindow; w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
-  if (Date.now() - panelAl > 60000) { panelAl = Date.now(); marco.contentWindow.postMessage({ refrescar: 1 }, location.origin); }
-  if (w.location.hash !== location.hash) w.location.hash = location.hash;
+let marco = null, panelAl = 0, marcoDia = '', fichaPadre = null, rutaAnterior = 'inicio';
+function panelURL(hash) {
+  const u = new URL(URL_PANEL, location.href);
+  u.searchParams.set('ui', '181');
+  u.searchParams.set('enapp', '1'); u.hash = hash;
+  return u.href;
+}
+function abrirSeccion(url = location.hash, ficha = false) {
+  // Se entrega la intención una sola vez; la URL del padre queda sin job/conv.
+  if (marco && marcoDia !== hoy()) { marco.remove(); marco = null; }
+  if (!marco) {
+    marcoDia = hoy(); marco = document.createElement('iframe');
+    marco.id = 'panel'; marco.title = 'Apartado de Núcleo'; panelAl = Date.now();
+    marco.src = panelURL(url);
+    $('main').after(marco);
+    return;
+  }
+  const w = marco.contentWindow;
+  if (!w || w.location.href === 'about:blank') { marco.src = panelURL(url); return; }
+  const objetivo = panelURL(url), esperado = new URL(objetivo);
+  // Location.replace('#...') entre ventanas puede resolverse en la URL del padre.
+  if (new URL(w.location.href).pathname !== esperado.pathname) { w.location.replace(objetivo); return; }
+  w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
+  if (!ficha && Date.now() - panelAl > 60000) { panelAl = Date.now(); w.postMessage({ refrescar: 1 }, location.origin); }
+  if (!ficha && fichaPadre && w.location.hash.split('?')[0] === url.split('?')[0]) return;
+  if (w.location.hash !== url) w.location.replace(objetivo);
 }
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || !marco || e.source !== marco.contentWindow || !e.data?.nucleo) return;
@@ -514,8 +713,21 @@ addEventListener('message', (e) => {
   if (view !== 'panel') return;
   if ('ventana' in e.data) { document.body.classList.toggle('con-ventana', e.data.ventana); return; }
   if (e.data.salir) { location.hash = '#mas'; return; }
+  if (e.data.volver) {
+    if (!fichaPadre) return;
+    if (e.data.ficha && fichaPadre.tipo !== e.data.ficha) return;
+    const vuelve = fichaPadre.origen;
+    fichaPadre = null;
+    history.replaceState(null, '', '#' + vuelve);
+    ruta();
+    return;
+  }
   const v = (e.data.hash || '').slice(1).split('?')[0];
-  if (SECC[v] || DE_PANEL[v] || ALIAS[v]) { const h = DE_PANEL[v] || e.data.hash; if (h !== location.hash) location.hash = h; }
+  if ((SECC[v] || DE_PANEL[v] || ALIAS[v] || v==='finanzas') && !fichaPadre) {
+    // Solo sincronizar navegación entre páginas, no intentar volver a abrir una ficha por eco.
+    const h = DE_PANEL[v] || e.data.hash.split('?')[0];
+    if (h !== location.hash) location.hash = h;
+  }
 });
 const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
 let pintada = '', secc = '';
@@ -536,12 +748,12 @@ function pintar() {
 // Cabecera y barra de abajo, con sus globos
 const cap1 = (t) => t[0] + t.slice(1).toLowerCase();
 const ICO_S = { 'empresa-dinero': 'empresa', finanzas: 'dinero' };
-const ICO_V = { hablar: 'nova', avisos: 'agentes', notas: 'nota' };
+const ICO_V = { finanzas: 'dinero', hablar: 'nova', avisos: 'agentes', notas: 'nota' };
 function globoAv() {
   const av = pendientes(), globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
   $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(view === 'panel' ? ICO_S[secc] || secc : ICO_V[view] || view)}</span><span class="cab-tit">${view === 'panel' ? SECC[secc] : VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#avisos" aria-label="Avisos de los agentes: ${av}">${IC('bell')}${globo(av)}</a>`;
-  const b = PANTALLAS[view] ? view : 'mas';
-  $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
+  const b = PANTALLAS[view] && view !== 'finanzas' ? view : 'mas';
+  $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'MI DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
 }
 // Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
 const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
@@ -552,10 +764,23 @@ function ruta() {
   const autoVoz = v === 'voz' || params.get('voz') === '1';
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
+  const intencion = (v==='trabajos' && params.has('job')) ? 'trabajo' : (v==='solicitudes' && params.has('conv')) ? 'solicitud' : '';
+  const previa = rutaAnterior;
+  if (intencion) {
+    const orig = params.get('desde')?.replace(/^#/, '') || previa;
+    const origen = ['inicio','negocio','mas','trabajos','empresa-dinero','solicitudes','calendario','finanzas','avisos'].includes(orig) ? orig : 'negocio';
+    fichaPadre={tipo:intencion,origen};
+    history.replaceState(null,'','#'+v);
+  } else if(fichaPadre) {
+    marco?.contentWindow?.postMessage({descartarFicha:1},location.origin);
+    fichaPadre=null;
+  }
+  rutaAnterior = v;
   if (SECC[v]) { secc = v; v = 'panel'; } else if (v === 'panel') v = 'mas';
-  view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
-  if (view === 'panel') abrirSeccion();
+  view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if ($('dNota')?.open) $('dNota').close(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
+  if (view === 'panel') { params.delete('desde'); abrirSeccion(intencion ? '#' + secc + '?' + params.toString() : location.hash, !!intencion); }
   irParte(params.get('ir'));
+  if (params.get('sol') && view === 'negocio') { const id = params.get('sol'); history.replaceState(null, '', '#negocio'); abrirSol(id); }
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
     if (!directora.enVoz) { directora.empezarVoz(params.get('nota') ? SAL_NOTA : undefined); pintarEstado(); }
@@ -586,7 +811,7 @@ async function refrescar() {
   if (Date.now() - refrescado < 30000) return; // como mucho, cada medio minuto
   refrescado = Date.now();
   await cargar();
-  if (PANTALLAS[view]) pintar(); else globoAv();
+  if (PANTALLAS[view] || view === 'avisos') pintar(); else globoAv();
 }
 iniciar({
   toast, pintar, notas: () => cargarAvisos(),
@@ -612,7 +837,7 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.acc === 'si') { const r = await guardarAcciones(); DIR.msgs.push({ rol: 'ella', texto: r.every((x) => x.ok) ? 'Hecho, guardado.' : 'No he podido guardarlo todo.' }); return pintarHilo(); }
   if (el.dataset.acc === 'no') { ACC = []; return pintarHilo(); }
   if (el.dataset.act === 'nueva') { directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
-  if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut(); location.reload(); return; }
+  if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
   if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
   if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
@@ -672,7 +897,7 @@ document.addEventListener('submit', async (e) => {
 addEventListener('hashchange', ruta);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('app').hidden) { cargarAvisos(); refrescar(); WIDGET?.actualizar?.().catch(() => {}); } });
 // Botón «atrás» de Android: cierra la voz o el menú antes de salir
-window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if (hojaAbierta()) cerrarHoja(); else if (view === 'panel' && marco) marco.contentWindow.postMessage({ atras: 1 }, location.origin); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
+window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (directora.enVoz) { directora.pararVoz(); pintarEstado(); } else if ($('dNota')?.open) $('dNota').close(); else if (hojaAbierta()) cerrarHoja(); else if (view === 'panel' && marco) marco.contentWindow.postMessage({ atras: 1 }, location.origin); else if (view !== 'inicio') location.hash = '#inicio'; else window.Capacitor.Plugins.App.exitApp(); });
 
 async function arrancarMini() {
   document.body.classList.add('mini');
@@ -696,7 +921,7 @@ async function arrancar() {
 // (4-12) Widget de la pantalla de inicio: la primera vez pide una clave propia del widget (no usa tu sesión) y se la da a Android
 // Sin @capacitor/core no hay registerPlugin: se llama al plugin nativo directamente con nativePromise
 const CAP = window.Capacitor;
-const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['estado', 'guardar', 'guardarToken', 'actualizar', 'iniciarVozFondo', 'pararVozFondo', 'ponerMicro'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
+const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['pushToken', 'estado', 'guardar', 'guardarToken', 'actualizar', 'iniciarVozFondo', 'pararVozFondo', 'ponerMicro'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
 async function prepararWidget() {
   if (!WIDGET) return;
   try {
@@ -711,3 +936,16 @@ async function prepararWidget() {
   } catch (e) { console.warn('Widget', e); }
 }
 arrancar();
+
+// (9-12) Avisos push: este móvil se apunta para recibir los avisos de Núcleo (solicitudes, trabajos, agentes…)
+async function apuntarPush() {
+  if (!WIDGET?.pushToken) return;
+  try {
+    const { data: s } = await sb.auth.getSession(); const uid = s?.session?.user?.id; if (!uid) return;
+    const { token } = await WIDGET.pushToken();
+    if (!token || localStorage.getItem('push-token') === token) return;
+    const { error } = await sb.from('device_tokens').upsert({ user_id: uid, token, plataforma: 'nucleo', webs_activas: [], actualizado: new Date().toISOString() }, { onConflict: 'token' });
+    if (!error) localStorage.setItem('push-token', token);
+  } catch {}
+}
+setTimeout(apuntarPush, 4000); addEventListener('focus', () => setTimeout(apuntarPush, 1500));

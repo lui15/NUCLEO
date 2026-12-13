@@ -1,0 +1,38 @@
+diff --git a/movil/datos.js b/movil/datos.js
+index e395045..22a4a41 100644
+--- a/movil/datos.js
++++ b/movil/datos.js
+@@ -60,7 +60,22 @@ async function cargarDinero() {
+   N.fin = { config: c.data || {}, fijos: f.data.filter((x) => x.sentido !== 'ingreso'), ingFijos: f.data.filter((x) => x.sentido === 'ingreso'), deudas: d.data, meses: Object.fromEntries(m.data.map((x) => [x.mes, x])), movs: mv.data };
+   N.banco = { importes: im.data, movs: bm };
+ }
++// Solicitudes sin segundo login: función «solicitudes» de Tramo con la sesión del móvil (sb).
++// Si no está desplegada o le faltan los secretos, se sigue con el login de antes. Para desactivarlo: false.
++const SOL_POR_FUNCION = true;
++let solVia = 'login', solFnNo = false;
++async function solFn(body) {
++  const { data, error } = await sb.functions.invoke('solicitudes', { body });
++  if (error) throw error;
++  if (!data?.ok) throw new Error(data?.error || 'La función de solicitudes no respondió bien');
++  return data;
++}
+ async function cargarSol() {
++  if (SOL_POR_FUNCION && !solFnNo && sb) {
++    try { const r = await solFn({ accion: 'listar' }); N.requests = r.requests || []; N.solOk = true; solVia = 'fn'; return; }
++    catch (e) { solFnNo = true; console.info('Solicitudes: la función no está lista, uso el login de siempre', e); }
++  }
++  solVia = 'login';
+   const { data: s } = await sol.auth.getSession();
+   if (!s.session) { N.solOk = false; N.requests = []; return; }
+   const { data, error } = await sol.from('requests').select('id,source,name,phone,email,service,description,details,created_at,reviewed_at').order('created_at', { ascending: false });
+@@ -68,8 +83,8 @@ async function cargarSol() {
+   N.requests = data; N.solOk = true;
+ }
+ // Solicitudes: marcar vista / volver a nueva y eliminar (lo que ya se podía en Tramo, 9-12)
+-export async function revisarSol(id, si) { const { error } = await sol.from('requests').update({ reviewed_at: si ? new Date().toISOString() : null }).eq('id', id); if (error) throw error; const r = N.requests.find((x) => x.id === id); if (r) r.reviewed_at = si ? new Date().toISOString() : null; }
+-export async function borrarSol(id) { const { error } = await sol.from('requests').delete().eq('id', id); if (error) throw error; N.requests = N.requests.filter((x) => x.id !== id); }
++export async function revisarSol(id, si) { if (solVia === 'fn') await solFn({ accion: 'revisar', id, si: !!si }); else { const { error } = await sol.from('requests').update({ reviewed_at: si ? new Date().toISOString() : null }).eq('id', id); if (error) throw error; } const r = N.requests.find((x) => x.id === id); if (r) r.reviewed_at = si ? new Date().toISOString() : null; }
++export async function borrarSol(id) { if (solVia === 'fn') await solFn({ accion: 'borrar', id }); else { const { error } = await sol.from('requests').delete().eq('id', id); if (error) throw error; } N.requests = N.requests.filter((x) => x.id !== id); }
+ export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol']) {
+   const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol };
+   await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Núcleo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));

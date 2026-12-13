@@ -27,7 +27,7 @@ html.dark body::before{background:linear-gradient(120deg,#1786b4,#f54f1b);opacit
 .ini-cifra:nth-child(2):not(#x),:is(.kpi,.stat,.scard,.wk,.an-kpi):nth-child(4n+2):not(#x),.bento-card:nth-child(3):not(#x),.md-kpi:nth-child(2):not(#x),.tarjeta.aho:not(#x),.cc-ev:not(#x),.md-kpi.destacada~.md-kpi:nth-child(4):not(#x){--m1:#ffbf52;--m:#f99a06;--kt:#14213d}
 .ini-cifra:nth-child(3):not(#x),:is(.kpi,.stat,.scard,.wk,.an-kpi):nth-child(4n+3):not(#x),.tarjeta.ima:not(#x),.cc-trab:not(#x){--m1:#1277a5;--m:#0a4b6b;--kt:#fff}
 :is(.kpi,.stat,.scard,.wk,.an-kpi):nth-child(4n+4):not(#x),.bento-card:nth-child(4):not(#x),.md-kpi:nth-child(3):not(#x),.tarjeta.efe2:not(#x),.md-kpi.destacada~.md-kpi:nth-child(2):not(#x){--m1:#0f7a67;--m:#0f4b41;--kt:#fff}
-.tarjeta.san:not(#x){--m1:#e3062b;--m:#a80320}.bento-card.dark:not(#x),.md-kpi:nth-child(1):not(#x){--m1:#24407c;--m:#14213d;--kt:#fff}
+.tarjeta.san:not(#x){--m1:#e3062b;--m:#a80320}.tarjeta.bbva:not(#x){--m1:#1b4f9c;--m:#0a2352;--kt:#fff;background:linear-gradient(135deg,#1b4f9c,#0a2352)}.bento-card.dark:not(#x),.md-kpi:nth-child(1):not(#x){--m1:#24407c;--m:#14213d;--kt:#fff}
 .tarjeta:not(#x){border-radius:34px}
 
 /* 3 · Tarjetas blancas y menú oscuro */

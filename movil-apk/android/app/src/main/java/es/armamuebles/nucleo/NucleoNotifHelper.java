@@ -99,7 +99,11 @@ final class NucleoNotifHelper {
                     String ruta = (rawRoute.contains("trabaj") || type.contains("job") || type.contains("trabaj"))
                             ? "#negocio" : "#avisos";
 
-                    mostrar(ctx, key.hashCode(), title, body, ruta);
+                    java.util.Map<String, String> m = new java.util.HashMap<>();
+                    m.put("type", type);
+                    if (data != null) for (java.util.Iterator<String> it = data.keys(); it.hasNext(); ) { String k = it.next(); m.put(k, data.optString(k, "")); }
+                    if (!m.containsKey("ruta") || m.get("ruta").isEmpty()) m.put("ruta", ruta);
+                    NucleoFcm.mostrar(ctx, id, title, body, m);
                     vistos.add(key);
                     cambio = true;
                 }
@@ -247,6 +251,16 @@ final class NucleoNotifHelper {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         f.setTimeZone(TimeZone.getTimeZone("Europe/Madrid"));
         return f.format(new Date());
+    }
+
+    /** Apunta un aviso como enseñado. Devuelve false si ya lo estaba (push y respaldo no lo repiten). */
+    static synchronized boolean marcarVisto(Context ctx, String key) {
+        SharedPreferences dp = ctx.getSharedPreferences(PREFS_DEDUPE, Context.MODE_PRIVATE);
+        Set<String> v = cargarVistos(dp);
+        if (v.contains(key)) return false;
+        v.add(key);
+        guardarVistos(dp, v);
+        return true;
     }
 
     private static Set<String> cargarVistos(SharedPreferences dp) {

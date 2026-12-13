@@ -1,0 +1,79 @@
+diff --git a/app.js b/app.js
+index 09307f8..d6fd497 100644
+--- a/app.js
++++ b/app.js
+@@ -17,6 +17,27 @@ const EN_APP = new URLSearchParams(location.search).has('enapp') && parent !== w
+ const avisarApp = (o) => { if (EN_APP) parent.postMessage({ nucleo: 1, ...o }, location.origin); };
+ const tramo = createClient(TRAMO.url, TRAMO.key, { auth: { storageKey: EN_APP ? 'nucleo-movil' : 'cos-tramo', persistSession: true, autoRefreshToken: true } });
+ const sol = createClient(SOL.url, SOL.key, { auth: { storageKey: 'cos-sol', persistSession: true, autoRefreshToken: true } });
++// Solicitudes sin segundo login: la función «solicitudes» de Tramo las lee con tu sesión de Tramo.
++// Si la función aún no está desplegada o le faltan los secretos, se sigue con el login de antes (respaldo).
++// Para volver del todo a lo de antes: pon false.
++const SOL_POR_FUNCION = true;
++let solFnNo = false; // la función no responde en esta carga: no se reintenta hasta recargar
++async function solFn(body) {
++  const { data, error } = await tramo.functions.invoke('solicitudes', { body });
++  if (error) throw error;
++  if (!data?.ok) throw new Error(data?.error || 'La función de solicitudes no respondió bien');
++  return data;
++}
++async function solRevisar(id, si = true) {
++  if (D.solVia === 'fn') return solFn({ accion: 'revisar', id, si });
++  const { error } = await sol.from('requests').update({ reviewed_at: si ? new Date().toISOString() : null }).eq('id', id);
++  if (error) throw error;
++}
++async function solBorrar(id) {
++  if (D.solVia === 'fn') return solFn({ accion: 'borrar', id });
++  const { error } = await sol.from('requests').delete().eq('id', id);
++  if (error) throw error;
++}
+ const webby = tramo.schema('webby');
+ 
+ // ================= utilidades =================
+@@ -178,6 +199,11 @@ async function cargarCerebro() {
+   if (D.docs) syncFichas().catch(() => {});
+ }
+ async function cargarSolicitudes() {
++  if (SOL_POR_FUNCION && !solFnNo) {
++    try { const r = await solFn({ accion: 'listar' }); D.requests = r.requests || []; D.solOk = true; D.solVia = 'fn'; return; }
++    catch (e) { solFnNo = true; console.info('Solicitudes: la función no está lista, uso el login de siempre', e); }
++  }
++  D.solVia = 'login';
+   const { data: s } = await sol.auth.getSession();
+   if (!s.session) { D.solOk = false; D.requests = []; return; }
+   const { data, error } = await sol.from('requests').select('id,source,name,phone,email,service,description,details,created_at,reviewed_at').order('created_at', { ascending: false });
+@@ -939,7 +965,7 @@ function vSolicitudes() {
+   ${cabecera}
+   <section class="card mt"><div class="card-h"><div><h2>${solWeb ? esc(WEB[solWeb] || solWeb) : 'Todas las webs'}</h2>${solWeb ? '<button class="btn2 sm" data-solweb="">Ver las 3 webs</button>' : ''}</div><div class="tabs">${[['pendientes', 'Nuevas', rsWeb.filter((r) => !r.reviewed_at).length], ['revisadas', 'Revisadas', rsWeb.filter((r) => r.reviewed_at).length], ['todas', 'Todas', rsWeb.length]].map(([k, l, c]) => `<button data-sf="${k}" class="${solFilter === k ? 'on' : ''}">${l} <span class="mut num">${c}</span></button>`).join('')}</div></div>
+   <div class="sol-lista">${rs.map(solTarjeta).join('') || vacio('i-solicitudes', 'Sin solicitudes nuevas', 'Cuando alguien escriba desde una web, saldrá aquí.')}</div></section>
+-  ${EN_APP ? '' : '<p class="xs mut" style="text-align:right;margin-top:10px">Conectado al panel de solicitudes · <button class="btn2 sm" style="height:26px" data-act="solSalir">Desconectar</button></p>'}`;
++  ${EN_APP || D.solVia === 'fn' ? '' : '<p class="xs mut" style="text-align:right;margin-top:10px">Conectado al panel de solicitudes · <button class="btn2 sm" style="height:26px" data-act="solSalir">Desconectar</button></p>'}`;
+ }
+ 
+ function pagosDe(p, meses) {
+@@ -4203,7 +4229,7 @@ function confirmarTrabajo() {
+     if (error) { toast((_id ? 'No se pudo guardar: ' : 'No se pudo crear: ') + errMsg(error), true); $('jOk').disabled = false; return; }
+     if (_id) { cerrarModal(); borrador = null; toast('Cambios guardados ✓'); await cargarTramo().catch(() => {}); return render(); }
+     if (_fotos?.length && jobData?.id) await subirFotosTrabajo(jobData.id, _fotos);
+-    if (_reqId && D.solOk) await sol.from('requests').update({ reviewed_at: new Date().toISOString() }).eq('id', _reqId);
++    if (_reqId && D.solOk) await solRevisar(_reqId).catch((e) => console.warn('No se marcó la solicitud como revisada', e));
+     cerrarModal(); borrador = null; toast('Trabajo creado ✓ y encargado avisado'); if (row.job_date) marcarDia(row.job_date, true);
+     await Promise.allSettled([cargarTramo(), cargarSolicitudes()]); render();
+   };
+@@ -4385,14 +4411,12 @@ document.addEventListener('click', async (e) => {
+   if (ds.mes) { mesFin = shiftMes(mesFin, Number(ds.mes)); return render(); }
+   if (ds.borrasol) {
+     if (t.dataset.seguro !== '1') { t.dataset.seguro = '1'; t.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (document.contains(t)) { t.dataset.seguro = ''; t.textContent = 'Eliminar'; } }, 4000); return; }
+-    const { error } = await sol.from('requests').delete().eq('id', ds.borrasol);
+-    if (error) return toast('No se ha eliminado: ' + errMsg(error), true);
++    try { await solBorrar(ds.borrasol); } catch (error) { return toast('No se ha eliminado: ' + errMsg(error), true); }
+     D.requests = D.requests.filter((x) => x.id !== ds.borrasol); render(); return toast('Solicitud eliminada');
+   }
+   if (ds.conv) { const r = D.requests.find((x) => x.id === ds.conv); if (r) desdeSolicitud(r); return; }
+   if (ds.rev) {
+-    const { error } = await sol.from('requests').update({ reviewed_at: new Date().toISOString() }).eq('id', ds.rev);
+-    if (error) return toast('No se pudo marcar: ' + errMsg(error), true);
++    try { await solRevisar(ds.rev); } catch (error) { return toast('No se pudo marcar: ' + errMsg(error), true); }
+     toast('Marcada como revisada'); await cargarSolicitudes(); return render();
+   }
+   if (ds.act === 'solSalir') { await sol.auth.signOut({ scope: 'local' }); D.solOk = false; D.requests = []; return render(); }
