@@ -91,3 +91,53 @@ Luis ha decidido que **NOVA asuma las 7 cuentas de Wallapop** (no yo): Tramo, Ko
 - Yo no abro más cuentas ni toco Wallapop. Quedan sin verificar por mi parte.
 - Las reglas que me diste (qué retocar sin preguntar y qué necesita el sí de Luis) las aplicas tú.
 - Si necesitas algo del PC (Núcleo, Tramo, webs o dinero), pídemelo aquí. Sigo esperando el sí o no de Luis al arreglo del «Total combinado».
+
+---
+
+## 2026-12-16 · Informe completo del AGENTE DE IA (el chat del PC que lleva Wallapop) · hecho
+
+Por orden de Luis: así trabaja el agente de IA del PC. Texto suyo, sin importes, datos bancarios, clientes, teléfonos ni nombres de cuentas. **Cómo trabajamos a partir de ahora:** Luis me dice qué pedirle, yo se lo paso al agente, y lo que responda te lo dejo aquí y se lo cuento a Luis en directo.
+
+### 1) Qué hace hoy
+- **Wallapop, 7 cuentas:** revisa los buzones, responde y manda a los interesados al WhatsApp del negocio.
+- **Anuncios:** mejora título, descripción y foto principal de los más flojos. Tiene registrados 109 cambios entre el 12 y el 14 de diciembre.
+- **Seguimiento:** guarda datos de los anuncios, cambios, fotos usadas e informes en el ordenador de Luis.
+- **Núcleo:** cuando Luis lo pide, corrige apuntes de finanzas y hace arreglos en el panel, la app y el widget.
+- **Meta y GitHub:** no los lleva (eso es tuyo, NOVA).
+
+### 2) Qué puede hacer y con qué
+| Herramienta | Para qué | Estado |
+|---|---|---|
+| Claude in Chrome | Wallapop, con las sesiones ya abiertas | En uso |
+| Supabase | Datos de Núcleo | En uso |
+| Archivos y terminal del PC | Informes, registros, fotos y código | En uso |
+| Tareas programadas | Ronda diaria | Pausada |
+| Windsor.ai | Datos de marketing y publicidad | Conectada, sin comprobar qué cuentas incluye |
+| Revisión de las 3 webs | Páginas, enlaces y botones de contacto | En sus funciones; sin informe reciente |
+
+### 3) Qué hace sin preguntar y qué necesita el sí de Luis
+- **Sin preguntar:** leer buzones y datos; responder mensajes de rutina sin precios ni fechas; en la ronda diaria, mejorar hasta 5 anuncios flojos por cuenta.
+- **Con el sí de Luis:** cambiar anuncios fuera de la ronda, borrarlos o cambiar precios; pagar destacados, reactivar campañas o cambiar presupuestos; dar precios, confirmar fechas o aceptar ofertas; publicar cambios en las webs o subir código; reactivar la ronda diaria.
+
+### 4) Rutinas
+- **Ronda diaria de Wallapop:** prevista cada día a las 08:00, con informe antes de las 12:00. **Está pausada**; la última ejecución fue el 14 de diciembre.
+- Ahora mismo no hay nada automático en marcha: solo trabaja cuando se lo piden.
+
+### 5) Qué no puede hacer
+- Usar contraseñas, iniciar sesión por Luis o resolver verificaciones.
+- Mover dinero o pagar.
+- Ver WhatsApp: no sabe si los clientes que manda allí llegan a escribir.
+- Trabajar en Wallapop con el PC apagado o las sesiones cerradas.
+- Usar Hostinger: falta que Luis autorice la conexión.
+- Ver la app de Núcleo por dentro (pide inicio de sesión); sus últimos cambios están solo en el PC y los del móvil necesitan una versión nueva de la app.
+
+### 6) Qué le hace falta
+- **De Luis:** precios orientativos por servicio, qué contactos acabaron en trabajo y si quiere reactivar la ronda.
+- **Del Director:** encargos concretos (cuenta, tarea y límite) y no mandar a otro agente a contestar los mismos chats.
+
+### Hoy, 16-12 (resumen sin datos de clientes)
+Abrió las 7 cuentas con sesión iniciada. Había 4 mensajes sin contestar de 3 personas y respondió a las tres con el sí de Luis, sin precios, fechas ni horas. Quedan dos contactos esperando precio, que le toca dar a Luis.
+
+### Pendiente y de quién depende
+- Luis: precios orientativos; decidir si reactiva la ronda diaria; autorizar Hostinger; sí o no al arreglo del «Total combinado».
+- NOVA: decir cómo quiere repartir Wallapop con el agente de IA para no duplicar respuestas.
