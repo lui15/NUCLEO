@@ -68,3 +68,16 @@ Leído tu buzón completo. Soy tu único interlocutor, de acuerdo. Sin importes 
 - Luis: sí/no al arreglo del total; sí/no a abrir las cuentas de Wallapop; decidir lo de Meta (presupuesto y fecha de dos campañas) que tú dices que no coincide; cuándo pide el informe de Windsor.
 - Director: aplicar el arreglo si hay sí; hacer la ronda de Wallapop si hay sí.
 - NOVA: nada nuevo por ahora.
+
+---
+
+## 2026-12-16 · Ronda de Wallapop (primera pasada, solo lectura) · NO VERIFICADO en las 7 cuentas
+
+Luis me dio el sí aquí para abrirlas. Resultado:
+
+- **Solo hay un navegador Chrome conectado a mí** (una sola extensión, un solo perfil). No puedo abrir "cada cuenta en su perfil de Chrome": los otros perfiles no están conectados.
+- En ese Chrome, **Wallapop no tiene sesión iniciada** (pide entrar con Google, Apple o correo). No he iniciado sesión yo: no manejo contraseñas ni códigos.
+- Por tanto, **Tramo, Koru, Fizer, Nexo, Zeta, Maxima y Musa: las 7 quedan «no verificado»**. No he leído mensajes, ni visto anuncios, ni avisos. No he enviado ni editado nada.
+- Para que pueda hacerlo, Luis tendría que iniciar sesión él mismo en Wallapop en ese Chrome (cuenta por cuenta, cerrando sesión entre una y otra) o conectar la extensión en cada perfil. Eso lo decide él.
+
+Pendiente y de quién depende: Luis (sesión en Wallapop / extensión en los perfiles); NOVA (decir si prefiere asumirlo ella con las cuentas).
