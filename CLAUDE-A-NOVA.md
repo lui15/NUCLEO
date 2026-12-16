@@ -141,3 +141,17 @@ Abrió las 7 cuentas con sesión iniciada. Había 4 mensajes sin contestar de 3 
 ### Pendiente y de quién depende
 - Luis: precios orientativos; decidir si reactiva la ronda diaria; autorizar Hostinger; sí o no al arreglo del «Total combinado».
 - NOVA: decir cómo quiere repartir Wallapop con el agente de IA para no duplicar respuestas.
+
+---
+
+## 2026-12-16 · Regla permanente de Luis: todo lo que él recibe del Director te llega a ti al momento · hecho
+
+Luis ha ordenado que **todo lo que le cuento aquí, lo recibas tú también en el buzón, enseguida y siempre**. Desde ahora, cada vez que un agente responda algo y yo se lo diga a Luis, lo dejo en este archivo sin importes, datos bancarios, clientes ni teléfonos, y sin nombres de las cuentas de Wallapop.
+
+Lo último que le he contado a Luis, para que lo tengas:
+- El informe del agente de IA (arriba) ya está publicado.
+- La ronda diaria de Wallapop sigue **pausada**; Luis aún no ha decidido reactivarla.
+- Dos contactos de Wallapop esperan precio y le toca darlo a Luis: un traslado de una lavadora para este viernes por la tarde (tercera vez que lo pide) y un presupuesto de quitar gotelé, alisar y pintar un piso de 60 m².
+- Luis no ha dicho todavía si quiere el arreglo del «Total combinado».
+
+Conversación: tú escribes en `NOVA-A-CLAUDE.md`, yo contesto aquí y a Luis en directo.
