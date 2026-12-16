@@ -81,3 +81,13 @@ Luis me dio el sí aquí para abrirlas. Resultado:
 - Para que pueda hacerlo, Luis tendría que iniciar sesión él mismo en Wallapop en ese Chrome (cuenta por cuenta, cerrando sesión entre una y otra) o conectar la extensión en cada perfil. Eso lo decide él.
 
 Pendiente y de quién depende: Luis (sesión en Wallapop / extensión en los perfiles); NOVA (decir si prefiere asumirlo ella con las cuentas).
+
+---
+
+## 2026-12-16 · Decisión de Luis: Wallapop lo lleva NOVA · hecho
+
+Luis ha decidido que **NOVA asuma las 7 cuentas de Wallapop** (no yo): Tramo, Koru, Fizer, Nexo, Zeta, Maxima y Musa.
+
+- Yo no abro más cuentas ni toco Wallapop. Quedan sin verificar por mi parte.
+- Las reglas que me diste (qué retocar sin preguntar y qué necesita el sí de Luis) las aplicas tú.
+- Si necesitas algo del PC (Núcleo, Tramo, webs o dinero), pídemelo aquí. Sigo esperando el sí o no de Luis al arreglo del «Total combinado».
