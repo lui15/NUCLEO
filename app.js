@@ -2214,7 +2214,7 @@ function misCuentasHTML() {
     <div class="total-c"><div><div class="xs mut">Tienes en total</div><div class="cifra num">${C.hay ? eur(C.total) : '—'}</div></div>
       <div class="barra-total" aria-hidden="true">${seg.map((c) => `<span style="flex:${c.saldo};background:var(--${colC(c.k)})"></span>`).join('')}</div>
       <div class="leyenda">${todas.map((c) => `<span><i style="background:var(--${colC(c.k)})"></i>${c.k} ${c.saldo === null ? '—' : eur(c.saldo)}</span>`).join('')}</div></div>
-    <div class="tarjetas">${todas.map((c) => tarjetaCuenta(c)).join('')}${tarjetaCuenta(C.emp)}</div></section>`;
+    <div class="tarjetas">${todas.map((c) => tarjetaCuenta(c)).join('')}</div></section>`;
 }
 // ---------- extractos (Excel/CSV de Santander e Imagin) ----------
 const BANCOS_EXT = ['Santander', 'Imagin'];
@@ -2609,7 +2609,7 @@ function vBanco() {
       const activa = bancoFiltro === c.k;
       const origen = c.k === 'Ahorro' ? (c.sinDatos ? 'Sin aportes registrados' : 'Dinero apartado') : c.desde ? 'Extracto · ' + fechaC(c.desde) : c.k === 'Efectivo' || c.k === 'BBVA' ? 'Según tus apuntes' : 'Sin extracto';
       return `<button type="button" class="bk-cuadro bk-saldo" data-color="${esc(c.k)}" data-bkf="${esc(activa ? 'todos' : c.k)}" aria-pressed="${activa}"><span class="bk-saldo-cab"><span class="bk-sello" aria-hidden="true">${c.k === 'Ahorro' ? '🐷' : SVGI(c.k === 'Efectivo' ? 'i-billete' : 'i-tarjeta')}</span><span>${esc(c.k)}</span>${activa ? '<span class="bk-check" aria-hidden="true">✓</span>' : ''}</span><strong class="num">${c.saldo == null ? '—' : eur(c.saldo)}</strong><small>${esc(origen)}</small></button>`;
-    }).join('') + `<div class="bk-cuadro bk-saldo" data-color="Empresa"><span class="bk-saldo-cab"><span class="bk-sello" aria-hidden="true">${SVGI('i-billete')}</span><span>Empresa</span></span><strong class="num">${C.emp.saldo == null ? '—' : eur(C.emp.saldo)}</strong><small>Efectivo de la empresa · aparte</small><button type="button" class="btn2 sm" data-act="empresaEfe">Cambiar</button></div>`; })()}</div></section>
+    }).join(''); })()}</div></section>
   <section class="mt bk-movimientos"><div class="card-h"><div><h2>Movimientos por día</h2><div class="sub">${esc(bancoFiltro === 'todos' ? 'Todas tus cuentas' : bancoFiltro)} · ${esc(mesLabel(cuentasMes))} · ${L.length} ${L.length === 1 ? 'movimiento' : 'movimientos'}</div></div></div>${filtros}<div class="mov-lista">${lista}</div>
     <details class="plegado bk-mas-dias"><summary>Resumen del mes</summary>${flujoCuentasHTML(M, AH)}</details>
   </section>
