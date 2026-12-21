@@ -8,7 +8,7 @@ import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos } from './datos.js';
 import { esDebo } from '../comun/prestamos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=53';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=54';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
