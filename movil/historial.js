@@ -78,7 +78,7 @@ function diasHistorial(L, amb) {
     if (!dias.has(f)) dias.set(f, []);
     dias.get(f).push(x);
   }
-  return `<div class="hz-empresa-dias" id="hz-lista-${amb}">${[...dias].map(([f, lista]) => `<section class="hz-empresa-dia">
+  return `<div class="hz-empresa-dias">${[...dias].map(([f, lista]) => `<section class="hz-empresa-dia">
     <h3 class="hz-fecha">${f ? `<time datetime="${esc(f)}">${esc(fechaDM(f))}</time>` : 'Sin fecha registrada'}</h3>
     <ul class="hz-empresa-movs">${lista.map((x) => {
       const tipo = x.no ? 'banco' : x.imp < 0 ? 'gasto' : x.imp > 0 ? 'ingreso' : 'neutro';
@@ -117,8 +117,7 @@ export function guardarCierre() {
 
 function listaLarga(clave, L, max, render) {
   const abierta = E.largas.has(clave), id = 'hz-larga-' + clave;
-  const vistas = abierta ? L : L.slice(0, max);
-  return `<div id="${id}">${render(vistas)}</div>${L.length > max ? `<button type="button" class="hz-mas" data-hzlarga="${clave}" aria-expanded="${abierta}" aria-controls="${id}">${abierta ? 'Ver menos' : `Ver más (${L.length - max})`}</button>` : ''}`;
+  return `<div>${render(L.slice(0, max))}</div>${L.length > max ? `<button type="button" class="hz-mas" data-hzlarga="${clave}" aria-expanded="${abierta}" aria-controls="${id}"><span>${abierta ? 'Ver menos' : `Ver más (${L.length - max})`}</span><span class="hz-chev" aria-hidden="true"></span></button><div id="${id}"${abierta ? ' class="hz-extra"' : ' hidden'}>${abierta ? render(L.slice(max)) : ''}</div>` : ''}`;
 }
 function resumen(lista, m) {
   // (12-12, Luis) en el mes actual «Te queda» es lo que HAY en ahorros y cuentas; lo que entró y aún no está
@@ -175,10 +174,10 @@ export function finanzasHTML(m) {
 export function historialHTML(amb, m, conMes = false) {
   if (!N.ok) return '';
   const L = lineas(m).filter((x) => x.amb === amb), orden = [...L].sort((a, b) => (b.f || '').localeCompare(a.f || ''));
-  const todo = !!E.todo[amb], ver = todo ? orden : orden.slice(0, 8);
+  const todo = !!E.todo[amb], ver = orden.slice(0, 8);
   return `<section class="hz hz-caja hz-historial" id="hz-${amb}"><h2>${amb === 'empresa' ? 'Historial de la empresa' : 'Tu historial'}</h2>${conMes ? flechas(m) : `<p class="hz-sub">${esc(mesLabel(m))}</p>`}
   ${par(total(L, 1), total(L, -1))}${ver.length ? diasHistorial(ver, amb) : '<div class="vacio">Sin movimientos este mes.</div>'}
-  ${orden.length > 8 ? `<button type="button" class="hz-mas" data-hztodo="${amb}" aria-expanded="${todo}" aria-controls="hz-lista-${amb}">${todo ? 'Ver menos' : `Ver todo (${orden.length})`}</button>` : ''}</section>`;
+  ${orden.length > 8 ? `<button type="button" class="hz-mas" data-hztodo="${amb}" aria-expanded="${todo}" aria-controls="hz-lista-${amb}"><span>${todo ? 'Ver menos' : `Ver más (${orden.length - 8})`}</span><span class="hz-chev" aria-hidden="true"></span></button><div id="hz-lista-${amb}"${todo ? ' class="hz-extra"' : ' hidden'}>${todo ? diasHistorial(orden.slice(8), amb) : ''}</div>` : ''}</section>`;
 }
 
 export function iniciarHistorial(pintar) {
@@ -191,6 +190,12 @@ export function iniciarHistorial(pintar) {
     else if (atributo === 'data-hzver') E.ver = E.ver === valor ? '' : valor;
     else E.todo[valor] = !E.todo[valor];
     pintar();
-    document.querySelector(`[${atributo}="${CSS.escape(valor)}"]`)?.focus({ preventScroll: true });
+    const actual = document.querySelector(`[${atributo}="${CSS.escape(valor)}"]`);
+    actual?.focus({ preventScroll: true });
+    if (actual?.getAttribute('aria-expanded') === 'true') {
+      const detalle = document.getElementById(actual.getAttribute('aria-controls'));
+      const destino = detalle?.firstElementChild;
+      if (destino) destino.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    }
   });
 }

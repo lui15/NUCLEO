@@ -8,7 +8,7 @@ import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos } from './datos.js';
 import { esDebo } from '../comun/prestamos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=49';
+import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=53';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -472,6 +472,52 @@ function tarjeta(i) {
     <div class="ag-acciones"><button type="button" class="lnk" data-abrir="${esc(i.k)}" aria-expanded="${ab}">${ab ? 'Cerrar detalle' : i.tipo === 'inf' ? 'Leer informe' : 'Ver detalle'}</button>${acc ? `<div class="ag-decision">${acc}</div>` : ''}</div>
   </article>`;
 }
+const campFecha = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Madrid', year:'numeric', month:'2-digit', day:'2-digit' });
+const campHora = new Intl.DateTimeFormat('es-ES', { timeZone:'Europe/Madrid', hour:'2-digit', minute:'2-digit' });
+let campAbierta = '';
+function origenCampana(n) {
+  const tipo = String(n.type || '').toLowerCase(), web = String(n.data?.web || n.data?.source || '').toLowerCase();
+  if (/resumen|agenda_diaria/.test(tipo)) return ['Agenda de hoy', 'calendario', '#7cccf9', '#calendario','Ver agenda'];
+  if (/solicitud|request|lead/.test(tipo)) return [WEB_OPP[web] || (web === 'obralocalmadrid' ? 'ObraLocal Madrid' : 'Solicitudes'), 'bell', web === 'armamuebles' ? '#ffd178' : web.startsWith('obralocal') ? '#ff898e' : '#7cccf9', '#solicitudes','Ver solicitudes'];
+  if (/^job|trabajo/.test(tipo)) return ['Trabajos', 'trabajos', '#c2a5ff', '#trabajos','Ver trabajos'];
+  if (/banco|nomina|pago|payment/.test(tipo)) return ['Finanzas', 'dinero', '#75dfb1', '#finanzas','Ver finanzas'];
+  if (/agenda|evento/.test(tipo)) return ['Calendario', 'calendario', '#7cccf9', '#calendario','Ver calendario'];
+  if (/nota|recordatorio/.test(tipo)) return ['Notas', 'nota', '#ffd178', '#notas','Ver notas'];
+  if (/agente|informe|tarea|propuesta/.test(tipo)) return ['Agentes', 'agentes', '#ffad87', '#avisos','Ver agentes'];
+  return ['Núcleo', 'bell', '#a8bbfb', '', ''];
+}
+function vNotificaciones() {
+  const hoy = campFecha.format(new Date()), elDia = new Date(hoy + 'T12:00:00Z');
+  elDia.setUTCDate(elDia.getUTCDate() - ((elDia.getUTCDay() + 6) % 7));
+  const lunes = campFecha.format(elDia);
+  const grupos = [['Hoy', []], ['Esta semana', []], ['Anteriores', []]];
+  const numero = D.campana.filter((n) => !n.read_at).length;
+  for (const n of D.campana) {
+    const fecha = new Date(n.created_at || ''); const dia = Number.isFinite(+fecha) ? campFecha.format(fecha) : '';
+    grupos[dia === hoy ? 0 : dia >= lunes && dia < hoy ? 1 : 2][1].push({n, fecha, dia});
+  }
+  const fila = ({n, fecha, dia}) => {
+    const [origen, ico, color, ruta, accion] = origenCampana(n);
+    const id = typeof n.data?.id === 'string' && /^[a-f0-9-]{36}$/i.test(n.data.id) ? n.data.id : '';
+    const destino = (ruta === '#trabajos' && id) ? ruta + '?job=' + id + '&desde=inicio' : ruta;
+    const resumen = n.body ? '<span class="camp-vista-previa">' + esc(n.body) + '</span>' : '';
+    return '<details class="camp-fila' + (n.read_at ? '' : ' camp-nueva') + '" data-camp-id="' + esc(n.id) + '"' + (campAbierta === n.id ? ' open' : '') + '>'
+      + '<summary><span class="camp-icono" style="--origen:' + color + '" aria-hidden="true">' + IC(ico) + '</span>'
+      + '<span class="camp-texto"><span class="camp-meta">' + esc(origen) + (dia ? ' · ' + esc(dia === hoy ? campHora.format(fecha) : fechaCorta(n.created_at)) : '') + '</span>'
+      + '<b>' + esc(n.title || 'Aviso de Núcleo') + '</b>' + resumen + '</span><span class="camp-punto" aria-label="' + (n.read_at ? 'Leído' : 'Sin leer') + '"></span></summary>'
+      + '<div class="camp-detalle">' + (n.body ? '<p>' + esc(n.body) + '</p>' : '') + (destino ? '<a href="' + esc(destino) + '">' + esc(accion) + '</a>' : '') + '</div></details>';
+  };
+  const listas = grupos.map(([titulo, items]) => items.length ? '<section class="camp-grupo"><h2>' + titulo + '</h2><div class="camp-lista">' + items.map(fila).join('') + '</div></section>' : '').join('');
+  return '<section class="pag camp-bandeja" aria-label="Notificaciones"><header class="camp-portada"><h1>Notificaciones</h1>'
+    + '<span class="camp-cuenta" aria-label="' + numero + ' sin leer"' + (numero ? '' : ' hidden') + '>' + numero + '</span></header>'
+    + (listas || '<p class="camp-vacio">' + (D.campError ? 'No se pudieron cargar las notificaciones.' : D.cargado ? 'No tienes notificaciones.' : 'Cargando notificaciones…') + '</p>') + '</section>';
+}
+document.addEventListener('click', (e) => {
+  const d = e.target.closest?.('[data-camp-id] > summary')?.parentElement;
+  if (!d) return;
+  campAbierta = d.open ? '' : d.dataset.campId;
+  if (!d.open && d.classList.contains('camp-nueva')) marcarCampana([d.dataset.campId]);
+});
 function vAvisos() {
   const T = bandejaAgentes(datosAg()), vivos = T.filter((i) => i.estado !== 'hecho'), hechos = T.filter((i) => i.estado === 'hecho').sort((a,b) => String(b.fecha).localeCompare(String(a.fecha)));
   const L = vivos.filter((i) => enFiltro(agF, i)).sort(ordenAg);
@@ -489,12 +535,19 @@ function vAvisos() {
 // Campana: los avisos con data.id se quitan al abrir su elemento; los viejos (sin id), al entrar en Avisos.
 function marcarCampana(ids) {
   if (!ids.length) return;
-  sb.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => { if (!error) { const ya = new Date().toISOString(); D.campana.forEach((a) => { if (ids.includes(a.id)) a.read_at = ya; }); } });
+  sb.rpc('mark_notifications_read', { p_ids: ids }).then(({ error }) => { if (!error) { const ya = new Date().toISOString(); D.campana.forEach((a) => { if (ids.includes(a.id)) a.read_at = ya; });
+    if (view === 'notificaciones') {
+      document.querySelectorAll('[data-camp-id]').forEach((d) => {
+        if (ids.includes(d.dataset.campId)) { d.classList.remove('camp-nueva'); d.querySelector('.camp-punto')?.setAttribute('aria-label', 'Leído'); }
+      });
+      const cuenta = document.querySelector('.camp-cuenta'), total = D.campana.filter((n) => !n.read_at).length;
+      if (cuenta) { cuenta.textContent = total; cuenta.hidden = !total; cuenta.setAttribute('aria-label', total + ' sin leer'); }
+      globoAv();
+    }
+    WIDGET?.actualizar?.().catch(() => {}); } });
 }
 // Lo que ya has visto deja de estar pendiente (Luis, 9-12): al abrir la app, la campana; al entrar en Agentes, avisos, informes y respuestas
-const leerCampana = () => { const ids = D.campana.filter((a) => !a.read_at).map((a) => a.id); if (ids.length) { marcarCampana(ids); setTimeout(() => WIDGET?.actualizar?.().catch(() => {}), 1500); } };
 function leerCampanaPagina() {
-  leerCampana();
   localStorage.setItem('ag-vistos', JSON.stringify([...new Set([...VISTOS(), ...pendientesAgentes(datosAg()).map((i) => i.k)])].slice(-400)));
   const por = {};
   for (const i of bandejaAgentes(datosAg())) if (i.estado === 'nuevo' && ['av', 'urg', 'inf', 'resp'].includes(i.tipo) && i.ids?.length) (por[i.tabla] ||= []).push(...i.ids);
@@ -683,7 +736,7 @@ const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.
 let marco = null, panelAl = 0, marcoDia = '', fichaPadre = null, rutaAnterior = 'inicio';
 function panelURL(hash) {
   const u = new URL(URL_PANEL, location.href);
-  u.searchParams.set('ui', '181');
+  u.searchParams.set('ui', '182');
   u.searchParams.set('enapp', '1'); u.hash = hash;
   return u.href;
 }
@@ -729,7 +782,7 @@ addEventListener('message', (e) => {
     if (h !== location.hash) location.hash = h;
   }
 });
-const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
+const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notificaciones: [vNotificaciones, 'NOTIFICACIONES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
 let pintada = '', secc = '';
 function pintar() {
   const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view];
@@ -748,10 +801,10 @@ function pintar() {
 // Cabecera y barra de abajo, con sus globos
 const cap1 = (t) => t[0] + t.slice(1).toLowerCase();
 const ICO_S = { 'empresa-dinero': 'empresa', finanzas: 'dinero' };
-const ICO_V = { finanzas: 'dinero', hablar: 'nova', avisos: 'agentes', notas: 'nota' };
+const ICO_V = { finanzas: 'dinero', hablar: 'nova', avisos: 'agentes', notificaciones: 'bell', notas: 'nota' };
 function globoAv() {
-  const av = pendientes(), globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
-  $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(view === 'panel' ? ICO_S[secc] || secc : ICO_V[view] || view)}</span><span class="cab-tit">${view === 'panel' ? SECC[secc] : VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#avisos" aria-label="Avisos de los agentes: ${av}">${IC('bell')}${globo(av)}</a>`;
+  const av = D.campana.filter((n) => !n.read_at).length, globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
+  $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(view === 'panel' ? ICO_S[secc] || secc : ICO_V[view] || view)}</span><span class="cab-tit">${view === 'panel' ? SECC[secc] : VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#notificaciones" aria-label="Notificaciones sin leer: ${av}">${IC('bell')}${globo(av)}</a>`;
   const b = PANTALLAS[view] && view !== 'finanzas' ? view : 'mas';
   $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'MI DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
 }
@@ -796,11 +849,11 @@ async function cargarAvisos() {
     sb.from('tareas').select('id,titulo,respuesta,hecha_at,updated_at').eq('estado', 'hecha').gte('updated_at', hace7).order('updated_at', { ascending: false }).limit(10),
     sb.from('cos_avisos').select('id,agente,titulo,texto,nivel,fuente,leido,archivado,created_at').order('created_at', { ascending: false }).limit(150),
     sb.from('cos_encargos').select('id,agente,titulo,texto,origen,estado,respuesta,leido,padre_id,cerrada,created_at,updated_at,terminado_at').order('created_at', { ascending: false }).limit(150),
-    sb.from('notifications').select('id,data,read_at').is('read_at', null).order('created_at', { ascending: false }).limit(100),
+    sb.from('notifications').select('id,type,title,body,data,read_at,created_at').order('created_at', { ascending: false }).limit(100),
   ]);
   if (i.error || o.error || n.error || t.error) { if (view === 'avisos' && !D.cargado) toast('No he podido cargar los avisos. Revisa internet.', true); return; }
-  D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data; D.avisos = a.error ? [] : a.data; D.encargos = e.error ? [] : e.data; D.campana = c.error ? [] : c.data; D.cargado = true;
-  if (view === 'avisos') leerCampanaPagina(); else if (document.visibilityState === 'visible') leerCampana();
+  D.informes = i.data; D.opps = o.data; D.notas = n.data; D.tareas = t.data; D.avisos = a.error ? [] : a.data; D.encargos = e.error ? [] : e.data; D.campError = !!c.error; if (!c.error) D.campana = c.data || []; D.cargado = true;
+  if (view === 'avisos') leerCampanaPagina();
   if (view !== 'hablar' && !document.activeElement?.closest?.('#fNota')) pintar(); else globoAv();
 }
 

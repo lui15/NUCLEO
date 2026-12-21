@@ -113,9 +113,9 @@ async function cargarNominas() {
 }
 async function cargarTramo() {
   const [p, j, jp, e, t] = await Promise.all([
-    tramo.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at,salary_type,salary_rate,hire_date'),
-    tramo.from('jobs').select('id,job_type,client_name,client_phone,pickup_point,dropoff_point,work_point,job_date,start_time,status,price_type,price_amount,closed_price,total_cost,encargado_id,details,created_at').order('job_date', { ascending: false }),
-    tramo.from('job_participants').select('job_id,employee_id,hours_or_days,amount_earned'),
+    tramo.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at,salary_type,salary_rate,payment_method,hire_date'),
+    tramo.from('jobs').select('id,job_type,client_name,client_phone,pickup_point,dropoff_point,work_point,job_date,start_time,status,price_type,price_amount,closed_price,total_cost,encargado_id,details,duration_unit,duration_value,created_at').order('job_date', { ascending: false }),
+    tramo.from('job_participants').select('job_id,employee_id,hours_or_days,amount_earned,day_rate,full_time'),
     tramo.from('expenses').select('id,expense_type,description,amount,expense_date').order('expense_date', { ascending: false }),
     tramo.from('tareas').select('id,asignada_a,titulo,detalle,fecha_limite,prioridad,estado,respuesta,hecha_at,created_at').neq('estado', 'cancelada').order('created_at', { ascending: false }).limit(60),
   ]);
@@ -1110,9 +1110,129 @@ function equipoCardsHTML(act) {
       <div class="an-chips eq-chips"><span><b class="num">${finMes.length}</b>trabajos ${esc(mesCorto(m))}</span><span><b class="num">${r2(horasMes)}</b>horas ${esc(mesCorto(m))}</span><span><b class="num">${fijo ? 'Fijo' : eur(r2(ganadoMes))}</b>ganado ${esc(mesCorto(m))}</span><span><b class="num">${eur(s?.advances_this_month || 0)}</b>adelantos</span></div>
       <div class="xs mut" style="margin-top:8px">${fin.length} trabajos hechos en total${proximos ? ` · ${proximos} por hacer` : ''}</div>
       ${ult.length ? `<div class="eq-pagos">${ult.map((x) => `<div class="xs"><span>${esc(fecha(x.settlement_date))} · ${x.kind === 'adelanto' ? 'Adelanto' : x.kind === 'salario' ? 'Sueldo' : 'Pago'}${x.note ? ' · ' + esc(x.note) : ''}</span><b class="num">${eur(x.amount)}</b></div>`).join('')}</div>` : ''}
-      <div class="row" style="margin-top:12px"><button class="btn2 sm" data-adelanto="${esc(p.id)}"${s && s.pending > 0 ? '' : ' disabled title="No tiene nada pendiente"'}>💶 Adelantar</button></div>
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn2 sm" data-eqtrab="${esc(p.id)}">🧾 Horas por trabajo</button><button class="btn2 sm" data-adelanto="${esc(p.id)}"${s && s.pending > 0 ? '' : ' disabled title="No tiene nada pendiente"'}>💶 Adelantar</button></div>
     </section>`; };
   return `<h3 class="an-sec" style="margin-top:6px">Tu equipo · lo que se le debe a cada uno</h3><div class="eq-grid">${gente.map(tarjeta).join('')}</div>`;
+}
+// (21-12, Luis) Ficha de un trabajador: cada trabajo en el que estuvo, con horas o días, cuánto se le pagó la hora/día y el total.
+// Precio: el que puso el admin al cerrar (day_rate) o, si no, lo ganado ÷ horas. Si cobra sueldo fijo y no ganó nada aparte, se dice así (no se inventa precio).
+// (21-12, Luis) Cada trabajo es una tarjeta (cabe en el móvil) con «✏️ Editar»: se corrige con la función de Tramo corregir_trabajo,
+// la misma que usa Tramo para corregir un trabajo cerrado. Ella recalcula lo ganado, ajusta lo que se le debe, avisa al trabajador
+// y deja el antes y el después en el registro de Tramo (audit_log). Solo trabajos ya cerrados (finalizado).
+function trabajosEmpleado(id) {
+  const p = D.profiles.find((x) => x.id === id);
+  if (!p) return;
+  const admin = D.me?.role === 'admin';
+  const s = D.nom?.[id], fijo = s ? s.mode === 'fijo' : (p.payment_method === 'fijo' || p.salary_type === 'mes');
+  const jobs = new Map(D.jobs.map((j) => [j.id, j]));
+  const filas = D.parts.filter((x) => x.employee_id === id).map((x) => ({ x, j: jobs.get(x.job_id) }))
+    .filter((r) => r.j && r.j.status !== 'cancelado')
+    .sort((a, b) => (b.j.job_date || '').localeCompare(a.j.job_date || ''));
+  const uniTxt = (dias, q) => (dias ? (q === 1 ? 'día' : 'días') : (q === 1 ? 'hora' : 'horas'));
+  const precioDe = (x) => { const q = n(x.hours_or_days), gan = n(x.amount_earned); return x.day_rate != null ? n(x.day_rate) : gan > 0 && q > 0 ? gan / q : null; };
+  const tarjeta = ({ x, j }) => {
+    const dias = j.duration_unit === 'dias', q = n(x.hours_or_days), cerrado = j.status === 'finalizado', gan = n(x.amount_earned);
+    const precio = precioDe(x);
+    const pTxt = !cerrado ? '<span class="mut">sin cerrar</span>' : precio != null ? `${eur(r2(precio))}/${dias ? 'día' : 'h'}` : fijo ? '<span class="mut">sueldo fijo</span>' : '<span class="mut">sin precio</span>';
+    const tTxt = !cerrado ? '<span class="mut">—</span>' : gan > 0 ? eur(r2(gan)) : fijo ? '<span class="mut">en su sueldo</span>' : eur(0);
+    return `<div class="ht" data-htjob="${esc(j.id)}">
+      <div class="ht-h"><div style="min-width:0"><b>${esc(j.client_name || 'Sin nombre')}</b><div class="xs mut">${esc(fecha(j.job_date))} · ${esc(TIPO[j.job_type] || j.job_type || '')}${x.full_time === false ? ' · parte del trabajo' : ''}</div></div>${admin && cerrado ? `<button type="button" class="btn2 sm" data-htedit="${esc(j.id)}">✏️ Editar</button>` : ''}</div>
+      <div class="ht-d"><div><span class="xs mut">Trabajó</span><b class="num">${q ? `${r2(q)} ${uniTxt(dias, q)}` : '—'}</b></div><div><span class="xs mut">Precio</span><b class="num">${pTxt}</b></div><div><span class="xs mut">Total</span><b class="num">${tTxt}</b></div></div>
+      <div class="ht-f" hidden></div>
+    </div>`;
+  };
+  const cerr = filas.filter((r) => r.j.status === 'finalizado');
+  const horas = r2(cerr.filter((r) => r.j.duration_unit !== 'dias').reduce((a, r) => a + n(r.x.hours_or_days), 0));
+  const dias = r2(cerr.filter((r) => r.j.duration_unit === 'dias').reduce((a, r) => a + n(r.x.hours_or_days), 0));
+  const total = r2(cerr.reduce((a, r) => a + n(r.x.amount_earned), 0));
+  // agrupado por mes, el más reciente arriba
+  const meses = [...new Set(filas.map((r) => (r.j.job_date || '').slice(0, 7)))];
+  const cuerpo = meses.map((mm) => {
+    const del = filas.filter((r) => (r.j.job_date || '').startsWith(mm)), c = del.filter((r) => r.j.status === 'finalizado');
+    const g = r2(c.reduce((a, r) => a + n(r.x.amount_earned), 0));
+    return `<div class="xs mut ht-mes"><b>${esc(mm ? mesLabel(mm) : 'Sin fecha')}</b> · ${c.length} cerrado${c.length === 1 ? '' : 's'}${g > 0 ? ` · ganado ${eur(g)}` : ''}</div>${del.map(tarjeta).join('')}`;
+  }).join('');
+  abrirModal(`<h2>🧾 ${esc(p.full_name)} · horas por trabajo</h2>
+  <p class="sm mut">${esc(sueldoTxt(p))}${fijo ? '. Cobra sueldo fijo: sus trabajos van dentro del sueldo salvo que se le pagara algo aparte.' : '.'}</p>
+  <div class="an-chips eq-chips" style="margin:10px 0"><span><b class="num">${cerr.length}</b>${cerr.length === 1 ? 'trabajo cerrado' : 'trabajos cerrados'}</span>${horas || !dias ? `<span><b class="num">${horas}</b>${horas === 1 ? 'hora' : 'horas'}</span>` : ''}${dias ? `<span><b class="num">${dias}</b>${dias === 1 ? 'día' : 'días'}</span>` : ''}<span><b class="num">${fijo && !total ? 'Fijo' : eur(total)}</b>ganado en trabajos</span></div>
+  ${filas.length ? `<div class="ht-lista" id="htLista">${cuerpo}</div>` : '<div class="empty">Todavía no ha estado en ningún trabajo.</div>'}
+  <p class="xs mut" style="margin-top:10px">Horas o días según como se cerró cada trabajo en Tramo. «Parte del trabajo»: no estuvo todo el tiempo.${admin ? ' Al guardar un cambio, Tramo recalcula lo que se le debe, le avisa y guarda lo que había antes.' : ''}</p>`);
+  const lista = $('htLista');
+  if (!lista || !admin) return;
+  lista.addEventListener('click', (e) => {
+    const ed = e.target.closest('[data-htedit]');
+    if (ed) return abrirEdicionHoras(lista, id, ed.dataset.htedit, fijo);
+    const no = e.target.closest('[data-htno]');
+    if (no) { const t = no.closest('.ht'); t.classList.remove('abierta'); t.querySelector('.ht-f').hidden = true; t.querySelector('.ht-f').innerHTML = ''; t.querySelector('[data-htedit]').hidden = false; }
+  });
+}
+// Lo que hay que mandar a corregir_trabajo para cambiar solo a un trabajador (los demás del trabajo se mandan tal cual estaban,
+// porque la función quita del trabajo a quien no vaya en la lista). Separada y sin acceso a la red para poder probarla.
+function datosCorreccion(job, parts, empId, nuevo) {
+  const otros = parts.filter((x) => x.job_id === job.id && x.employee_id !== empId);
+  const precioViejo = (x) => (x.day_rate != null ? n(x.day_rate) : n(x.amount_earned) > 0 && n(x.hours_or_days) > 0 ? r2(n(x.amount_earned) / n(x.hours_or_days)) : null);
+  const lista = [
+    ...otros.map((x) => ({ employee_id: x.employee_id, hours_or_days: n(x.hours_or_days), day_rate: precioViejo(x) })),
+    { employee_id: empId, hours_or_days: r2(nuevo.cantidad), day_rate: nuevo.precio != null ? r2(nuevo.precio) : null },
+  ];
+  const maxQ = Math.max(...lista.map((x) => x.hours_or_days));
+  // si trabajó solo, la duración del trabajo es la suya; si no, la mayor entre la que tenía y la de cada uno
+  const valor = otros.length ? Math.max(n(job.duration_value), maxQ) : r2(nuevo.cantidad);
+  const cobrado = job.closed_price != null ? n(job.closed_price) : job.total_cost != null ? n(job.total_cost) : null;
+  return { p_job: job.id, p_unit: nuevo.unidad, p_value: r2(valor), p_participants: lista, p_total_cost: cobrado, p_note: nuevo.nota || null };
+}
+function abrirEdicionHoras(lista, empId, jobId, fijo) {
+  const t = lista.querySelector(`.ht[data-htjob="${CSS.escape(jobId)}"]`);
+  const j = D.jobs.find((x) => x.id === jobId), x = D.parts.find((r) => r.job_id === jobId && r.employee_id === empId), p = D.profiles.find((r) => r.id === empId);
+  if (!t || !j || !x || !p) return;
+  lista.querySelectorAll('.ht.abierta [data-htno]').forEach((b) => b.click());
+  const solo = !D.parts.some((r) => r.job_id === jobId && r.employee_id !== empId);
+  const q0 = n(x.hours_or_days), u0 = j.duration_unit === 'dias' ? 'dias' : 'horas', gan0 = n(x.amount_earned);
+  const pr0 = x.day_rate != null ? n(x.day_rate) : gan0 > 0 && q0 > 0 ? r2(gan0 / q0) : null;
+  // por horas y con precio por hora en su ficha, Tramo usa siempre el de la ficha (no se puede poner otro)
+  const auto = (u) => !fijo && u === 'horas' && p.salary_type === 'hora' && n(p.salary_rate) > 0;
+  const antes = `${r2(q0)} ${u0 === 'dias' ? (q0 === 1 ? 'día' : 'días') : (q0 === 1 ? 'hora' : 'horas')}${fijo ? ' · sueldo fijo' : pr0 != null ? ` × ${eur(pr0)}/${u0 === 'dias' ? 'día' : 'h'} = ${eur(r2(gan0))}` : ` · ${eur(r2(gan0))}`}`;
+  const f = t.querySelector('.ht-f');
+  f.innerHTML = `<div class="ht-form">
+    <label class="xs">Cuánto trabajó<div class="ht-q"><input type="number" inputmode="decimal" min="0.25" step="0.25" value="${esc(r2(q0))}" data-k="q"><select data-k="u"${solo ? '' : ' disabled title="En este trabajo hubo más gente: la unidad es la misma para todos"'}><option value="horas"${u0 === 'horas' ? ' selected' : ''}>horas</option><option value="dias"${u0 === 'dias' ? ' selected' : ''}>días</option></select></div></label>
+    <label class="xs"><span data-k="pl">Precio por hora (€)</span><input type="number" inputmode="decimal" min="0" step="0.5" value="${esc(pr0 != null ? r2(pr0) : '')}" data-k="p"></label>
+    <div class="ht-tot"><span class="xs mut">Total</span><b class="num" data-k="t">—</b></div>
+    <div class="xs mut" data-k="ay"></div>
+    <div class="xs mut">Antes: ${esc(antes)}</div>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn2 sm" data-htno>Cancelar</button><button type="button" class="btn sm" data-k="ok">Guardar</button></div>
+  </div>`;
+  f.hidden = false; t.classList.add('abierta'); t.querySelector('[data-htedit]').hidden = true;
+  const el = (k) => f.querySelector(`[data-k="${k}"]`);
+  const leer = () => ({ cantidad: Number(el('q').value), unidad: el('u').value, precio: el('p').value === '' ? null : Number(el('p').value) });
+  const pintar = () => {
+    const v = leer(), dias = v.unidad === 'dias', a = auto(v.unidad);
+    el('pl').textContent = `Precio por ${dias ? 'día' : 'hora'} (€)`;
+    if (a && el('p').dataset.auto !== '1') { el('p').value = r2(p.salary_rate); el('p').dataset.auto = '1'; }
+    if (!a) el('p').dataset.auto = '';
+    el('p').disabled = fijo || a;
+    el('ay').textContent = fijo ? 'Cobra sueldo fijo: solo se cambian las horas, no se le paga aparte.' : a ? `Por horas, Tramo le paga el precio de su ficha (${eur(n(p.salary_rate))}/h).` : !solo ? 'En este trabajo hubo más gente: a ellos no se les toca.' : '';
+    const ok = v.cantidad > 0 && (fijo || (v.precio != null && v.precio > 0));
+    el('t').textContent = !(v.cantidad > 0) ? '—' : fijo ? 'en su sueldo' : v.precio > 0 ? eur(r2(v.cantidad * v.precio)) : 'falta el precio';
+    el('ok').disabled = !ok;
+  };
+  f.addEventListener('input', pintar);
+  pintar();
+  el('q').focus();
+  el('ok').onclick = async () => {
+    const v = leer();
+    if (!(v.cantidad > 0)) return toast('Pon cuánto trabajó.', true);
+    if (!fijo && !(v.precio > 0)) return toast('Pon el precio.', true);
+    const dias = v.unidad === 'dias', ahora = `${r2(v.cantidad)} ${dias ? 'días' : 'horas'}${fijo ? '' : ` × ${eur(v.precio)}/${dias ? 'día' : 'h'} = ${eur(r2(v.cantidad * v.precio))}`}`;
+    const body = datosCorreccion(j, D.parts, empId, { ...v, precio: fijo || auto(v.unidad) ? null : v.precio, nota: `Corregido desde Núcleo (${p.full_name}). Antes: ${antes}. Ahora: ${ahora}.` });
+    if (body.p_total_cost == null) return toast('Este trabajo no tiene puesto lo que se cobró al cliente: corrígelo en Tramo.', true);
+    el('ok').disabled = true; el('ok').textContent = 'Guardando…';
+    const { error } = await tramo.rpc('corregir_trabajo', body);
+    if (error) { el('ok').disabled = false; el('ok').textContent = 'Guardar'; return toast('No se pudo guardar: ' + errMsg(error), true); }
+    toast(`Guardado: ${p.full_name.split(' ')[0]}, ${ahora}. Tramo guarda lo que había antes.`);
+    try { await cargarTramo(); } catch { /* se verá al actualizar */ }
+    render();
+    trabajosEmpleado(empId);
+  };
 }
 function formAdelanto(id) {
   const p = D.profiles.find((x) => x.id === id), s = D.nom?.[id];
@@ -2061,7 +2181,9 @@ function cuentasDatos() {
   const A = (D.fin?.ok ? D.fin.movs : []).filter((x) => x.tipo === 'ahorro'), sumA = (ret, m) => r2(A.filter((x) => (x.sub === 'Retiro') === ret && (!m || x.mes === m)).reduce((a, x) => a + n(x.monto), 0));
   const aho = { k: 'Ahorro', saldo: A.length ? r2(sumA(false) - sumA(true)) : null, ent: sumA(false, MES_ACT), sal: sumA(true, MES_ACT), sinDatos: !A.length };
   const total = r2(L.reduce((a, c) => a + (c.saldo || 0), 0) + (efe.saldo || 0) + (aho.saldo || 0));
-  return { L, efe, aho, total, hay: [...L, efe, aho].some((c) => c.saldo !== null) };
+  // (15-12, Luis) Empresa: efectivo de la empresa (mudanzas, montajes). Va aparte: no suma a lo tuyo ni al disponible
+  const ee = D.fin?.config?.efectivo_empresa, emp = { k: 'Empresa', saldo: ee === null || ee === undefined ? null : r2(n(ee)), sinDatos: ee === null || ee === undefined };
+  return { L, efe, aho, emp, total, hay: [...L, efe, aho].some((c) => c.saldo !== null) };
 }
 // Movimientos del efectivo con signo: + entra en mano, − sale de la mano
 function efectivoMovs() {
@@ -2074,12 +2196,12 @@ function efectivoMovs() {
   return L.sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 function tarjetaCuenta(c, { baja = false, filtro = false } = {}) {
-  const clase = c.k === 'Efectivo' ? 'efe2' : c.k === 'Ahorro' ? 'aho' : CTA[c.k][0], mesC = mesCorto(MES_ACT);
-  const cab = `<div class="fila"><span class="banco">${c.k}</span>${c.k === 'Ahorro' ? '<span aria-hidden="true" style="font-size:24px;line-height:1">🐷</span>' : c.k === 'Efectivo' ? SVGI('i-billete', 'i billete') : '<span class="chip-tarjeta" aria-hidden="true"></span>'}</div>`;
-  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Ahorro' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes apartado') : c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : c.k === 'BBVA' ? 'Según lo que apuntes' : 'Sin extractos aún'}</small></div>`;
+  const clase = c.k === 'Efectivo' ? 'efe2' : c.k === 'Ahorro' ? 'aho' : c.k === 'Empresa' ? 'emp' : CTA[c.k][0], mesC = mesCorto(MES_ACT);
+  const cab = `<div class="fila"><span class="banco">${c.k}</span>${c.k === 'Ahorro' ? '<span aria-hidden="true" style="font-size:24px;line-height:1">🐷</span>' : c.k === 'Efectivo' || c.k === 'Empresa' ? SVGI('i-billete', 'i billete') : '<span class="chip-tarjeta" aria-hidden="true"></span>'}</div>`;
+  const saldo = `<div class="saldo">${c.saldo === null ? '—' : eur(c.saldo)}<small>${c.k === 'Empresa' ? 'Efectivo de la empresa · no cuenta en lo tuyo' : c.k === 'Ahorro' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes apartado') : c.k === 'Efectivo' ? (c.sinDatos ? 'Sin datos todavía' : 'Lo que tienes en mano') : c.desde ? `${baja ? 'Extracto' : 'Según el extracto'} del ${esc(fecha(c.desde))}` : c.k === 'BBVA' ? 'Según lo que apuntes' : 'Sin extractos aún'}</small></div>`;
   // (Mi dinero v3) pie con dos cajitas alineadas, sin iconos
   const mc = mesC.toLowerCase();
-  const pie = baja || c.sinDatos ? '' : `<div class="pie-t">${c.viejo ? `<span class="extracto-viejo">Extracto de hace ${c.dias} días</span>` : ''}<div class="mes2"><div><small>Entró en ${esc(mc)}.</small><b class="num">${eur(c.ent)}</b></div><div><small>Salió en ${esc(mc)}.</small><b class="num">${eur(c.sal)}</b></div></div></div>`;
+  const pie = c.k === 'Empresa' ? `<div class="pie-t"><button type="button" class="btn2 sm" data-act="empresaEfe">Cambiar cantidad</button></div>` : baja || c.sinDatos ? '' : `<div class="pie-t">${c.viejo ? `<span class="extracto-viejo">Extracto de hace ${c.dias} días</span>` : ''}<div class="mes2"><div><small>Entró en ${esc(mc)}.</small><b class="num">${eur(c.ent)}</b></div><div><small>Salió en ${esc(mc)}.</small><b class="num">${eur(c.sal)}</b></div></div></div>`;
   const tag = filtro ? 'button' : 'article', on = filtro && bancoFiltro === c.k;
   return `<${tag} class="tarjeta ${clase}${baja ? ' baja' : ''}${on ? ' on' : ''}"${filtro ? ` data-bkf="${on ? 'todos' : c.k}" aria-pressed="${on}"` : ''} aria-label="${c.k}: ${c.saldo === null ? 'sin saldo' : eur(c.saldo)}${filtro ? '. Toca para ver solo sus movimientos' : ''}">${cab}${saldo}${pie}</${tag}>`;
 }
@@ -2092,7 +2214,7 @@ function misCuentasHTML() {
     <div class="total-c"><div><div class="xs mut">Tienes en total</div><div class="cifra num">${C.hay ? eur(C.total) : '—'}</div></div>
       <div class="barra-total" aria-hidden="true">${seg.map((c) => `<span style="flex:${c.saldo};background:var(--${colC(c.k)})"></span>`).join('')}</div>
       <div class="leyenda">${todas.map((c) => `<span><i style="background:var(--${colC(c.k)})"></i>${c.k} ${c.saldo === null ? '—' : eur(c.saldo)}</span>`).join('')}</div></div>
-    <div class="tarjetas">${todas.map((c) => tarjetaCuenta(c)).join('')}</div></section>`;
+    <div class="tarjetas">${todas.map((c) => tarjetaCuenta(c)).join('')}${tarjetaCuenta(C.emp)}</div></section>`;
 }
 // ---------- extractos (Excel/CSV de Santander e Imagin) ----------
 const BANCOS_EXT = ['Santander', 'Imagin'];
@@ -2487,7 +2609,7 @@ function vBanco() {
       const activa = bancoFiltro === c.k;
       const origen = c.k === 'Ahorro' ? (c.sinDatos ? 'Sin aportes registrados' : 'Dinero apartado') : c.desde ? 'Extracto · ' + fechaC(c.desde) : c.k === 'Efectivo' || c.k === 'BBVA' ? 'Según tus apuntes' : 'Sin extracto';
       return `<button type="button" class="bk-cuadro bk-saldo" data-color="${esc(c.k)}" data-bkf="${esc(activa ? 'todos' : c.k)}" aria-pressed="${activa}"><span class="bk-saldo-cab"><span class="bk-sello" aria-hidden="true">${c.k === 'Ahorro' ? '🐷' : SVGI(c.k === 'Efectivo' ? 'i-billete' : 'i-tarjeta')}</span><span>${esc(c.k)}</span>${activa ? '<span class="bk-check" aria-hidden="true">✓</span>' : ''}</span><strong class="num">${c.saldo == null ? '—' : eur(c.saldo)}</strong><small>${esc(origen)}</small></button>`;
-    }).join(''); })()}</div></section>
+    }).join('') + `<div class="bk-cuadro bk-saldo" data-color="Empresa"><span class="bk-saldo-cab"><span class="bk-sello" aria-hidden="true">${SVGI('i-billete')}</span><span>Empresa</span></span><strong class="num">${C.emp.saldo == null ? '—' : eur(C.emp.saldo)}</strong><small>Efectivo de la empresa · aparte</small><button type="button" class="btn2 sm" data-act="empresaEfe">Cambiar</button></div>`; })()}</div></section>
   <section class="mt bk-movimientos"><div class="card-h"><div><h2>Movimientos por día</h2><div class="sub">${esc(bancoFiltro === 'todos' ? 'Todas tus cuentas' : bancoFiltro)} · ${esc(mesLabel(cuentasMes))} · ${L.length} ${L.length === 1 ? 'movimiento' : 'movimientos'}</div></div></div>${filtros}<div class="mov-lista">${lista}</div>
     <details class="plegado bk-mas-dias"><summary>Resumen del mes</summary>${flujoCuentasHTML(M, AH)}</details>
   </section>
@@ -4102,8 +4224,8 @@ function vCalendario() {
     ${diaHechos.length ? `<h3 class="cd-sec">✓ Realizados</h3><div class="list cd-hechos">${diaHechos.map(filaDia).join('')}</div>` : ''}</section>`;
   return `${srcErr('tramo', 'central')}${head('Calendario', 'Los trabajos de Tramo, las visitas y tu agenda personal en un solo sitio')}
   <section class="cal-crear" aria-label="Crear">
-    <button class="cc-b cc-trab" data-act="nuevoTrabajoDia"><span class="cc-ic">🚚</span><span><b>Crear trabajo</b><small>Mudanza, montaje o reforma de un cliente</small></span><span class="cc-tag">Empresa</span></button>
-    <button class="cc-b cc-vis" data-act="nuevaVisita"><span class="cc-ic">📍</span><span><b>Crear visita</b><small>Ir a ver un sitio con el equipo</small></span><span class="cc-tag">Empresa</span></button>
+    <button class="cc-b cc-trab" data-act="nuevoTrabajoDia"><span class="cc-ic">🚚</span><span><b>Crear trabajo</b><small>Mudanza, montaje o reforma de un cliente</small></span></button>
+    <button class="cc-b cc-vis" data-act="nuevaVisita"><span class="cc-ic">📍</span><span><b>Crear visita</b><small>Ir a ver un sitio con el equipo</small></span></button>
     <button class="cc-b cc-ev" data-act="nuevoEvento"><span class="cc-ic">🙂</span><span><b>Evento personal</b><small>Gym, médico, recados… solo para ti</small></span><span class="cc-tag">Personal</span></button>
   </section>
   <div class="grid g4 cal-resumen">
@@ -4750,6 +4872,8 @@ document.addEventListener('click', async (e) => {
   if (ds.cmes) { if (ds.cmes === '0') { calMes = MES_ACT; calDia = HOYS; } else { calMes = shiftMes(calMes, Number(ds.cmes)); calDia = calMes === MES_ACT ? HOYS : calMes + '-01'; } return render(); }
   if (ds.cf) { calFiltro = ds.cf; return render(); }
   if (ds.bkf) { bancoFiltro = ds.bkf; movTipo = 'todo'; return render(); }
+  if (ds.act === 'empresaEfe') { const v = D.fin?.config?.efectivo_empresa; return abrirModal(`<h2>Efectivo de la empresa</h2><p class="sm mut">Lo que tienes en mano de la empresa (mudanzas, montajes…). No cuenta en tu dinero personal ni en el disponible.</p><label class="jf"><span class="jf-l">Cantidad en €</span><input id="empEfe" type="number" step="0.01" inputmode="decimal" value="${v ?? ''}"></label><div class="acciones" style="margin-top:12px"><button type="button" class="btn" data-act="empresaEfeOk">Guardar</button></div>`); }
+  if (ds.act === 'empresaEfeOk') { const v = parseFloat(String($('empEfe')?.value || '').replace(',', '.')); if (!Number.isFinite(v)) return toast('Pon una cantidad', true); cerrarModal(); return accion(async () => { const { error } = await tramo.from('fin_config').update({ efectivo_empresa: v }).eq('id', 'general'); if (error) throw error; }, `Efectivo de la empresa: ${eur(v)}`); }
   if (ds.cv) { calVista = ds.cv; return render(); }
   if (ds.cdiav) { calDia = ds.cdiav; calMes = calDia.slice(0, 7); calVista = 'dia'; return render(); }
   if (ds.cnav !== undefined) {
@@ -4760,6 +4884,7 @@ document.addEventListener('click', async (e) => {
     return render();
   }
   if (ds.adelanto) return formAdelanto(ds.adelanto);
+  if (ds.eqtrab) return trabajosEmpleado(ds.eqtrab);
   if (ds.editjob) { const j = D.jobs.find((x) => x.id === ds.editjob); if (j) formTrabajo({ ...j, start_time: hora(j.start_time) }); return; }
   if (ds.abrecierre || ds.volvertrabajo) {
     const j = D.jobs.find((x) => x.id === (ds.abrecierre || ds.volvertrabajo));
