@@ -114,6 +114,19 @@ function ocurre(ev, s) {
   if (ev.repite === 'mensual') return s.slice(8) === ev.fecha.slice(8);
   return s === ev.fecha;
 }
+// (21-12, Luis) Eventos en la pantalla principal, como los trabajos nuevos: los de hoy y mañana, y los creados en las últimas 24 h
+// (con su próxima vez, hasta 30 días). Devuelve [{ ev, dia, nuevo }].
+export function eventosAviso(ahora = new Date()) {
+  const H = hoy(), M = dAdd(H, 1), L = [];
+  for (const ev of N.eventos || []) {
+    const ant = +ahora - Date.parse(ev.created_at), nuevo = ant >= 0 && ant < 86400000;
+    let dia = null;
+    for (let i = 0; i <= (nuevo ? 30 : 1) && !dia; i++) { const s = dAdd(H, i); if (ocurre(ev, s)) dia = s; }
+    if (!dia || (dia === H && !ev.todo_el_dia && ev.hora_ini && hora(ev.hora_ini) < new Date().toTimeString().slice(0, 5))) continue;
+    if (dia === H || dia === M || nuevo) L.push({ ev, dia, nuevo });
+  }
+  return L.sort((a, b) => a.dia.localeCompare(b.dia) || hora(a.ev.hora_ini || '').localeCompare(hora(b.ev.hora_ini || '')));
+}
 export const agendaDe = (s) => [
   ...N.jobs.filter((j) => j.job_date === s && j.status !== 'cancelado').map((j) => ({ t: hora(j.start_time), j })),
   ...N.eventos.filter((e) => ocurre(e, s)).map((ev) => ({ t: ev.todo_el_dia ? '' : hora(ev.hora_ini), ev })),

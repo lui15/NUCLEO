@@ -11,6 +11,10 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Build;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -19,6 +23,7 @@ import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * (9-12) Avisos push de Núcleo por Firebase. Llegan como mensajes de datos (send-push, plataforma "nucleo")
@@ -49,27 +54,33 @@ public class NucleoFcm extends FirebaseMessagingService {
 
     /** Estilo de cada tipo: canal, color, emoji y nombre. */
     static String[] estilo(Map<String, String> d) {
-        String tipo = val(d, "type", ""), web = val(d, "web", "");
-        if (tipo.contains("solicitud")) {
+        String tipo = val(d, "type", "").toLowerCase(Locale.ROOT);
+        String web = val(d, "web", val(d, "source", "")).toLowerCase(Locale.ROOT);
+        if (tipo.contains("resumen") || tipo.contains("agenda_diaria")) return new String[]{"n_resumen", "#0F6A99", "📅", "Agenda de hoy"};
+        if (tipo.contains("solicitud") || tipo.contains("request") || tipo.contains("lead")) {
             switch (web) {
                 case "mudanzas360": return new String[]{"n_solicitudes", "#2563EB", "🚚", "Mudanzas360"};
+                case "obralocal":
                 case "obralocalmadrid": return new String[]{"n_solicitudes", "#E5484D", "🏗️", "ObraLocal Madrid"};
                 case "armamuebles": return new String[]{"n_solicitudes", "#E08A12", "🛠️", "ArmaMuebles"};
                 default: return new String[]{"n_solicitudes", "#0EA5E9", "📩", "Solicitud"};
             }
         }
         if (tipo.startsWith("job") || tipo.contains("trabajo")) return new String[]{"n_trabajos", "#7C3AED", "🧰", "Trabajos"};
-        if (tipo.contains("banco") || tipo.contains("nomina")) return new String[]{"n_dinero", "#16A34A", "💶", "Dinero"};
-        if (tipo.contains("evento") || tipo.contains("resumen")) return new String[]{"n_agenda", "#0891B2", "📅", "Agenda"};
-        if (tipo.contains("nota")) return new String[]{"n_agenda", "#CA8A04", "📝", "Notas"};
-        return new String[]{"n_agentes", "#F0600F", "✨", "Agentes"};
+        if (tipo.contains("banco") || tipo.contains("nomina") || tipo.contains("pago") || tipo.contains("payment"))
+            return new String[]{"n_dinero", "#047857", "💶", "Finanzas"};
+        if (tipo.contains("evento") || tipo.contains("agenda")) return new String[]{"n_agenda", "#0F6A99", "🗓️", "Calendario"};
+        if (tipo.contains("nota") || tipo.contains("recordatorio")) return new String[]{"n_notas", "#A16207", "📝", "Notas"};
+        if (tipo.contains("agente") || tipo.contains("informe") || tipo.contains("tarea") || tipo.contains("propuesta"))
+            return new String[]{"n_agentes", "#C2410C", "✨", "Agentes"};
+        return new String[]{"nucleo_avisos", "#475569", "🔔", "Núcleo"};
     }
 
     static void canales(Context ctx) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        String[][] c = {{"n_solicitudes", "Solicitudes nuevas"}, {"n_trabajos", "Trabajos"}, {"n_agentes", "Agentes"}, {"n_dinero", "Dinero"}, {"n_agenda", "Agenda y notas"}};
+        String[][] c = {{"n_solicitudes", "Solicitudes nuevas"}, {"n_trabajos", "Trabajos"}, {"n_agentes", "Agentes"}, {"n_dinero", "Dinero"}, {"n_agenda", "Calendario"}, {"n_notas", "Notas"}, {"n_resumen", "Agenda de hoy"}, {"nucleo_avisos", "Avisos de Núcleo"}};
         for (String[] x : c) {
             NotificationChannel ch = new NotificationChannel(x[0], x[1], NotificationManager.IMPORTANCE_HIGH);
             ch.enableVibration(true);
@@ -84,8 +95,12 @@ public class NucleoFcm extends FirebaseMessagingService {
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFF201F25);
+        c.drawRoundRect(7, 7, s - 7, s - 7, 38, 38, p);
         p.setColor(Color.parseColor(color));
-        c.drawCircle(s / 2f, s / 2f, s / 2f, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(4);
+        c.drawRoundRect(14, 14, s - 14, s - 14, 32, 32, p);
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
         t.setTextSize(s * 0.5f);
         t.setTextAlign(Paint.Align.CENTER);
@@ -109,18 +124,35 @@ public class NucleoFcm extends FirebaseMessagingService {
         canales(ctx);
         String[] e = estilo(d);
         int nid = id.hashCode();
-        String ruta = val(d, "ruta", "#avisos");
-        if (!ruta.matches("#[a-z]+(\\?[a-z0-9_=&-]+)?")) ruta = "#avisos";
+        String destino;
+        switch (e[0]) {
+            case "n_solicitudes": destino = "#solicitudes"; break;
+            case "n_trabajos": destino = "#trabajos"; break;
+            case "n_dinero": destino = "#finanzas"; break;
+            case "n_agenda": case "n_resumen": destino = "#calendario"; break;
+            case "n_notas": destino = "#notas"; break;
+            case "n_agentes": destino = "#avisos"; break;
+            default: destino = "#avisos";
+        }
+        String ruta = val(d, "ruta", destino);
+        if (!ruta.matches("#[a-z]+(\\?[a-z0-9_=&-]+)?")) ruta = destino;
+        String texto = cuerpo == null || cuerpo.trim().isEmpty() ? "Toca para ver el detalle" : cuerpo.trim();
+        String origen = e[3];
+        String autor = "n_agentes".equals(e[0]) ? val(d, "agente", "") : "";
+        if (!autor.isEmpty() && autor.length() <= 32) origen += " · " + autor;
+        SpannableString encabezado = new SpannableString(titulo);
+        encabezado.setSpan(new StyleSpan(Typeface.BOLD), 0, encabezado.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, e[0])
                 .setSmallIcon(R.drawable.ic_aviso)
                 .setColor(Color.parseColor(e[1]))
                 .setColorized(false)
                 .setLargeIcon(icono(e[1], e[2]))
-                .setSubText(e[3])
-                .setContentTitle(titulo)
-                .setContentText(cuerpo.isEmpty() ? "Toca para verlo" : cuerpo)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(cuerpo.isEmpty() ? "Toca para verlo" : cuerpo))
+                .setSubText(origen)
+                .setContentTitle(encabezado)
+                .setContentText(texto)
+                .setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(encabezado).bigText(texto))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setAutoCancel(true)
                 .setContentIntent(abrir(ctx, nid, ruta));
@@ -134,7 +166,12 @@ public class NucleoFcm extends FirebaseMessagingService {
                     new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + tel)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         }
-        b.addAction(0, "Ver", abrir(ctx, nid + 3, ruta));
+        String abrirTexto = "n_trabajos".equals(e[0]) ? "Ver trabajo" :
+                "n_solicitudes".equals(e[0]) ? "Ver solicitud" :
+                "n_dinero".equals(e[0]) ? "Ver finanzas" :
+                "n_notas".equals(e[0]) ? "Ver notas" :
+                ("n_agenda".equals(e[0]) || "n_resumen".equals(e[0])) ? "Ver agenda" : "Abrir en Núcleo";
+        b.addAction(0, abrirTexto, abrir(ctx, nid + 3, ruta));
         try {
             NotificationManagerCompat.from(ctx).notify(nid, b.build());
         } catch (SecurityException ignored) {

@@ -3,15 +3,11 @@ package es.armamuebles.nucleo;
 import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
@@ -129,7 +125,7 @@ final class NucleoNotifHelper {
                     String body = a.optString("texto", "").trim();
                     String ruta = (titulo.toLowerCase(Locale.ROOT).contains("trabajo")) ? "#negocio" : "#avisos";
 
-                    mostrar(ctx, key.hashCode(), title, body, ruta);
+                    java.util.Map<String, String> campos = new java.util.HashMap<>(); campos.put("type", "cos_agente"); campos.put("agente", agente); campos.put("ruta", ruta); NucleoFcm.mostrar(ctx, key, title, body, campos);
                     vistos.add(key);
                     cambio = true;
                 }
@@ -158,7 +154,12 @@ final class NucleoNotifHelper {
                     String ruta = it.optString("ruta", "#avisos");
                     if (!ruta.matches("#(negocio|inicio|dinero|avisos)")) ruta = "#avisos";
 
-                    mostrar(ctx, key.hashCode(), title, body, ruta);
+                    java.util.Map<String, String> campos = new java.util.HashMap<>();
+                    JSONObject data = it.optJSONObject("data");
+                    if (data != null) for (java.util.Iterator<String> keys = data.keys(); keys.hasNext(); ) { String k = keys.next(); campos.put(k, data.optString(k, "")); }
+                    campos.put("type", it.optString("type", it.optString("tipo", "")));
+                    if (!campos.containsKey("ruta")) campos.put("ruta", ruta);
+                    NucleoFcm.mostrar(ctx, id, title, body, campos);
                     vistos.add(key);
                     cambio = true;
                 }
@@ -173,7 +174,7 @@ final class NucleoNotifHelper {
                     if (!vistos.contains(key)) {
                         String title = sol == 1 ? "1 solicitud web nueva" : sol + " solicitudes web nuevas";
                         String body = "Tienes solicitudes nuevas esperando revisión en Núcleo.";
-                        mostrar(ctx, key.hashCode(), title, body, "#avisos");
+                        java.util.Map<String, String> campos = new java.util.HashMap<>(); campos.put("type", "solicitud"); campos.put("ruta", "#solicitudes"); NucleoFcm.mostrar(ctx, key, title, body, campos);
                         vistos.add(key);
                         cambio = true;
                     }
@@ -186,33 +187,6 @@ final class NucleoNotifHelper {
 
         if (cambio) {
             guardarVistos(dp, vistos);
-        }
-    }
-
-    private static void mostrar(Context ctx, int notifId, String title, String body, String ruta) {
-        Intent intent = new Intent(ctx, MainActivity.class)
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("ruta", ruta);
-        PendingIntent pi = PendingIntent.getActivity(
-                ctx,
-                Math.abs(notifId),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CANAL_ID)
-                .setSmallIcon(R.drawable.ic_aviso)
-                .setColor(0xFFF0600F)
-                .setContentTitle(title)
-                .setContentText(body.isEmpty() ? "Toca para abrir Núcleo" : body)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(body.isEmpty() ? "Toca para abrir Núcleo" : body))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setAutoCancel(true)
-                .setContentIntent(pi);
-
-        try {
-            NotificationManagerCompat.from(ctx).notify(notifId, b.build());
-        } catch (SecurityException ignored) {
         }
     }
 
