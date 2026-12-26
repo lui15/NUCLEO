@@ -10,7 +10,7 @@ import { borradorConfirmacion, telefonoWhatsApp, enlaceWhatsApp } from './comun/
 import { DECL_VOZ } from './comun/declaraciones.js?v=10';
 import { aprobarPropuesta, nombreAgente } from './comun/aprobar.js?v=2';
 import { calcPrestamos, esDebo, DEVOL } from './comun/prestamos.js?v=1';
-import { calcCaja, seisSaldos, filasCaja, pagosSinGasto, CUENTAS_CAJA } from './comun/caja.js?v=1';
+import { calcCaja, seisSaldos, filasCaja, pagosSinGasto, realMes, textoReal, CUENTAS_CAJA } from './comun/caja.js?v=2';
 import { calcTopes, topesHTML, desdeNominas, furgonetaDe } from './comun/topes.js?v=3';
 import { AGENTES15, agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from './comun/pendientes.js?v=3';
 
@@ -270,7 +270,7 @@ function empresaMes(m) {
   const porTrabajo = {}; fin.forEach((j) => { porTrabajo[j.job_type] = r2((porTrabajo[j.job_type] || 0) + ingresoJob(j)); });
   const cuenta = {}; js.filter((j) => j.status !== 'cancelado').forEach((j) => { cuenta[j.job_type] = (cuenta[j.job_type] || 0) + 1; });
   const pendientes = js.filter((j) => ['confirmado', 'en_curso', 'pendiente_revision'].includes(j.status));
-  return { m, ing, gas, margen: r2(ing - gas), nFin: fin.length, nTot: js.filter((j) => j.status !== 'cancelado').length, porTipo, porTrabajo, cuenta, pendientes, previsto: r2(pendientes.reduce((a, j) => a + previstoJob(j), 0)) };
+  return { m, ing, gas, ...realMes({ K: cajaEmp(), m, ing, gas }), nFin: fin.length, nTot: js.filter((j) => j.status !== 'cancelado').length, porTipo, porTrabajo, cuenta, pendientes, previsto: r2(pendientes.reduce((a, j) => a + previstoJob(j), 0)) };
 }
 // Fijos que cuentan en un mes: los mensuales siempre; los anuales solo el mes de su cobro (o si se pagaron ese mes)
 // Temporales: solo entre su mes de inicio y su mes final
@@ -753,8 +753,8 @@ function empresaCabHTML(e) {
   const kpi = (et, v, d, cls = '') => `<div class="md-kpi${cls}"><span class="et">${et}</span><span class="v num">${v}</span><span class="d">${d}</span></div>`;
   const pl = (x, s, p) => `${x} ${x === 1 ? s : p}`;
   return `<div class="md-kpis">
-    ${kpi('Te queda', e.margen < 0 ? `<span class="neg-claro">−${eur(Math.abs(e.margen))}</span>` : eur(e.margen), e.margen < 0 ? 'En pérdidas: gastas más de lo que facturas' : e.ing ? `El ${Math.round((e.margen / e.ing) * 100)} % de lo facturado` : 'Aún no hay trabajos terminados', ' destacada')}
-    ${kpi(`${SG_IN}Facturado`, impIn(e.ing), [vs(e.ing, ant.ing), pl(e.nFin, 'trabajo', 'trabajos')].filter(Boolean).join(' · '))}
+    ${kpi('Te queda', e.margen < 0 ? `<span class="neg-claro">−${eur(Math.abs(e.margen))}</span>` : eur(e.margen), e.margen < 0 ? 'Ha salido más de lo que has cobrado' : e.ing ? cap(textoReal(e, eur)) : 'Aún no hay trabajos terminados', ' destacada')}
+    ${kpi(`${SG_IN}Facturado`, impIn(e.ing), [vs(e.ing, ant.ing), pl(e.nFin, 'trabajo', 'trabajos'), e.falta ? `falta cobrar ${eur(e.falta)}` : ''].filter(Boolean).join(' · '))}
     ${kpi(`${SG_OUT}Gastos`, impOut(e.gas), vs(e.gas, ant.gas, true) || 'Lo que ha salido de Tramo')}
     ${kpi('Por hacer', eur(e.previsto), pl(e.pendientes.length, 'trabajo agendado', 'trabajos agendados'))}
   </div>
@@ -865,9 +865,9 @@ function empresaDineroHTML() {
     <section class="card emp-movs"><div class="card-h"><div><h2>Últimos movimientos</h2><div class="sub">${esc(mesLabel(mesFin))} · trabajos finalizados y gastos de Tramo</div></div></div>
       <div id="emp-movs-list">${[...porDia].map(([d,movs]) => `<section class="emp-mov-dia"><h3><time datetime="${esc(d)}">${esc(cap(fechaL(d)))}</time></h3>${movs.map(fila).join('')}</section>`).join('') || '<div class="empty">Sin movimientos este mes.</div>'}</div>
       ${movsE.length > 6 ? `<button type="button" class="btn2 emp-ver" data-act="empVerTodo" aria-controls="emp-movs-list" aria-expanded="${empVerTodo}">${empVerTodo ? 'Ver menos' : `Ver todo (${movsE.length})`}</button>` : ''}</section>
-    <section class="card emp-meses"><h2>Mes a mes</h2><div class="tw" style="margin-top:8px"><table><thead><tr><th>Mes</th><th class="r">Trabajos</th><th class="r">Facturado</th><th class="r">Gastos</th><th class="r">Te queda</th></tr></thead><tbody>${todos.slice().reverse().map((x) => `<tr><td>${esc(cap(mesLabel(x.m)))}</td><td class="r num">${x.nFin}</td><td class="r">${impIn(x.ing)}</td><td class="r">${impOut(x.gas)}</td><td class="r">${sgn(x.margen)}</td></tr>`).join('')}</tbody></table></div>
+    <section class="card emp-meses"><h2>Mes a mes</h2><div class="tw" style="margin-top:8px"><table><thead><tr><th>Mes</th><th class="r">Trabajos</th><th class="r">Facturado</th><th class="r">Gastos</th><th class="r">Te queda</th></tr></thead><tbody>${todos.slice().reverse().map((x) => `<tr><td>${esc(cap(mesLabel(x.m)))}</td><td class="r num">${x.nFin}</td><td class="r">${impIn(x.ing)}</td><td class="r">${impOut(x.gas)}</td><td class="r">${sgn(x.margen)}${x.falta || x.tarjeta ? `<div class="xs mut">${[x.falta ? `sin cobrar ${eur(x.falta)}` : '', x.tarjeta ? `tarjeta ${eur(x.tarjeta)}` : ''].filter(Boolean).join(' · ')}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <div class="tcards">${todos.slice().reverse().map((x) => `<article class="emp-mes ${x.margen < 0 ? 'perdida' : 'margen'}"><header><h3>${esc(cap(mesLabel(x.m)))}</h3><span>${x.nFin} ${x.nFin === 1 ? 'trabajo' : 'trabajos'}</span></header>
-      <dl><div><dt>Facturado</dt><dd>${impIn(x.ing)}</dd></div><div><dt>Gastos</dt><dd>${impOut(x.gas)}</dd></div><div class="emp-mes-resultado"><dt>Te queda</dt><dd>${sgn(x.margen)}</dd></div></dl></article>`).join('')}</div>
+      <dl><div><dt>Facturado</dt><dd>${impIn(x.ing)}</dd></div><div><dt>Gastos</dt><dd>${impOut(x.gas)}</dd></div><div class="emp-mes-resultado"><dt>Te queda</dt><dd>${sgn(x.margen)}${x.falta || x.tarjeta ? `<div class="xs mut">${[x.falta ? `sin cobrar ${eur(x.falta)}` : '', x.tarjeta ? `tarjeta ${eur(x.tarjeta)}` : ''].filter(Boolean).join(' · ')}</div>` : ''}</dd></div></dl></article>`).join('')}</div>
     <p class="emp-furgo">La cuota de la furgoneta (326 €) está en tus finanzas personales, así que aquí no se resta.</p></section>
   </div>`;
 }
@@ -1667,7 +1667,7 @@ function vInforme() {
   const pagosF = PD ? PD.sale.filter((x) => !x.v) : [], pagosFOk = pagosF.filter((x) => x.pagado).length, pagosFalta = r2(pagosF.filter((x) => !x.pagado).reduce((a, x) => a + x.imp, 0));
   const cobrosF = PD ? PD.entra.filter((x) => ['nomina', 'casa', 'ifijo'].includes(x.k)) : [], cobrosOk = cobrosF.filter((x) => x.cobrado).length, cobrosFalta = r2(cobrosF.filter((x) => !x.cobrado).reduce((a, x) => a + n(x.falta ?? x.imp), 0));
   const EQ = desdeNominas(D.nom, D.profiles);
-  const TP = calcTopes({ ing: em.ing, previsto: em.previsto, furgoneta: D.fin?.ok ? furgonetaDe(D.fin.fijos) : null, equipo: EQ });
+  const TP = calcTopes({ ing: em.margen, previsto: em.previsto, furgoneta: D.fin?.ok ? furgonetaDe(D.fin.fijos) : null, equipo: EQ });
   const metaFalta = metaObj ? r2(Math.max(0, metaObj - em.ing)) : 0;
   const IA = D.infAct || {};
   const anunAviso = IA.anunErr ? `<span class="mc-err">${esc(IA.anunErr)}</span>` : '';
@@ -1677,11 +1677,11 @@ function vInforme() {
     return kpiA('#anuncios', 'mc-ancho-m', '📣', `Anuncios en total (${mesCorto(MES_ACT)})`, eur(A.tot.gasto), `Google y Meta · ${nf(A.tot.clics)} clics`, serieAds7, anunAviso || (A.totAnt.gasto ? `${esc(mesCorto(shiftMes(MES_ACT, -1)))}: ${eur(A.totAnt.gasto)}` : ''));
   };
   const blqNegocio = bloque('Negocio', '#trabajos', [
-    `<div class="kpi mc-ancho mc-topes">${topesHTML(TP, { mes: mesLabel(MES_ACT).split(' ')[0].toLowerCase() })}</div>`,
+    `<div class="kpi mc-ancho mc-topes">${topesHTML(TP, { mes: mesLabel(MES_ACT).split(' ')[0].toLowerCase(), base: 'Te queda' })}</div>`,
     kpiA('#trabajos', '', '🚚', `Trabajos hechos (${mesCorto(MES_ACT)})`, pl(em.nFin, 'trabajo', 'trabajos'), `facturado ${eur(em.ing)}`, fin7),
     kpiA('#trabajos', '', '📅', `Trabajos por hacer (${mesCorto(MES_ACT)})`, pl(abiertos.length, 'trabajo', 'trabajos'), `valen ${eur(abiertosV)}`, prox7, [`hoy: ${pl(trabHoy.length, 'trabajo', 'trabajos')}${visitasHoy.length ? ' y ' + pl(visitasHoy.length, 'visita', 'visitas') : ''}`, sinFijo ? `${sinFijo} sin precio fijo` : '', luego].filter(Boolean).join(' · ')),
     metaObj ? kpiA('#empresa-dinero', '', '🎯', `Meta de ${mesCorto(MES_ACT)}`, `${Math.round(metaPct)} %`, `${eur(em.ing)} de ${eur(metaObj)}`, serieMeta, metaFalta ? `faltan ${eur(metaFalta)}` : '¡Meta conseguida!') : kpiA('#empresa-dinero', 'mc-vacio', '🎯', 'Meta del mes', 'Sin meta', 'Fíjala en Empresa'),
-    kpiA('#empresa-dinero', '', '🧾', `Te queda empresa (${mesCorto(MES_ACT)})`, eur(em.margen), `facturado menos gastos (${eur(em.gas)})`, serieQueda),
+    kpiA('#empresa-dinero', '', '🧾', `Te queda empresa (${mesCorto(MES_ACT)})`, eur(em.margen), textoReal(em, eur), serieQueda),
   ]);
   const sinFin = (ic, lab) => kpiA('#finanzas', 'mc-vacio', ic, lab, 'Sin datos', 'Mi dinero no ha cargado');
   const blqDinero = bloque('Dinero', '#finanzas', [
@@ -3111,7 +3111,7 @@ const HERRAMIENTAS = {
   resumen_empresa({ mes }) {
     if (D.errors.tramo) return { error: D.errors.tramo };
     const e = empresaMes(okMes(mes));
-    return { mes: e.m, ingresos_finalizados: e.ing, trabajos_finalizados: e.nFin, gastos: e.gas, margen: e.margen, gastos_por_tipo: e.porTipo, ingresos_por_tipo_trabajo: e.porTrabajo, trabajos_abiertos: e.pendientes.length, previsto_de_trabajos_abiertos: e.previsto, nota: 'Los pagos a trabajadores están en gastos tipo "otros". La cuota de la furgoneta se paga desde las finanzas personales, no está aquí.', meses_con_datos: mesesEmpresa().map((m) => { const x = empresaMes(m); return { mes: m, ingresos: x.ing, gastos: x.gas, margen: x.margen }; }) };
+    return { mes: e.m, ingresos_finalizados: e.ing, trabajos_finalizados: e.nFin, gastos: e.gas, cobrado: e.cobrado, falta_por_cobrar: e.falta, pagado_de_la_tarjeta: e.tarjeta, margen: e.margen, gastos_por_tipo: e.porTipo, ingresos_por_tipo_trabajo: e.porTrabajo, trabajos_abiertos: e.pendientes.length, previsto_de_trabajos_abiertos: e.previsto, nota: 'margen = lo que queda de verdad: cobrado menos gastos y menos lo pagado de la tarjeta. Los pagos a trabajadores están en gastos tipo "otros". La cuota de la furgoneta se paga desde las finanzas personales, no está aquí.', meses_con_datos: mesesEmpresa().map((m) => { const x = empresaMes(m); return { mes: m, ingresos: x.ing, gastos: x.gas, margen: x.margen }; }) };
   },
   buscar_trabajos({ desde, hasta, estado, tipo, texto }) {
     if (D.errors.tramo) return { error: D.errors.tramo };
@@ -3196,7 +3196,7 @@ function mdLite(t) {
 function contextoDia() {
   const L = [];
   try { const ag = agenda(HOYS, dAdd(HOYS, 1), 'todo'); for (const [d, l] of Object.entries(ag)) L.push(`${d === HOYS ? 'Hoy' : 'Mañana'} (${d}): ${l.length ? l.map((i) => `${i.t || 'todo el día'} ${i.titulo}${i.hecho ? ' (hecho)' : ''}`).join('; ') : 'nada apuntado'}`); } catch { /* sin agenda */ }
-  try { const e = empresaMes(MES_ACT); L.push(`Empresa este mes (${MES_ACT}): ingresos de trabajos finalizados ${e.ing} €, gastos ${e.gas} €, margen ${e.margen} €, ${e.pendientes.length} trabajos abiertos (previsto ${e.previsto} €).`); } catch { /* */ }
+  try { const e = empresaMes(MES_ACT); L.push(`Empresa este mes (${MES_ACT}): ingresos de trabajos finalizados ${e.ing} €, de eso falta por cobrar ${e.falta} €, gastos ${e.gas} €, pagado de la tarjeta ${e.tarjeta} €, le queda ${e.margen} €, ${e.pendientes.length} trabajos abiertos (previsto ${e.previsto} €).`); } catch { /* */ }
   try { const p = personalMes(MES_ACT), PR = prestamos(); if (p) L.push(`Personal este mes: disponible ${p.dis} €, fijos pendientes de pagar ${p.fijPend} €, le deben ${PR.meDebenT} € (${PR.deudores} deudores)${PR.deboT ? `, él debe ${PR.deboT} €` : ''}, hucha ${p.ahoTotal} €.`); } catch { /* */ }
   if (D.solOk) { const pend = D.requests.filter((r) => !r.reviewed_at); L.push(`Solicitudes de las webs sin revisar: ${pend.length}${pend.length ? ` (la más antigua de hace ${Math.max(...pend.map((r) => diasDesde(r.created_at)))} días)` : ''}.`); }
   const opps = (D.opps || []).filter((o) => o.estado === 'nueva');

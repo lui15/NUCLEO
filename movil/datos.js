@@ -1,7 +1,7 @@
 // Núcleo en el móvil · datos y cuentas. Las fórmulas son las mismas que en el panel (../app.js): si cambia una allí, cámbiala aquí.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { calcPrestamos, esDebo } from '../comun/prestamos.js';
-import { calcCaja, seisSaldos, filasCaja } from '../comun/caja.js';
+import { calcCaja, seisSaldos, filasCaja, realMes } from '../comun/caja.js';
 import { crearAccesoSolicitudes } from '../comun/solicitudes.js?v=3';
 
 // Proyecto de las solicitudes de las webs: tiene su propia sesión (la misma que usa el panel en este navegador)
@@ -101,7 +101,7 @@ export function empresaMes(m) {
   const js = N.jobs.filter((j) => j.job_date?.startsWith(m)), fin = js.filter((j) => j.status === 'finalizado');
   const ing = r2(fin.reduce((a, j) => a + ingresoJob(j), 0)), gas = r2(N.expenses.filter((e) => e.expense_date?.startsWith(m)).reduce((a, e) => a + n(e.amount), 0));
   const abiertos = js.filter((j) => ['confirmado', 'en_curso', 'pendiente_revision'].includes(j.status));
-  return { ing, gas, margen: r2(ing - gas), nFin: fin.length, abiertos, previsto: r2(abiertos.reduce((a, j) => a + precioJob(j), 0)) };
+  return { ing, gas, ...realMes({ K: cajaEmp(), m, ing, gas }), nFin: fin.length, abiertos, previsto: r2(abiertos.reduce((a, j) => a + precioJob(j), 0)) };
 }
 // Lo facturado el mes pasado hasta el mismo día, para comparar igual con igual
 export function facturadoAntes(m) {
