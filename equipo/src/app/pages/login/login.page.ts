@@ -606,6 +606,10 @@ export class LoginPage {
 
   private autoPrompted = false;
 
+  // Ruta pedida antes de entrar (p. ej. el enlace directo a un
+  // trabajo): tras el login se aterriza en ella. Solo rutas internas.
+  private volverA: string | null = null;
+
   constructor(
     private supabase: SupabaseService,
     private biometric: BiometricService,
@@ -613,6 +617,10 @@ export class LoginPage {
     private router: Router,
     route: ActivatedRoute,
   ) {
+    const volver = route.snapshot.queryParamMap.get("volver") || "";
+    if (/^\/(employee|admin|secretaria|notificaciones|ajustes)(\/|$|\?)/.test(volver)) {
+      this.volverA = volver;
+    }
     addIcons({
       personOutline,
       lockClosedOutline,
@@ -661,7 +669,9 @@ export class LoginPage {
       }
 
       await this.router.navigateByUrl(
-        result.must_change_password ? "/cuenta/clave" : homeForRole(result.role),
+        result.must_change_password
+          ? "/cuenta/clave"
+          : this.volverA || homeForRole(result.role),
         { replaceUrl: true },
       );
     } catch (err: any) {
@@ -698,7 +708,9 @@ export class LoginPage {
       );
 
       await this.router.navigateByUrl(
-        result.must_change_password ? "/cuenta/clave" : homeForRole(result.role),
+        result.must_change_password
+          ? "/cuenta/clave"
+          : this.volverA || homeForRole(result.role),
         { replaceUrl: true },
       );
     } catch (err: any) {

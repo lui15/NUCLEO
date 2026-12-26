@@ -1,5 +1,5 @@
 import { inject } from "@angular/core";
-import { CanActivateFn, CanMatchFn, Router, UrlTree } from "@angular/router";
+import { ActivatedRouteSnapshot, CanActivateFn, CanMatchFn, Router, RouterStateSnapshot, UrlTree } from "@angular/router";
 import { SupabaseService, Profile, Role, homeForRole } from "./supabase.service";
 import { isUnifiedApp, openAdminPanel } from "./unified-app";
 import { environment } from "../../environments/environment";
@@ -59,8 +59,8 @@ async function redirectOut(
 }
 
 /** Guard genérico: permite la ruta solo a los roles indicados. */
-export function roleGuard(...roles: Role[]): () => Promise<boolean | UrlTree> {
-  return async () => {
+export function roleGuard(...roles: Role[]): (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => Promise<boolean | UrlTree> {
+  return async (_route, state) => {
     const supabase = inject(SupabaseService);
     const router = inject(Router);
 
@@ -74,6 +74,14 @@ export function roleGuard(...roles: Role[]): () => Promise<boolean | UrlTree> {
       return true;
     }
 
+    // Sin sesión: al login guardando la ruta pedida (p. ej. el enlace
+    // directo a un trabajo), para aterrizar en ella tras entrar.
+    if (!profile) {
+      return router.createUrlTree(["/login"], {
+        queryParams: { volver: state.url },
+      });
+    }
+
     return redirectOut(supabase, router, profile);
   };
 }
@@ -81,9 +89,9 @@ export function roleGuard(...roles: Role[]): () => Promise<boolean | UrlTree> {
 const adminOnly = roleGuard("admin");
 
 /** En la app unida, el administrador no usa estas pantallas: va a su panel. */
-export const adminGuard: CanActivateFn = async () => {
+export const adminGuard: CanActivateFn = async (route, state) => {
   const supabase = inject(SupabaseService);
-  const allowed = await adminOnly();
+  const allowed = await adminOnly(route, state);
 
   if (allowed === true && isUnifiedApp()) {
     return !(await openAdminPanel(supabase.supabase, environment.supabaseUrl));

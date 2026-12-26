@@ -1,394 +1,221 @@
 import { Component } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterLink } from "@angular/router";
-import { IonContent, IonIcon, IonRefresher, IonRefresherContent } from "@ionic/angular/standalone";
-import { addIcons } from "ionicons";
-import {
-  walletOutline,
-  timeOutline,
-  sunnyOutline,
-  calendarOutline,
-  checkmarkCircleOutline,
-  checkmarkDoneCircleOutline,
-  hourglassOutline,
-  chevronForwardOutline,
-  alertCircleOutline,
-  briefcaseOutline,
-} from "ionicons/icons";
+import { IonContent, IonRefresher, IonRefresherContent } from "@ionic/angular/standalone";
 
-import { PageHeaderComponent } from "../../components/page-header.component";
+import { NotificationBellComponent } from "../../components/notification-bell.component";
 import { WebPushCardComponent } from "../../components/web-push-card.component";
-import { TabbarComponent } from "../../components/tabbar.component";
-import { EncargadoJob, MyMoney, SupabaseService } from "../../services/supabase.service";
-import {
-  MODE_EXPLAIN,
-  MODE_LABEL,
-  MonthCursor,
-  day,
-  eur,
-  fmtTime,
-  groupOf,
-  monthShort,
-  num,
-  typeLabel,
-} from "./encargado.shared";
+import { EncargadoJob, Profile, SupabaseService } from "../../services/supabase.service";
+import { EncargadoJobDetailComponent } from "./encargado-job-detail.component";
+import { EncargadoJobRowComponent } from "./encargado-job-row.component";
+import { ENCARGADO_STYLES } from "./encargado.styles";
+import { MonthCursor, dateKeyOf, groupOf, isVisit, sortByDateTime, todayKey } from "./encargado.shared";
 
 // =====================================================================
-// INICIO DEL ENCARGADO
-//  1. Cuánto y cómo cobra (según su modalidad real)
-//  2. Trabajos del mes: confirmados / terminados
-//  3. Actividad y dinero del mes según su modalidad
+// INICIO DEL ENCARGADO (rediseño Jostin)
+// Pantalla larga, sin menú de abajo: trabajos de hoy primero,
+// después trabajos por hacer y trabajos hechos. Notificaciones
+// arriba en la esquina y avatar (lleva a Ajustes). Mi dinero queda
+// accesible desde el enlace de abajo.
 // =====================================================================
 @Component({
   selector: "app-encargado-inicio",
   standalone: true,
   imports: [
-    WebPushCardComponent,
     CommonModule,
     RouterLink,
     IonContent,
-    IonIcon,
     IonRefresher,
     IonRefresherContent,
-    PageHeaderComponent,
-    TabbarComponent,
+    NotificationBellComponent,
+    WebPushCardComponent,
+    EncargadoJobRowComponent,
+    EncargadoJobDetailComponent,
   ],
   template: `
-    <app-page-header [greeting]="true"></app-page-header>
-
     <ion-content>
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
         <ion-refresher-content></ion-refresher-content>
       </ion-refresher>
 
-      <div class="t-page">
-        <app-web-push-card></app-web-push-card>
-        <div class="e-error" *ngIf="error">
-          <ion-icon name="alert-circle-outline"></ion-icon>
-          <span>{{ error }}</span>
+      <div class="j-page">
+        <div class="j-top">
+          <div class="j-zone">
+            <small>Ensanche de Vallecas</small>
+            <strong>Madrid</strong>
+          </div>
+          <div class="j-top-actions">
+            <app-notification-bell></app-notification-bell>
+            <a class="j-avatar" routerLink="/ajustes" aria-label="Ajustes">{{ initials }}</a>
+          </div>
         </div>
 
-        <!-- 1. REMUNERACIÓN -->
-        <section class="e-pay" *ngIf="money; else paySkeleton">
-          <div class="e-pay-top">
-            <span class="e-pill">
-              <ion-icon [name]="modeIcon"></ion-icon>
-              {{ modeLabel }}
-            </span>
-            <span class="e-pay-name">{{ money.full_name }}</span>
-          </div>
+        <h1 class="j-hello">
+          Hola{{ firstName ? ", " + firstName : "" }}.<br />
+          <span class="accent" *ngIf="todayJobs.length === 1">Hoy tienes 1 trabajo,</span>
+          <span class="accent" *ngIf="todayJobs.length !== 1">Hoy tienes {{ todayJobs.length }} trabajos,</span><br />
+          listos para salir.
+        </h1>
 
-          <div class="e-pay-amount">
-            {{ eur(money.rate) }}
-            <small>{{ money.mode === "fijo" ? "al mes" : money.mode === "hora" ? "por hora" : "por día" }}</small>
-          </div>
-          <p class="e-pay-explain">{{ modeExplain }}</p>
-        </section>
-        <ng-template #paySkeleton><div class="t-skeleton" style="height: 150px"></div></ng-template>
+        <app-web-push-card></app-web-push-card>
 
-        <!-- 2. TRABAJOS DEL MES -->
-        <section class="t-section">
-          <div class="t-section-head">
-            <h2>Trabajos de {{ cursor.name | lowercase }}</h2>
-            <a routerLink="/employee/trabajos">Ver todos</a>
-          </div>
+        <div class="j-error" *ngIf="error">{{ error }}</div>
 
-          <div class="e-groups">
-            <a class="e-group" routerLink="/employee/trabajos" [queryParams]="{ f: 'confirmados' }">
-              <span class="e-group-icon tone-blue"><ion-icon name="checkmark-circle-outline"></ion-icon></span>
-              <strong>{{ loading ? "–" : count("confirmados") }}</strong>
-              <span>Confirmados</span>
-            </a>
-            <a class="e-group" routerLink="/employee/trabajos" [queryParams]="{ f: 'terminados' }">
-              <span class="e-group-icon tone-green"><ion-icon name="checkmark-done-circle-outline"></ion-icon></span>
-              <strong>{{ loading ? "–" : count("terminados") }}</strong>
-              <span>Terminados</span>
-            </a>
-          </div>
-        </section>
+        <!-- TRABAJOS DE HOY -->
+        <div class="j-section-head">
+          <h2>Trabajos de hoy</h2>
+          <a class="j-more" routerLink="/employee/calendario">Ver más →</a>
+        </div>
+        <div class="j-skeleton" *ngIf="loading"></div>
+        <ng-container *ngIf="!loading">
+          <app-encargado-job-row
+            *ngFor="let j of todayJobs"
+            [job]="j"
+            variant="hoy"
+            (open)="selected = $event"
+          ></app-encargado-job-row>
+          <div class="j-empty" *ngIf="todayJobs.length === 0 && !error">Hoy no tienes trabajos.</div>
+        </ng-container>
 
-        <!-- 3. DINERO DEL MES (solo por hora / por día) -->
-        <section class="t-section" *ngIf="money && money.mode !== 'fijo'">
-          <div class="t-section-head">
-            <h2>Tu dinero de {{ cursor.name | lowercase }}</h2>
-            <a routerLink="/employee/finanzas">Mi dinero</a>
-          </div>
-          <div class="e-stats">
-            <div>
-              <span>{{ money.mode === "hora" ? "Horas validadas" : "Jornadas validadas" }}</span>
-              <strong>{{ num(money.mode === "hora" ? money.hours : money.days) }}</strong>
-            </div>
-            <div>
-              <span>Acumulado</span>
-              <strong>{{ eur(money.earned) }}</strong>
-            </div>
-            <div>
-              <span>Por cobrar</span>
-              <strong class="accent">{{ eur(money.pending) }}</strong>
-            </div>
-          </div>
-          <p class="e-note" *ngIf="money.jobs_in_review">
-            <ion-icon name="hourglass-outline"></ion-icon>
-            {{ money.jobs_in_review }} {{ money.jobs_in_review === 1 ? "trabajo está" : "trabajos están" }} en revisión;
-            sumarán cuando la secretaría los apruebe.
-          </p>
-        </section>
+        <!-- VISITAS -->
+        <div class="j-section-head">
+          <h2>👁️ Visitas</h2>
+          <a class="j-more" routerLink="/employee/calendario">Calendario →</a>
+        </div>
+        <div class="j-skeleton" *ngIf="loading"></div>
+        <ng-container *ngIf="!loading">
+          <app-encargado-job-row
+            *ngFor="let j of visits"
+            [job]="j"
+            [variant]="isTodayVisit(j) ? 'hoy' : 'row'"
+            (open)="selected = $event"
+          ></app-encargado-job-row>
+          <div class="j-empty" *ngIf="visits.length === 0 && !error">No hay visitas agendadas este mes.</div>
+        </ng-container>
 
-        <!-- 4. TRABAJOS REALIZADOS ESTE MES -->
-        <section class="t-section">
-          <div class="t-section-head">
-            <h2>Realizados este mes</h2>
-            <a routerLink="/employee/trabajos" [queryParams]="{ f: 'terminados' }" *ngIf="done.length">Ver todos</a>
-          </div>
-          <div class="t-skeleton" *ngIf="loading"></div>
-          <div class="t-list" *ngIf="!loading">
-            <a class="t-row" *ngFor="let j of done.slice(0, 5)" routerLink="/employee/trabajos" [queryParams]="{ f: 'terminados' }">
-              <div class="t-date">
-                <strong>{{ day(j.job_date) }}</strong>
-                <span>{{ monthShort(j.job_date) }}</span>
-              </div>
-              <div class="t-row-main">
-                <strong>{{ typeLabel(j.job_type) }} · {{ j.client_name }}</strong>
-                <span>{{ fmtTime(j.start_time) }}<ng-container *ngIf="j.address_info"> · {{ j.address_info }}</ng-container></span>
-              </div>
-              <span class="e-status" [class.review]="j.status === 'pendiente_revision'">
-                {{ j.status === "pendiente_revision" ? "En revisión" : "Finalizado" }}
-              </span>
-            </a>
-            <div class="t-empty" *ngIf="done.length === 0">
-              <ion-icon name="briefcase-outline"></ion-icon>
-              Todavía no hay trabajos terminados este mes.
-            </div>
-          </div>
-        </section>
+        <!-- TRABAJOS POR HACER -->
+        <div class="j-section-head">
+          <h2>Trabajos por hacer</h2>
+          <a class="j-more" routerLink="/employee/calendario">Calendario →</a>
+        </div>
+        <div class="j-skeleton" *ngIf="loading"></div>
+        <ng-container *ngIf="!loading">
+          <app-encargado-job-row
+            *ngFor="let j of visibleUpcoming"
+            [job]="j"
+            variant="row"
+            (open)="selected = $event"
+          ></app-encargado-job-row>
+          <div class="j-empty" *ngIf="upcoming.length === 0 && !error">No hay trabajos próximos este mes.</div>
+          <button type="button" class="j-more" *ngIf="upcoming.length > preview" (click)="showAllUpcoming = !showAllUpcoming">
+            {{ showAllUpcoming ? "Ver menos ↑" : "Ver más →" }}
+          </button>
+        </ng-container>
+
+        <!-- TRABAJOS HECHOS -->
+        <div class="j-section-head">
+          <h2>Trabajos hechos</h2>
+          <button type="button" class="j-more" *ngIf="done.length > preview" (click)="showAllDone = !showAllDone">
+            {{ showAllDone ? "Ver menos ↑" : "Ver más →" }}
+          </button>
+        </div>
+        <div class="j-skeleton" *ngIf="loading"></div>
+        <ng-container *ngIf="!loading">
+          <app-encargado-job-row
+            *ngFor="let j of visibleDone"
+            [job]="j"
+            variant="row"
+            (open)="selected = $event"
+          ></app-encargado-job-row>
+          <div class="j-empty" *ngIf="done.length === 0 && !error">Todavía no hay trabajos hechos este mes.</div>
+        </ng-container>
+
+        <!-- Accesos discretos (sin menú de abajo) -->
+        <nav class="j-foot-links">
+          <a routerLink="/employee/finanzas">Mi dinero</a>
+          <a routerLink="/employee/calendario">Calendario</a>
+          <a routerLink="/ajustes">Ajustes</a>
+        </nav>
       </div>
     </ion-content>
 
-    <app-tabbar></app-tabbar>
+    <app-encargado-job-detail
+      [job]="selected"
+      [myId]="myId"
+      (closed)="selected = null"
+      (saved)="afterSaved()"
+    ></app-encargado-job-detail>
   `,
-  styles: [
-    `
-      .e-error {
-        display: flex;
-        gap: 10px;
-        align-items: flex-start;
-        padding: 12px 14px;
-        border-radius: var(--t-radius-sm);
-        background: var(--t-danger-soft);
-        color: var(--t-danger);
-        font-size: 13px;
-        font-weight: 600;
-      }
-      .e-error ion-icon {
-        font-size: 18px;
-        flex-shrink: 0;
-      }
-      .e-pay {
-        padding: 22px;
-        border-radius: var(--t-radius-xl);
-        background: var(--t-surface);
-        border: 1px solid var(--t-border);
-        box-shadow: var(--t-shadow);
-      }
-      .e-pay-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .e-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 28px;
-        padding: 0 12px;
-        border-radius: 999px;
-        background: var(--t-primary-soft);
-        color: var(--t-primary);
-        font-size: 12px;
-        font-weight: 800;
-      }
-      .e-pill ion-icon {
-        font-size: 15px;
-      }
-      .e-pay-name {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--t-muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .e-pay-amount {
-        margin-top: 14px;
-        font-size: 40px;
-        font-weight: 900;
-        letter-spacing: -1.4px;
-        font-variant-numeric: tabular-nums;
-        color: var(--t-text);
-        line-height: 1.1;
-      }
-      .e-pay-amount small {
-        font-size: 15px;
-        font-weight: 600;
-        letter-spacing: 0;
-        color: var(--t-muted);
-      }
-      .e-pay-explain {
-        margin: 8px 0 0;
-        font-size: 13px;
-        line-height: 1.45;
-        color: var(--t-text-2);
-      }
-      .e-groups {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--t-gap);
-      }
-      .e-group {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 14px 12px;
-        border-radius: var(--t-radius);
-        background: var(--t-surface);
-        border: 1px solid var(--t-border);
-        box-shadow: var(--t-shadow);
-        color: var(--t-text);
-        text-decoration: none;
-      }
-      .e-group-icon {
-        width: 34px;
-        height: 34px;
-        border-radius: 11px;
-        display: grid;
-        place-items: center;
-        font-size: 18px;
-      }
-      .e-group strong {
-        font-size: 24px;
-        font-weight: 800;
-        line-height: 1;
-        margin-top: 4px;
-      }
-      .e-group span:last-child {
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--t-text-2);
-      }
-      .e-stats {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1px;
-        border-radius: var(--t-radius);
-        overflow: hidden;
-        background: var(--t-border);
-        border: 1px solid var(--t-border);
-      }
-      .e-stats div {
-        padding: 14px 12px;
-        background: var(--t-surface);
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        min-width: 0;
-      }
-      .e-stats span {
-        font-size: 11px;
-        font-weight: 700;
-        color: var(--t-muted);
-      }
-      .e-stats strong {
-        font-size: 16px;
-        font-weight: 800;
-        color: var(--t-text);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .e-stats strong.accent {
-        color: var(--t-primary);
-      }
-      .e-note {
-        display: flex;
-        gap: 8px;
-        align-items: flex-start;
-        margin: 10px 2px 0;
-        font-size: 12px;
-        line-height: 1.4;
-        color: var(--t-warning);
-      }
-      .e-note ion-icon {
-        font-size: 16px;
-        flex-shrink: 0;
-      }
-      .e-status {
-        flex-shrink: 0;
-        font-size: 11px;
-        font-weight: 800;
-        padding: 4px 9px;
-        border-radius: 999px;
-        background: var(--t-success-soft);
-        color: var(--t-success);
-      }
-      .e-status.review {
-        background: var(--t-warning-soft);
-        color: var(--t-warning);
-      }
-    `,
-  ],
+  styles: [ENCARGADO_STYLES],
 })
 export class EncargadoInicioPage {
-  cursor = new MonthCursor();
+  readonly preview = 5;
   jobs: EncargadoJob[] = [];
-  money: MyMoney | null = null;
+  profile: Profile | null = null;
+  myId = "";
   loading = true;
   error = "";
+  selected: EncargadoJob | null = null;
+  showAllUpcoming = false;
+  showAllDone = false;
 
-  readonly eur = eur;
-  readonly num = num;
-  readonly day = day;
-  readonly monthShort = monthShort;
-  readonly fmtTime = fmtTime;
-  readonly typeLabel = typeLabel;
+  constructor(private readonly supabase: SupabaseService) {}
 
-  constructor(private readonly supabase: SupabaseService) {
-    addIcons({
-      walletOutline,
-      timeOutline,
-      sunnyOutline,
-      calendarOutline,
-      checkmarkCircleOutline,
-      checkmarkDoneCircleOutline,
-      hourglassOutline,
-      chevronForwardOutline,
-      alertCircleOutline,
-      briefcaseOutline,
-    });
+  get firstName(): string {
+    return (this.profile?.full_name || "").trim().split(/\s+/)[0] || "";
   }
 
-  get modeLabel() {
-    return MODE_LABEL[this.money?.mode ?? "fijo"];
+  get initials(): string {
+    const parts = (this.profile?.full_name || "").trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "·";
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
-  get modeExplain() {
-    return MODE_EXPLAIN[this.money?.mode ?? "fijo"];
+  /** Abiertos de hoy, por hora. */
+  get todayJobs(): EncargadoJob[] {
+    const today = todayKey();
+    return sortByDateTime(
+      this.jobs.filter((j) => !isVisit(j) && groupOf(j.status) === "confirmados" && dateKeyOf(j) === today),
+    );
   }
 
-  get modeIcon() {
-    return this.money?.mode === "hora" ? "time-outline" : this.money?.mode === "dia" ? "sunny-outline" : "wallet-outline";
+  /** Abiertos futuros del mes, cada uno en su cuadrito. */
+  get upcoming(): EncargadoJob[] {
+    const today = todayKey();
+    return sortByDateTime(
+      this.jobs.filter((j) => !isVisit(j) && groupOf(j.status) === "confirmados" && dateKeyOf(j) > today),
+    );
   }
 
+  /** Hechos del mes (sin cancelados), lo más reciente arriba. */
   get done(): EncargadoJob[] {
-    return this.jobs.filter((j) => groupOf(j.status) === "terminados").reverse();
+    return sortByDateTime(
+      this.jobs.filter((j) => !isVisit(j) && groupOf(j.status) === "terminados" && j.status !== "cancelado"),
+    ).reverse();
   }
 
-  count(group: string) {
-    return this.jobs.filter((j) => groupOf(j.status) === group).length;
+  /** Visitas abiertas de hoy en adelante, por fecha y hora. */
+  get visits(): EncargadoJob[] {
+    const today = todayKey();
+    return sortByDateTime(
+      this.jobs.filter((j) => isVisit(j) && groupOf(j.status) === "confirmados" && dateKeyOf(j) >= today),
+    );
+  }
+
+  isTodayVisit(j: EncargadoJob): boolean {
+    return dateKeyOf(j) === todayKey();
+  }
+
+  get visibleUpcoming(): EncargadoJob[] {
+    return this.showAllUpcoming ? this.upcoming : this.upcoming.slice(0, this.preview);
+  }
+
+  get visibleDone(): EncargadoJob[] {
+    return this.showAllDone ? this.done : this.done.slice(0, this.preview);
   }
 
   async ionViewWillEnter() {
-    this.cursor = new MonthCursor();
     await this.load();
   }
 
@@ -397,17 +224,25 @@ export class EncargadoInicioPage {
     event?.target?.complete?.();
   }
 
+  async afterSaved() {
+    this.selected = null;
+    await this.load();
+  }
+
   async load() {
     this.error = "";
     try {
-      const [jobs, money] = await Promise.all([
-        this.supabase.getEncargadoJobs(this.cursor.year, this.cursor.month),
-        this.supabase.getMyMoney(this.cursor.year, this.cursor.month),
+      const cursor = new MonthCursor();
+      const [jobs, profile, user] = await Promise.all([
+        this.supabase.getEncargadoJobs(cursor.year, cursor.month),
+        this.supabase.getMyProfile().catch(() => null),
+        this.supabase.getCurrentUser().catch(() => null),
       ]);
       this.jobs = jobs;
-      this.money = money;
+      this.profile = profile;
+      this.myId = user?.id ?? profile?.id ?? "";
     } catch (e: any) {
-      this.error = e?.message || "No se pudieron cargar tus datos.";
+      this.error = e?.message || "No se pudieron cargar tus trabajos.";
     } finally {
       this.loading = false;
     }

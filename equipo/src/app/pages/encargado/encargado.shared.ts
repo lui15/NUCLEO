@@ -13,6 +13,7 @@ export const JOB_TYPE_LABEL: Record<string, string> = {
   mudanza: "Mudanza",
   montaje: "Montaje",
   reforma: "Reforma",
+  visita: "Visita",
 };
 
 export const MODE_LABEL: Record<string, string> = {
@@ -107,4 +108,110 @@ export function eur(n: number | null | undefined) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+// =====================================================================
+// Rediseño Jostin (encargado): iconos, precios, direcciones y fechas
+// =====================================================================
+
+/** Icono minimalista según el tipo de trabajo. */
+export function typeIcon(t: string): string {
+  switch (t) {
+    case "mudanza":
+      return "🚚";
+    case "reforma":
+      return "🔨";
+    case "montaje":
+      return "🛋️";
+    case "visita":
+      return "👁️";
+    default:
+      return "📦";
+  }
+}
+
+/** Una visita para ver un trabajo y cotizar, no un trabajo cerrado. */
+export function isVisit(j: { job_type: string }): boolean {
+  return j.job_type === "visita";
+}
+
+/** Precio que consta del trabajo (cobrado si ya está, si no el pactado). */
+export function priceOf(j: {
+  price_amount: number | null;
+  closed_price: number | null;
+}): number | null {
+  return j.closed_price ?? j.price_amount ?? null;
+}
+
+/** "350 €" sin decimales sobrantes; vacío si no consta precio. */
+export function eurShort(n: number | null | undefined): string {
+  return n === null || n === undefined ? "" : `${num(n)} €`;
+}
+
+/** Dirección de recogida (mudanza) o de trabajo (resto). */
+export function pickupOf(j: {
+  job_type: string;
+  pickup_point: string | null;
+  work_point: string | null;
+  address_info: string | null;
+}): string | null {
+  if (j.pickup_point) return j.pickup_point;
+  return j.job_type === "mudanza" ? null : j.work_point || j.address_info || null;
+}
+
+export function dropoffOf(j: { dropoff_point: string | null }): string | null {
+  return j.dropoff_point || null;
+}
+
+/** Ruta en Waze hacia una dirección. */
+export function wazeUrl(address: string): string {
+  return `https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`;
+}
+
+/** Enlace tel: limpio, o vacío si no hay teléfono. */
+export function telHref(phone: string | null | undefined): string {
+  const clean = String(phone || "").replace(/[^\d+]/g, "");
+  return clean ? `tel:${clean}` : "";
+}
+
+/** Fecha local de hoy como "YYYY-MM-DD". */
+export function todayKey(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+export function dateKeyOf(j: { job_date: string }): string {
+  return String(j.job_date || "").slice(0, 10);
+}
+
+const WEEKDAY_SHORT = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
+const WEEKDAY_LONG = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+function parseDateKey(key: string): Date | null {
+  const [y, m, d] = String(key || "").slice(0, 10).split("-").map(Number);
+  return y && m && d ? new Date(y, m - 1, d, 12) : null;
+}
+
+/** "VIE" a partir de "YYYY-MM-DD". */
+export function weekdayShort(key: string): string {
+  const d = parseDateKey(key);
+  return d ? WEEKDAY_SHORT[d.getDay()] : "";
+}
+
+/** "Viernes" a partir de "YYYY-MM-DD". */
+export function weekdayLong(key: string): string {
+  const d = parseDateKey(key);
+  return d ? WEEKDAY_LONG[d.getDay()] : "";
+}
+
+/** "VIE 18 DIC" a partir de "YYYY-MM-DD". */
+export function dayLabel(key: string): string {
+  return `${weekdayShort(key)} ${day(key)} ${monthShort(key).toUpperCase()}`.trim();
+}
+
+/** Ordena por fecha y hora (sin hora, al final del día). */
+export function sortByDateTime<T extends { job_date: string; start_time: string | null }>(jobs: T[]): T[] {
+  return [...jobs].sort((a, b) =>
+    `${dateKeyOf(a)} ${a.start_time || "99:99"}`.localeCompare(`${dateKeyOf(b)} ${b.start_time || "99:99"}`),
+  );
 }
