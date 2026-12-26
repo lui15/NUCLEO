@@ -1,6 +1,8 @@
 import { inject } from "@angular/core";
 import { CanActivateFn, CanMatchFn, Router, UrlTree } from "@angular/router";
 import { SupabaseService, Profile, Role, homeForRole } from "./supabase.service";
+import { isUnifiedApp, openAdminPanel } from "./unified-app";
+import { environment } from "../../environments/environment";
 
 // =====================================================
 // GUARDS POR ROL
@@ -57,7 +59,7 @@ async function redirectOut(
 }
 
 /** Guard genérico: permite la ruta solo a los roles indicados. */
-export function roleGuard(...roles: Role[]): CanActivateFn {
+export function roleGuard(...roles: Role[]): () => Promise<boolean | UrlTree> {
   return async () => {
     const supabase = inject(SupabaseService);
     const router = inject(Router);
@@ -76,7 +78,19 @@ export function roleGuard(...roles: Role[]): CanActivateFn {
   };
 }
 
-export const adminGuard: CanActivateFn = roleGuard("admin");
+const adminOnly = roleGuard("admin");
+
+/** En la app unida, el administrador no usa estas pantallas: va a su panel. */
+export const adminGuard: CanActivateFn = async () => {
+  const supabase = inject(SupabaseService);
+  const allowed = await adminOnly();
+
+  if (allowed === true && isUnifiedApp()) {
+    return !(await openAdminPanel(supabase.supabase, environment.supabaseUrl));
+  }
+
+  return allowed;
+};
 
 export const secretaryGuard: CanActivateFn = roleGuard("secretaria");
 

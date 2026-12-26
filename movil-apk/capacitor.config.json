@@ -1,6 +1,6 @@
 {
-  "appId": "es.armamuebles.nucleo",
-  "appName": "Núcleo",
+  "appId": "com.tramo.app",
+  "appName": "TRAMO",
   "webDir": "www",
   "android": { "allowMixedContent": false },
   "server": { "androidScheme": "https" }

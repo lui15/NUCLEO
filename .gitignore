@@ -12,9 +12,10 @@ __pycache__/
 .env.*
 *.jks
 *.keystore
+google-services.json
 .claude/settings.local.json
 # Movido fuera del proyecto a «APP DE TRABAJO\ARCHIVO NÚCLEO» (3-12-2026)
-respaldo/
-app/
-oficina/
+/respaldo/
+/app/
+/oficina/
 CENTRAL_OS_SKILLS_INVENTORY.md

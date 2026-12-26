@@ -8,6 +8,7 @@ import { ToastController } from "@ionic/angular/standalone";
 
 import { SupabaseService } from "./supabase.service";
 import { WebPushService } from "./web-push.service";
+import { isUnifiedApp } from "./unified-app";
 
 export interface AppNotification {
   id: string;
@@ -66,7 +67,8 @@ export class NotificationsService {
     // El admin (Luis) recibe avisos en Núcleo, no por push de Tramo.
     const profile = await this.supabase.getMyProfile().catch(() => null);
     if (profile?.role === "admin") {
-      await this.unregisterPush();
+      // En la app unida el panel usa el mismo registro: borrarlo lo dejaría sin avisos.
+      if (!isUnifiedApp()) await this.unregisterPush();
       return;
     }
 

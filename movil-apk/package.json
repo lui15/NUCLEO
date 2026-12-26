@@ -1,10 +1,12 @@
 {
-  "name": "nucleo-movil",
-  "version": "1.0.0",
+  "name": "tramo-app",
+  "version": "30.0.0",
   "private": true,
-  "description": "Núcleo: asistente de voz de Luis (APK Android)",
+  "description": "TRAMO: panel de Luis y pantallas del equipo (APK Android)",
   "scripts": {
-    "build": "node build.mjs"
+    "build:equipo": "npm --prefix ../equipo run build",
+    "build": "node build.mjs",
+    "todo": "npm run build:equipo && npm run build && cap sync android"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^6.0.1",
@@ -12,6 +14,11 @@
     "@capacitor/android": "^6.2.4",
     "@capacitor/app": "^6.0.3",
     "@capacitor/core": "^6.2.4",
+    "@capacitor/haptics": "^6.0.3",
+    "@capacitor/keyboard": "^6.0.4",
+    "@capacitor/push-notifications": "^6.0.5",
+    "@capacitor/status-bar": "^6.0.3",
+    "@capgo/capacitor-native-biometric": "^6.0.4",
     "@google/genai": "^3.6.1",
     "@supabase/supabase-js": "^2.120.0"
   },

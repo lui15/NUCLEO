@@ -19,6 +19,7 @@ import android.graphics.Typeface;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import com.capacitorjs.plugins.pushnotifications.PushNotificationsPlugin;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
@@ -35,13 +36,16 @@ public class NucleoFcm extends FirebaseMessagingService {
     @Override
     public void onNewToken(String token) {
         getSharedPreferences("nucleo_push", MODE_PRIVATE).edit().putString("token", token).putBoolean("subido", false).apply();
+        PushNotificationsPlugin.onNewToken(token);
     }
 
     @Override
     public void onMessageReceived(RemoteMessage m) {
+        // Avisos del equipo: llevan texto propio y los atienden las pantallas de Tramo. Los de Luis son solo datos.
+        if (m.getNotification() != null) { PushNotificationsPlugin.sendRemoteMessage(m); return; }
         Map<String, String> d = m.getData();
-        String titulo = val(d, "titulo", m.getNotification() != null ? m.getNotification().getTitle() : "Núcleo");
-        String cuerpo = val(d, "cuerpo", m.getNotification() != null ? m.getNotification().getBody() : "");
+        String titulo = val(d, "titulo", "TRAMO");
+        String cuerpo = val(d, "cuerpo", "");
         String id = val(d, "notification_id", String.valueOf(System.currentTimeMillis()));
         if (!NucleoNotifHelper.marcarVisto(this, "notif:" + id)) return; // ya se enseñó (por el aviso de respaldo)
         mostrar(this, id, titulo, cuerpo, d);
@@ -73,14 +77,14 @@ public class NucleoFcm extends FirebaseMessagingService {
         if (tipo.contains("nota") || tipo.contains("recordatorio")) return new String[]{"n_notas", "#A16207", "📝", "Notas"};
         if (tipo.contains("agente") || tipo.contains("informe") || tipo.contains("tarea") || tipo.contains("propuesta"))
             return new String[]{"n_agentes", "#C2410C", "✨", "Agentes"};
-        return new String[]{"nucleo_avisos", "#475569", "🔔", "Núcleo"};
+        return new String[]{"nucleo_avisos", "#475569", "🔔", "TRAMO"};
     }
 
     static void canales(Context ctx) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        String[][] c = {{"n_solicitudes", "Solicitudes nuevas"}, {"n_trabajos", "Trabajos"}, {"n_agentes", "Agentes"}, {"n_dinero", "Dinero"}, {"n_agenda", "Calendario"}, {"n_notas", "Notas"}, {"n_resumen", "Agenda de hoy"}, {"nucleo_avisos", "Avisos de Núcleo"}};
+        String[][] c = {{"n_solicitudes", "Solicitudes nuevas"}, {"n_trabajos", "Trabajos"}, {"n_agentes", "Agentes"}, {"n_dinero", "Dinero"}, {"n_agenda", "Calendario"}, {"n_notas", "Notas"}, {"n_resumen", "Agenda de hoy"}, {"nucleo_avisos", "Avisos de TRAMO"}};
         for (String[] x : c) {
             NotificationChannel ch = new NotificationChannel(x[0], x[1], NotificationManager.IMPORTANCE_HIGH);
             ch.enableVibration(true);
@@ -170,7 +174,7 @@ public class NucleoFcm extends FirebaseMessagingService {
                 "n_solicitudes".equals(e[0]) ? "Ver solicitud" :
                 "n_dinero".equals(e[0]) ? "Ver finanzas" :
                 "n_notas".equals(e[0]) ? "Ver notas" :
-                ("n_agenda".equals(e[0]) || "n_resumen".equals(e[0])) ? "Ver agenda" : "Abrir en Núcleo";
+                ("n_agenda".equals(e[0]) || "n_resumen".equals(e[0])) ? "Ver agenda" : "Abrir en TRAMO";
         b.addAction(0, abrirTexto, abrir(ctx, nid + 3, ruta));
         try {
             NotificationManagerCompat.from(ctx).notify(nid, b.build());

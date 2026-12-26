@@ -245,7 +245,7 @@ final class AuroraPintor {
         }
         float tx = l.right + 8 * u;
         Paint t = texto(Math.min(17, h / u * .56f), BLANCO, 2);
-        String titulo = sinClave ? "Abre Núcleo" : "Núcleo";
+        String titulo = sinClave ? "Abre TRAMO" : "TRAMO";
         if (t.measureText(titulo) > der - tx && !sinClave) return; // no cabe: se queda solo el logo
         ajustar(t, titulo, der - tx);
         dibujarCentro(titulo, tx, cy, t);

@@ -732,7 +732,8 @@ function vAjustes() {
 // Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
 const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', banco: 'CUENTAS', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
-const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.html' : '../index.html';
+const UNIDA = window.TRAMO_UNIDA === true; // app TRAMO: la entrada (usuario o huella) es la de las pantallas del equipo
+const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI || UNIDA ? 'panel/index.html' : '../index.html';
 let marco = null, panelAl = 0, marcoDia = '', fichaPadre = null, rutaAnterior = 'inicio';
 function panelURL(hash) {
   const u = new URL(URL_PANEL, location.href);
@@ -958,16 +959,32 @@ async function arrancarMini() {
   m.innerHTML = `<div class="velo" data-a="colgar"></div><section class="hoja-mini" role="dialog" aria-label="Nova"><div class="orbe" id="orbe"><i></i><i></i><i></i><span class="nucleo"></span></div><div class="mini-est" id="miniEst" aria-live="polite">Conectando…</div><div class="hilo" id="hilo"></div><div class="capa-ctrl"><button class="r" id="capaMute" data-a="mute" aria-label="Silenciar micrófono">${I.mic}</button><button class="x" data-a="colgar" aria-label="Terminar">✕</button></div><button class="abrir" data-a="abrirApp">Abrir Núcleo ›</button></section>`;
   document.body.append(m);
   const { data } = await sb.auth.getSession();
-  if (!data.session) { DIR.error = 'Abre Núcleo e inicia sesión una vez; luego el micrófono ya funciona.'; pintarHilo(); return pintarEstado(); }
+  if (!data.session) { DIR.error = (UNIDA ? 'Abre TRAMO' : 'Abre Núcleo') + ' e inicia sesión una vez; luego el micrófono ya funciona.'; pintarHilo(); return pintarEstado(); }
   history.replaceState(null, '', '?mini=1#inicio'); view = 'inicio';
   window.nucleoListo = 1; directora.empezarVoz(SAL_NOTA); pintarEstado();
 }
+// App TRAMO: sin sesión se vuelve a la entrada común. Si la sesión sigue guardada es que no hay internet: no se vuelve (daría vueltas sin fin).
+function volverAEntrada() { if (localStorage.getItem('nucleo-movil')) return sinConexion(); location.replace('/'); }
+function sinConexion() {
+  $('login').hidden = false; $('app').hidden = true; $('loginForm').hidden = true;
+  if ($('lRed')) return;
+  const c = document.createElement('div'); c.id = 'lRed'; c.setAttribute('role', 'alert');
+  c.innerHTML = '<p style="color:#fff;margin:0 0 14px">No hay conexión. Tu sesión sigue guardada.</p><button class="btn" type="button">Reintentar</button>';
+  c.querySelector('button').onclick = () => location.reload();
+  $('login').append(c);
+}
 async function arrancar() {
   if (MINI) return arrancarMini();
+  const lento = UNIDA && setTimeout(sinConexion, 6000); // sin red, renovar la sesión tarda hasta 30 s: que no quede en blanco
   const { data } = await sb.auth.getSession();
-  if (!data.session) { $('login').hidden = false; $('app').hidden = true; return; }
-  const { data: dueno } = await sb.rpc('es_dueno_finanzas');
-  if (!dueno) { await sb.auth.signOut(); $('login').hidden = false; $('lErr').textContent = 'Este asistente es solo para Luis.'; return; }
+  if (!data.session) {
+    if (UNIDA) return volverAEntrada();
+    $('login').hidden = false; $('app').hidden = true; return;
+  }
+  const { data: dueno, error: sinRespuesta } = await sb.rpc('es_dueno_finanzas');
+  if (UNIDA && sinRespuesta) return sinConexion();
+  if (!dueno) { await sb.auth.signOut(); if (UNIDA) return volverAEntrada(); $('login').hidden = false; $('lErr').textContent = 'Este asistente es solo para Luis.'; return; }
+  clearTimeout(lento);
   $('login').hidden = true; $('app').hidden = false;
   ruta(); if (view === 'hablar') cargarAvisos(); prepararWidget(); window.nucleoListo = 1;
 }
