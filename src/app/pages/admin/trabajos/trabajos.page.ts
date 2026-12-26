@@ -258,18 +258,28 @@ import {
           <div class="form-wrap">
             <div class="form-card">
               <!-- TIPO -->
-              <div class="tipo-label">Tipo de trabajo</div>
-              <div class="tipo-chips" role="radiogroup" aria-label="Tipo de trabajo">
-                <button
-                  type="button"
-                  *ngFor="let t of tiposTrabajo"
-                  class="tipo-chip"
-                  role="radio"
-                  [class.on]="newJob.job_type === t.k"
-                  [attr.aria-checked]="newJob.job_type === t.k"
-                  (click)="newJob.job_type = t.k"
-                >{{ t.l }}</button>
-              </div>
+              <ion-item class="form-item" fill="outline" shape="round">
+                <ion-select
+                  label="Tipo de trabajo"
+                  [(ngModel)]="newJob.job_type"
+                >
+                  <ion-select-option value="mudanza">
+                    Mudanza
+                  </ion-select-option>
+
+                  <ion-select-option value="reforma">
+                    Reforma
+                  </ion-select-option>
+
+                  <ion-select-option value="montaje">
+                    Montaje
+                  </ion-select-option>
+
+                  <ion-select-option value="visita">
+                    Visita
+                  </ion-select-option>
+                </ion-select>
+              </ion-item>
 
               <!-- CLIENTE -->
               <ion-item class="form-item" fill="outline" shape="round">
@@ -323,7 +333,7 @@ import {
                 fill="outline"
                 shape="round"
                 *ngIf="
-                  newJob.job_type === 'reforma' || newJob.job_type === 'montaje'
+                  newJob.job_type === 'reforma' || newJob.job_type === 'montaje' || newJob.job_type === 'visita'
                 "
               >
                 <ion-input
@@ -566,20 +576,15 @@ import {
               <!-- EDITAR INFORMACIÓN -->
               <div class="form-card edit-card">
                 <div class="price-label">✏️ Información del trabajo</div>
-                <div class="jf-input">
+                <label class="jf-input">
                   <span>Tipo de trabajo</span>
-                  <div class="tipo-chips" role="radiogroup" aria-label="Tipo de trabajo">
-                  <button
-                    type="button"
-                    *ngFor="let t of tiposTrabajo"
-                    class="tipo-chip"
-                    role="radio"
-                    [class.on]="selectedJob.job_type === t.k"
-                    [attr.aria-checked]="selectedJob.job_type === t.k"
-                    (click)="selectedJob.job_type = t.k"
-                  >{{ t.l }}</button>
-                </div>
-                </div>
+                  <select [(ngModel)]="selectedJob.job_type">
+                    <option value="mudanza">Mudanza</option>
+                    <option value="montaje">Montaje</option>
+                    <option value="reforma">Reforma</option>
+                    <option value="visita">Visita</option>
+                  </select>
+                </label>
                 <div class="jf-grid2">
                   <label class="jf-input">
                     <span>Cliente</span>
@@ -1530,43 +1535,6 @@ import {
         box-shadow: var(--finance-shadow-soft);
       }
 
-      /* Tipo de trabajo: 3 botones con emoji, iguales (como en Núcleo) */
-      .tipo-label {
-        font-weight: 700;
-        font-size: 14px;
-        color: var(--finance-primary-dark);
-        margin: 0 0 8px 4px;
-      }
-      .tipo-chips {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        margin-bottom: 14px;
-      }
-      .tipo-chip {
-        min-height: 50px;
-        padding: 0 6px;
-        border-radius: 14px;
-        border: 1.5px solid var(--t-border);
-        background: var(--t-surface);
-        color: var(--finance-text);
-        font: inherit;
-        font-weight: 700;
-        font-size: 15px;
-        white-space: nowrap;
-        cursor: pointer;
-        transition: background 0.15s, color 0.15s, border-color 0.15s;
-      }
-      .tipo-chip.on {
-        background: var(--finance-primary);
-        border-color: var(--finance-primary);
-        color: #fff;
-      }
-      .tipo-chip:focus-visible {
-        outline: 2px solid var(--finance-primary);
-        outline-offset: 2px;
-      }
-
       .form-item {
         --background: var(--t-surface);
 
@@ -2029,12 +1997,6 @@ export class AdminTrabajosPage implements OnInit {
 
   showCreateModal = false;
 
-  tiposTrabajo = [
-    { k: "mudanza", l: "🚚 Mudanza" },
-    { k: "montaje", l: "🪛 Montaje" },
-    { k: "reforma", l: "🧱 Reforma" },
-  ];
-
   newJob: any = {
     job_type: "mudanza",
     client_name: "",
@@ -2295,6 +2257,7 @@ export class AdminTrabajosPage implements OnInit {
   detailsPlaceholder(type: string): string {
     if (type === "mudanza") return "Qué hay que mover: muebles, cajas, electrodomésticos, pisos, ascensor…";
     if (type === "montaje") return "Qué hay que montar: muebles, cocina, armarios, medidas…";
+    if (type === "visita") return "Qué hay que ver en la visita: estancias, medidas, estado, fotos…";
     return "Qué hay que hacer en la obra: estancias, materiales, plazos…";
   }
 
@@ -2364,13 +2327,17 @@ export class AdminTrabajosPage implements OnInit {
 
     if (
       (this.newJob.job_type === "reforma" ||
-        this.newJob.job_type === "montaje") &&
+        this.newJob.job_type === "montaje" ||
+        this.newJob.job_type === "visita") &&
       !this.newJob.work_point
     ) {
       return "Falta el punto de trabajo";
     }
 
-    const priceError = this.priceError(this.newJob.price_type, this.newJob.price_amount);
+    const priceError =
+      this.newJob.job_type === "visita"
+        ? null
+        : this.priceError(this.newJob.price_type, this.newJob.price_amount);
     if (priceError) {
       return priceError;
     }

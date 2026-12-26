@@ -58,7 +58,7 @@ async function redirectOut(
 
 /** Guard genérico: permite la ruta solo a los roles indicados. */
 export function roleGuard(...roles: Role[]): CanActivateFn {
-  return async () => {
+  return async (_route, state) => {
     const supabase = inject(SupabaseService);
     const router = inject(Router);
 
@@ -70,6 +70,14 @@ export function roleGuard(...roles: Role[]): CanActivateFn {
       !profile.must_change_password
     ) {
       return true;
+    }
+
+    // Sin sesión: al login guardando la ruta pedida (p. ej. el enlace
+    // directo a un trabajo), para aterrizar en ella tras entrar.
+    if (!profile) {
+      return router.createUrlTree(["/login"], {
+        queryParams: { volver: state.url },
+      });
     }
 
     return redirectOut(supabase, router, profile);
