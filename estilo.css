@@ -1741,6 +1741,7 @@ button.cuenta.sin{cursor:pointer;font:inherit;font-size:12.5px;font-weight:600}b
 /* cifras de Mi dinero */
 .md-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .md-kpi{background:var(--card);border-radius:var(--r);padding:16px 18px;display:grid;gap:4px;align-content:start;box-shadow:var(--shadow)}
+a.md-kpi{text-decoration:none;color:inherit}.saldos6{margin-bottom:16px}.saldos6 .md-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.caja-t{font-size:14px;margin:18px 0 6px}.caja-sel{width:auto;max-width:130px}@media(max-width:980px){.saldos6 .md-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .md-kpi .et{font-size:12.5px;color:var(--mut);font-weight:600;display:flex;align-items:center;gap:6px}
 .md-kpi .et .sg{width:24px;height:24px}.md-kpi .et .sg svg.i{width:13px;height:13px}
 .md-kpi .v{font-size:28px;font-weight:700;line-height:1.15}
