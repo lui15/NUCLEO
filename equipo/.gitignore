@@ -1,0 +1,20 @@
+# Dependencias y cachés (se regeneran con npm install / ng build)
+node_modules/
+.angular/
+www/
+
+# Configuración de Firebase del móvil (no se sube)
+android/app/google-services.json
+
+# Varios
+*.log
+.DS_Store
+
+# Firebase iOS (lo crea la compilación en la nube)
+ios/App/App/GoogleService-Info.plist
+
+# APK generadas para instalar a mano
+apk/
+
+# Capturas de pruebas
+.playwright-mcp/
