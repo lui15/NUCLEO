@@ -1,7 +1,7 @@
 // Finanzas e historiales del móvil (Luis, 12-12): empresa y personal juntos, por mes.
 // Empresa = trabajos terminados, gastos y pagos al equipo de Tramo, y cargos del banco marcados «Empresa» que no estén ya apuntados.
 // Personal = las mismas cuentas que «Mi dinero» (personalMes). El dinero de trabajos cuenta una sola vez: en el trabajo.
-import { N, esc, n, r2, eur, mesAct, mesLabel, mesNom, fechaDM, nombre, TIPO, precioJob, personalMes, fijosMes, ingFijosMes, bkDe, cuentas, guardarCierreMes } from './datos.js';
+import { cajaEmp, N, esc, n, r2, eur, mesAct, mesLabel, mesNom, fechaDM, nombre, TIPO, precioJob, personalMes, fijosMes, ingFijosMes, bkDe, cuentas, guardarCierreMes } from './datos.js';
 
 import { pagosSinGasto } from '../comun/caja.js';
 const E = { tab: 'fin', ver: '', todo: {}, largas: new Set() };
@@ -12,11 +12,17 @@ const dias = (a, b) => Math.abs(new Date(a + 'T12:00') - new Date(b + 'T12:00'))
 const total = (L, s) => r2(L.filter((x) => !x.no && s * x.imp > 0).reduce((a, x) => a + s * x.imp, 0));
 
 export function lineas(m) {
-  const L = [], banco = (N.banco?.movs || []).filter((x) => x.fecha?.startsWith(m));
+  const K = cajaEmp(), L = [], banco = (N.banco?.movs || []).filter((x) => x.fecha?.startsWith(m));
   const emp = (o) => L.push({ amb: 'empresa', ...o }), per = (o) => L.push({ amb: 'personal', ...o });
-  N.jobs.filter((j) => j.job_date?.startsWith(m) && j.status === 'finalizado').forEach((j) => emp({ f: j.job_date, t: j.client_name || TIPO[j.job_type] || 'Trabajo', cat: 'Trabajos', s: TIPO[j.job_type] || 'Trabajo', imp: precioJob(j), job: j.id }));
+  N.jobs.filter((j) => j.job_date?.startsWith(m) && j.status === 'finalizado').forEach((j) => {
+    // lo que falta por cobrar no suma hasta que se cobra (Luis, 27-12)
+    const p = K.pendientes.find((x) => x.job.id === j.id), tipo = TIPO[j.job_type] || 'Trabajo';
+    emp({ f: j.job_date, t: j.client_name || tipo, cat: 'Trabajos', s: p ? `${tipo} · ${p.cobrado ? 'falta cobrar ' + eur(p.falta) : 'sin cobrar'}` : tipo, imp: p ? p.cobrado || p.total : precioJob(j), no: !!p && !p.cobrado, job: j.id });
+  });
+  K.movs.filter((x) => x.clase === 'pago_tarjeta' && x.fecha?.startsWith(m)).forEach((x) => emp({ f: x.fecha, t: x.concepto || 'Pago de la tarjeta', cat: 'Tarjeta', s: 'Pago de la tarjeta', imp: -n(x.importe) }));
+  const conTarjeta = new Set(K.gastos.filter((g) => g.cuenta === 'Tarjeta').map((g) => g.id));
   const gastos = N.expenses.filter((x) => x.expense_date?.startsWith(m));
-  gastos.forEach((x) => { const t = x.description || GASTO[x.expense_type] || 'Gasto', ads = x.expense_type === 'publicidad' || PUBLI.test(t), cat = ads ? 'Publicidad' : GASTO[x.expense_type] || 'Otros'; emp({ f: x.expense_date, t, cat, s: cat, imp: -n(x.amount), ads }); });
+  gastos.forEach((x) => { const t = x.description || GASTO[x.expense_type] || 'Gasto', ads = x.expense_type === 'publicidad' || PUBLI.test(t), cat = ads ? 'Publicidad' : GASTO[x.expense_type] || 'Otros'; emp({ f: x.expense_date, t, cat, s: conTarjeta.has(x.id) ? `${cat} · con tarjeta, cuenta al pagarla` : cat, imp: -n(x.amount), ads, no: conTarjeta.has(x.id) }); });
   // si el pago ya está como gasto, no se repite
   pagosSinGasto(N.settlements || [], N.expenses).filter((x) => x.settlement_date?.startsWith(m)).forEach((x) => emp({ f: x.settlement_date, t: nombre(x.employee_id) || 'Equipo', cat: 'Equipo', s: PAGO[x.kind] || 'Pago al equipo', imp: -n(x.amount) }));
   // cargos del banco de la empresa: si ya hay un gasto igual apuntado, no se repiten

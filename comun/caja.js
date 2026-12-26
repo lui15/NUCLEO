@@ -43,7 +43,7 @@ export function calcCaja({ caja = null, efectivoAntes = null, jobs = [], expense
   const movs = caja.filter((x) => SIGNO[x.clase] && x.cuenta !== 'previo');
   const suma = (cuenta, t) => r2(movs.filter((x) => x.cuenta === cuenta && ms(x.creado) > t).reduce((a, x) => a + SIGNO[x.clase] * num(x.importe), 0)
     - gastos.filter((g) => g.cuenta === cuenta && ms(g.created_at) > t).reduce((a, g) => a + num(g.amount), 0));
-  const tarjeta = r2(gastos.filter((g) => g.cuenta === 'Tarjeta').reduce((a, g) => a + num(g.amount), 0) - movs.filter((x) => x.clase === 'pago_tarjeta').reduce((a, x) => a + num(x.importe), 0));
+  const tarjeta = r2(gastos.filter((g) => g.cuenta === 'Tarjeta').reduce((a, g) => a + num(g.amount), 0) - movs.filter((x) => x.clase === 'pago_tarjeta' && ms(x.creado) > primero).reduce((a, x) => a + num(x.importe), 0));
   const cob = {};
   caja.filter((x) => x.clase === 'cobro' && x.job_id).forEach((x) => { cob[x.job_id] = r2((cob[x.job_id] || 0) + num(x.importe)); });
   const pendientes = jobs.filter((j) => j.status === 'finalizado').map((j) => ({ job: j, total: r2(total(j)), cobrado: cob[j.id] || 0 }))
@@ -56,6 +56,17 @@ export function calcCaja({ caja = null, efectivoAntes = null, jobs = [], expense
     banco: (k, desdeISO = null) => suma(k, Math.max(primero, ms(desdeISO))),
   };
 }
+// (Luis, 27-12-2026) «Te queda» de un mes: lo cobrado de sus trabajos, menos los gastos y menos lo pagado de la tarjeta.
+// Lo que falta por cobrar no cuenta hasta que se cobra. Un gasto con tarjeta cuenta al pagar la tarjeta, no dos veces.
+export function realMes({ K, m, ing = 0, gas = 0 }) {
+  const del = (f) => String(f || '').startsWith(m), s = (l, v) => r2(l.reduce((a, x) => a + num(v(x)), 0));
+  const falta = K?.lista ? s(K.pendientes.filter((x) => del(x.job.job_date)), (x) => x.falta) : 0;
+  const tarjeta = K?.lista ? s(K.movs.filter((x) => x.clase === 'pago_tarjeta' && del(x.fecha)), (x) => x.importe) : 0;
+  const conTarjeta = K?.lista ? s(K.gastos.filter((g) => g.cuenta === 'Tarjeta' && del(g.expense_date)), (g) => g.amount) : 0;
+  const cobrado = r2(ing - falta), gasPagado = r2(gas - conTarjeta);
+  return { real: !!K?.lista, cobrado, falta, tarjeta, gasPagado, margen: r2(cobrado - gasPagado - tarjeta) };
+}
+export const textoReal = (e, eur) => (e.real ? `cobrado ${eur(e.cobrado)} · gastos ${eur(e.gasPagado)}${e.tarjeta ? ` · tarjeta ${eur(e.tarjeta)}` : ''}` : 'facturado menos gastos');
 // Los seis saldos que Luis quiere ver juntos
 export function seisSaldos({ K, cuentas, meDeben = 0 }) {
   const v = (k) => cuentas.find((c) => c.k === k)?.saldo ?? 0;
