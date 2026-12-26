@@ -10,7 +10,7 @@ export const AGENTES15 = [
   ['finanzas', 'Finanzas', '💶', '#2a78d6', 'Ingresos, gastos y cuánto queda'],
   ['clientes', 'Clientes', '🤝', '#0d9488', 'Solicitudes y presupuestos'],
   ['competencia', 'Competencia', '🕵️', '#e11d48', 'Qué hacen los rivales'],
-  ['desarrollo', 'Desarrollo', '🛠️', '#475569', 'Arreglos en Núcleo, Tramo y webs'],
+  ['desarrollo', 'Desarrollo', '🛠️', '#475569', 'Arreglos en Tramo y webs'],
   ['diseno', 'Diseño', '🎨', '#db2777', 'Cómo se ven y se usan las pantallas'],
   ['operaciones', 'Operaciones', '🏗️', '#16a34a', 'Trabajos, plazos y equipo'],
   ['agenda', 'Agenda', '📅', '#06b6d4', 'Fechas, vencimientos y cerebro'],

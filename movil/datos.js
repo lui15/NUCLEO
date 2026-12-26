@@ -1,7 +1,8 @@
 // Núcleo en el móvil · datos y cuentas. Las fórmulas son las mismas que en el panel (../app.js): si cambia una allí, cámbiala aquí.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { calcPrestamos, esDebo } from '../comun/prestamos.js';
-import { crearAccesoSolicitudes } from '../comun/solicitudes.js?v=2';
+import { calcCaja, seisSaldos, filasCaja } from '../comun/caja.js';
+import { crearAccesoSolicitudes } from '../comun/solicitudes.js?v=3';
 
 // Proyecto de las solicitudes de las webs: tiene su propia sesión (la misma que usa el panel en este navegador)
 const sol = createClient('https://obdetimymgchgqnlxbew.supabase.co', 'sb_publishable_vGYxgkMKDNJr1G0aq7vBMQ_lLUQfJqn', { auth: { storageKey: 'cos-sol', persistSession: true, autoRefreshToken: true } });
@@ -40,7 +41,7 @@ async function cargarNegocio() {
     sb.from('profiles').select('id,full_name,role,account_status,is_active,deleted_at,salary_type,payment_method'),
     sb.from('jobs').select('id,job_type,client_name,client_phone,pickup_point,dropoff_point,work_point,job_date,start_time,status,price_type,price_amount,closed_price,total_cost,encargado_id,created_at').order('job_date', { ascending: false }),
     sb.from('job_participants').select('job_id,employee_id,amount_earned'),
-    sb.from('expenses').select('id,expense_type,amount,expense_date,description').order('expense_date', { ascending: false }),
+    sb.from('expenses').select('id,expense_type,amount,expense_date,description,created_at').order('expense_date', { ascending: false }),
     sb.from('settlements').select('employee_id,amount,settlement_date,kind'), // (11-12) para lo pendiente de pagar al equipo (misma regla que payroll)
   ]);
   chk(p, j, jp, e);
@@ -54,14 +55,15 @@ async function cargarCentral() {
 }
 async function cargarDinero() {
   const desde = dAdd(hoy(), -120);
-  const [c, f, d, m, mv, im, bm] = await Promise.all([
+  const [c, f, d, m, mv, im, bm, cj] = await Promise.all([
     sb.from('fin_config').select('*').maybeSingle(), sb.from('fin_fijos').select('*').eq('activo', true).order('orden'), sb.from('fin_deudas').select('*').order('orden'),
     sb.from('fin_meses').select('*'), sb.from('fin_movs').select('*').order('fecha'),
     sb.from('fin_banco_importes').select('*').order('created_at', { ascending: false }).limit(60),
     todas(() => sb.from('fin_banco_movs').select('*').gte('fecha', desde).order('fecha', { ascending: false }).order('id')),
+    sb.from('fin_caja').select('*').order('creado'),
   ]);
   chk(c, f, d, m, mv, im);
-  N.fin = { config: c.data || {}, fijos: f.data.filter((x) => x.sentido !== 'ingreso'), ingFijos: f.data.filter((x) => x.sentido === 'ingreso'), deudas: d.data, meses: Object.fromEntries(m.data.map((x) => [x.mes, x])), movs: mv.data };
+  N.fin = { config: c.data || {}, fijos: f.data.filter((x) => x.sentido !== 'ingreso'), ingFijos: f.data.filter((x) => x.sentido === 'ingreso'), deudas: d.data, meses: Object.fromEntries(m.data.map((x) => [x.mes, x])), movs: mv.data, caja: filasCaja(cj) };
   N.banco = { importes: im.data, movs: bm };
 }
 async function cargarSol() {
@@ -79,7 +81,7 @@ export async function borrarSol(id) {
 }
 export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol']) {
   const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol };
-  await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Núcleo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));
+  await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Tramo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));
   N.ok = true;
 }
 
@@ -202,12 +204,16 @@ function efectivoMovs() {
 // (12-12) Lo enlazado a un movimiento del extracto ya está en su saldo, aunque se apunte después: no se suma otra vez.
 const delExtracto = () => new Set((N.banco?.movs || []).flatMap((x) => [x.apuntado?.fin_mov, ...(x.apuntado?.fin_movs || [])]).filter(Boolean).map(String));
 export const trasExtracto = (k, u, ya = delExtracto()) => r2(N.fin.movs.filter((x) => !(u && ya.has(String(x.id))) && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === k && (!u || String(x.creado || '') > u.created_at)).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0));
+// Saldos reales (26-12): la misma cuenta que el panel, comun/caja.js
+export const cajaEmp = () => calcCaja({ caja: N.fin?.caja, efectivoAntes: N.fin?.config?.efectivo_empresa, jobs: N.jobs, expenses: N.expenses, total: ingresoJob });
+export const saldosAhora = () => { const K = cajaEmp(); return { K, ...seisSaldos({ K, cuentas: cuentas().L, meDeben: prestamos().meDebenT }) }; };
 export function cuentas() {
+  const K = cajaEmp();
   const M = mesAct(), B = N.banco, mes = B.movs.filter((x) => x.fecha.startsWith(M) && !['transferencia', 'ignorar', 'casa'].includes(x.destino))
     // BBVA aún no tiene extractos: lo que entra y sale es lo apuntado a mano
     .concat(N.fin.movs.filter((x) => x.mes === M && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === 'BBVA').map((x) => ({ banco: 'BBVA', importe: (x.tipo === 'extra' ? -1 : 1) * n(x.monto) })));
   const suma = (L, s, v) => r2(L.filter((x) => s * n(x[v]) > 0).reduce((a, x) => a + s * n(x[v]), 0));
-  const L = ['Santander', 'Imagin', 'BBVA'].map((k) => { const u = B.importes.find((x) => x.banco === k), Mb = mes.filter((x) => bkDe(x.banco) === k); return { k, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + trasExtracto(k, u)) : k === 'BBVA' && N.fin.movs.some((x) => bkDe(x.banco) === k) ? trasExtracto(k) : null, nota: u ? `Según el extracto del ${fechaDM(u.created_at)}` : k === 'BBVA' ? 'Según lo que apuntes' : 'Sin extractos aún', ent: suma(Mb, 1, 'importe'), sal: suma(Mb, -1, 'importe') }; });
+  const L = ['Santander', 'Imagin', 'BBVA'].map((k) => { const u = B.importes.find((x) => x.banco === k), Mb = mes.filter((x) => bkDe(x.banco) === k); return { k, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + trasExtracto(k, u) + K.banco(k, u.created_at)) : k === 'BBVA' && N.fin.movs.some((x) => bkDe(x.banco) === k) ? r2(trasExtracto(k) + K.banco(k)) : null, nota: u ? `Según el extracto del ${fechaDM(u.created_at)}` : k === 'BBVA' ? 'Según lo que apuntes' : 'Sin extractos aún', ent: suma(Mb, 1, 'importe'), sal: suma(Mb, -1, 'importe') }; });
   const E = efectivoMovs(), Em = E.filter((x) => x.fecha.startsWith(M));
   L.push({ k: 'Efectivo', saldo: E.length ? r2(E.reduce((a, x) => a + x.imp, 0)) : null, nota: 'En mano', ent: suma(Em, 1, 'imp'), sal: suma(Em, -1, 'imp') });
   const A = N.fin.movs.filter((x) => x.tipo === 'ahorro').map((x) => ({ mes: x.mes, imp: (x.sub === 'Retiro' ? -1 : 1) * n(x.monto) })), Am = A.filter((x) => x.mes === M);

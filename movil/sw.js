@@ -9,8 +9,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((k) => k.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
 });
 self.addEventListener('push', (e) => {
-  let d = {}; try { d = e.data.json(); } catch { d = { titulo: 'Núcleo', cuerpo: e.data?.text() || '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Núcleo', { body: d.cuerpo || '', tag: d.etiqueta || 'nucleo', icon: 'icono-192.png', badge: 'icono-192.png', data: { url: d.url || './#avisos' } }));
+  let d = {}; try { d = e.data.json(); } catch { d = { titulo: 'Tramo', cuerpo: e.data?.text() || '' }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Tramo', { body: d.cuerpo || '', tag: d.etiqueta || 'nucleo', icon: 'icono-192.png', badge: 'icono-192.png', data: { url: d.url || './#avisos' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

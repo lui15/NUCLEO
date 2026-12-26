@@ -1,6 +1,6 @@
 {
-  "name": "Núcleo",
-  "short_name": "Núcleo",
+  "name": "Tramo",
+  "short_name": "Tramo",
   "description": "Nova, en el bolsillo: habla, aprueba y apunta.",
   "start_url": "./#hablar",
   "scope": "./",

@@ -8,7 +8,7 @@ export function crearAccesoSolicitudes(tramo, sol) {
     if(error) {
       const http = error.context?.status;
       if(http===401||http===403) throw errorSol('La sesión actual no tiene acceso a Solicitudes.','prohibido');
-      if(!http||http===404||http===503) throw errorSol('La conexión de Solicitudes con Núcleo aún no está disponible.','sin-puente');
+      if(!http||http===404||http===503) throw errorSol('La conexión de Solicitudes con Tramo aún no está disponible.','sin-puente');
       throw errorSol('No se pudo completar la consulta de Solicitudes.','error');
     }
     if(!data?.ok) throw errorSol('No se pudo completar la consulta de Solicitudes.','error');
