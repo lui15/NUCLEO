@@ -1,0 +1,86 @@
+# =====================================================================
+# Tramo · Compilación de iOS en un Mac en la nube (Codemagic) → TestFlight
+# Guía completa: docs/IOS_TESTFLIGHT.md
+#
+# Antes de la primera compilación, en Codemagic:
+#   1. Teams → Integrations → App Store Connect: añade la clave de API
+#      con el nombre "Tramo App Store Connect".
+#   2. App → Environment variables → grupo "tramo_ios":
+#        GOOGLE_SERVICE_INFO_PLIST = contenido de GoogleService-Info.plist en base64
+#        APP_STORE_APP_ID          = número "Apple ID" de la app en App Store Connect
+#   3. Firma: con la clave de API, Codemagic crea el certificado y el perfil
+#      de App Store solo (sección ios_signing).
+# =====================================================================
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    integrations:
+      app_store_connect: Tramo App Store Connect
+
+    environment:
+      groups:
+        - tramo_ios
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.tramo.app
+      node: 20
+      xcode: latest
+      cocoapods: default
+
+    # Solo se compila cuando se sube a la rama main (o a mano desde Codemagic)
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+
+    scripts:
+      - name: Instalar dependencias
+        script: npm ci
+
+      - name: Compilar la web (producción)
+        script: npx ng build --configuration production
+
+      - name: Archivo de Firebase para iOS
+        script: |
+          if [ -z "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "Falta GOOGLE_SERVICE_INFO_PLIST en el grupo tramo_ios" && exit 1
+          fi
+          echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/App/App/GoogleService-Info.plist
+
+      - name: Copiar la web al proyecto iOS e instalar pods
+        script: |
+          npx cap sync ios
+          cd ios/App && pod install --repo-update
+
+      # El certificado y el perfil los obtiene Codemagic solo (ios_signing de arriba)
+      - name: Aplicar la firma al proyecto
+        script: xcode-project use-profiles
+
+      - name: Número de compilación (+1 sobre el último de TestFlight)
+        script: |
+          LAST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)
+          cd ios/App && agvtool new-version -all $((LAST + 1))
+
+      - name: Compilar el .ipa
+        script: |
+          xcode-project build-ipa \
+            --workspace ios/App/App.xcworkspace \
+            --scheme App
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        # Para que lo prueben otras personas (grupo externo), quita el # de abajo:
+        # beta_groups:
+        #   - Equipo Tramo

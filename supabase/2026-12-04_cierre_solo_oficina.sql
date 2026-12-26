@@ -1,0 +1,5 @@
+-- APLICADO el 4-12-2026 en Supabase (migración cierre_trabajos_solo_oficina), con el sí de Luis.
+-- 1) cerrar_trabajo: solo admin y secretaría (el encargado ya no cierra).
+-- 2) cerrar_y_aprobar_trabajo: la oficina cierra y aprueba en un paso (queda finalizado,
+--    calcula lo ganado y avisa, reutilizando aprobar_trabajo).
+-- El texto completo está en las migraciones de Supabase (list_migrations).

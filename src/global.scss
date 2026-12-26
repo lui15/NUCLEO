@@ -1,0 +1,1169 @@
+/* Estilos globales de Tramo */
+@import "@ionic/angular/css/core.css";
+@import "@ionic/angular/css/normalize.css";
+@import "@ionic/angular/css/structure.css";
+@import "@ionic/angular/css/typography.css";
+@import "@ionic/angular/css/display.css";
+
+@import "@ionic/angular/css/padding.css";
+@import "@ionic/angular/css/float-elements.css";
+@import "@ionic/angular/css/text-alignment.css";
+@import "@ionic/angular/css/text-transformation.css";
+@import "@ionic/angular/css/flex-utils.css";
+
+/* Paleta oscura de Ionic (se activa con la clase ion-palette-dark) */
+@import "@ionic/angular/css/palettes/dark.class.css";
+
+html,
+body {
+  font-family: var(--t-font);
+  background: var(--t-bg);
+  color: var(--t-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+ion-content {
+  --background: var(--t-bg);
+}
+
+/* Botones sin mayúsculas forzadas (más moderno) */
+ion-button {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+/* Modales y alertas con el mismo estilo */
+ion-modal {
+  --border-radius: 24px;
+  --background: var(--t-bg);
+}
+
+ion-alert {
+  --background: var(--t-surface);
+}
+
+ion-alert .alert-wrapper {
+  border-radius: 20px !important;
+}
+
+ion-toast {
+  --border-radius: 14px;
+}
+
+ion-segment {
+  --background: var(--t-surface-3);
+}
+
+ion-segment-button {
+  --indicator-color: var(--t-surface);
+  --color: var(--t-muted);
+  --color-checked: var(--t-primary);
+}
+
+ion-searchbar {
+  --background: var(--t-surface-2) !important;
+  --color: var(--t-text) !important;
+  --placeholder-color: var(--t-muted) !important;
+  --icon-color: var(--t-muted) !important;
+}
+
+ion-item {
+  --color: var(--t-text);
+}
+
+ion-input,
+ion-textarea,
+ion-select {
+  --color: var(--t-text);
+  --placeholder-color: var(--t-faint);
+}
+
+ion-popover {
+  --background: var(--t-surface);
+}
+
+ion-action-sheet {
+  --background: var(--t-surface);
+  --color: var(--t-text);
+  --button-color: var(--t-text);
+}
+
+.balance-card {
+  text-align: center;
+  padding: 24px 16px;
+
+  .amount {
+    font-size: 2.2rem;
+    font-weight: 700;
+  }
+}
+
+/* Alertas con credenciales: respetar saltos de línea y permitir copiar */
+.credentials-alert .alert-message {
+  white-space: pre-line;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* =====================================================================
+   COMPONENTES DE INTERFAZ COMPARTIDOS (prefijo t-)
+   ===================================================================== */
+.t-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 4px max(16px, var(--t-safe-right)) 32px max(16px, var(--t-safe-left));
+  color: var(--t-text);
+}
+
+/* Cifras con ancho fijo: no "bailan" al cambiar y se alinean en columnas */
+.t-num,
+.t-hero-value,
+.t-hero-mini strong,
+.t-kpi-value,
+.t-row-end,
+.t-date,
+.t-badge,
+.t-month-summary strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================================
+   BENTO — cuadrícula de tarjetas de distintos tamaños
+   Móvil: 2 columnas (la tarjeta principal ocupa el ancho completo).
+   Tablet/escritorio: 4 columnas, la principal ocupa 2×2.
+   Dentro de .bento, un .t-kpis se "disuelve" y sus tarjetas entran
+   directamente en la cuadrícula.
+   ===================================================================== */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: var(--t-gap);
+
+  > .t-kpis {
+    display: contents;
+  }
+
+  > .t-hero,
+  > .jf-alert,
+  > .b-wide {
+    grid-column: 1 / -1;
+  }
+
+  > .jf-alert {
+    margin: 0;
+  }
+
+  .t-kpi {
+    min-height: 118px;
+  }
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    > .t-hero {
+      grid-column: span 2;
+      grid-row: span 2;
+    }
+
+    > .jf-alert {
+      grid-column: 1 / -1;
+      order: -1;
+    }
+  }
+}
+
+.b-wide {
+  grid-column: 1 / -1;
+}
+
+.t-section {
+  margin-top: 22px;
+}
+
+.t-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: var(--t-weight-heavy);
+    letter-spacing: -0.5px;
+  }
+
+  a,
+  button.t-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--t-touch);
+    padding: 0 4px;
+    margin-right: -4px;
+    font-size: 14px;
+    font-weight: 750;
+    color: var(--t-primary);
+    text-decoration: none;
+    background: none;
+    border: 0;
+  }
+}
+
+.t-card {
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: var(--t-radius);
+  box-shadow: var(--t-shadow);
+  padding: 16px;
+}
+
+/* Tarjeta principal destacada */
+.t-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: var(--t-radius-xl);
+  padding: 22px;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.25);
+
+  .t-hero-label {
+    font-size: 12px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    opacity: 0.85;
+  }
+
+  .t-hero-value {
+    display: block;
+    margin: 8px 0 4px;
+    font-size: 40px;
+    line-height: 1.05;
+    font-weight: 900;
+    letter-spacing: -1.4px;
+  }
+
+  .t-hero-sub {
+    font-size: 13px;
+    opacity: 0.85;
+  }
+
+  .t-hero-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .t-hero-mini {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    padding: 11px 12px;
+
+    span {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 17px;
+      font-weight: var(--t-weight-heavy);
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+html.ion-palette-dark .t-hero {
+  background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%);
+  box-shadow: none;
+}
+
+/* Indicadores */
+.t-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--t-gap);
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.t-kpi {
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: var(--t-radius-lg);
+  box-shadow: var(--t-shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--t-text);
+  text-decoration: none;
+
+  .t-kpi-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+  }
+
+  .t-kpi-label {
+    font-size: 12px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--t-muted);
+  }
+
+  .t-kpi-value {
+    font-size: 28px;
+    line-height: 1.1;
+    font-weight: var(--t-weight-heavy);
+    letter-spacing: -0.8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Tonos para iconos */
+.tone-blue { background: var(--t-primary-soft); color: var(--t-primary); }
+.tone-green { background: var(--t-success-soft); color: var(--t-success); }
+.tone-orange { background: var(--t-warning-soft); color: var(--t-warning); }
+.tone-red { background: var(--t-danger-soft); color: var(--t-danger); }
+.tone-purple { background: var(--t-purple-soft); color: var(--t-purple); }
+.tone-gray { background: var(--t-surface-3); color: var(--t-muted); }
+
+/* Accesos rápidos */
+.t-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--t-gap);
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.t-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 100px;
+  padding: 16px 14px;
+  border-radius: var(--t-radius-lg);
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  box-shadow: var(--t-shadow);
+  color: var(--t-text);
+  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  .t-tile-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+    display: grid;
+    place-items: center;
+    font-size: 23px;
+  }
+
+  .t-tile-label {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    line-height: 1.2;
+  }
+
+  .t-tile-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--t-surface-3);
+    color: var(--t-muted);
+  }
+
+  &.t-tile-disabled {
+    opacity: 0.6;
+  }
+}
+
+/* Listas */
+.t-list {
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: var(--t-radius-lg);
+  box-shadow: var(--t-shadow);
+  overflow: hidden;
+}
+
+.t-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--t-border);
+  background: transparent;
+  color: var(--t-text);
+  text-align: left;
+  font: inherit;
+  text-decoration: none;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:is(a, button):active {
+    background: var(--t-surface-2);
+  }
+
+  .t-row-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 19px;
+  }
+
+  .t-date {
+    width: 44px;
+    height: 46px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--t-primary-soft);
+    color: var(--t-primary);
+
+    strong {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    span {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+  }
+
+  .t-row-main {
+    flex: 1;
+    min-width: 0;
+
+    strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 750;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    span {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--t-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .t-row-end {
+    text-align: right;
+    flex-shrink: 0;
+    font-size: 16px;
+    font-weight: var(--t-weight-heavy);
+    letter-spacing: -0.3px;
+  }
+}
+
+.t-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.t-empty {
+  padding: 26px 16px;
+  text-align: center;
+  color: var(--t-muted);
+  font-size: 14px;
+
+  ion-icon {
+    display: block;
+    margin: 0 auto 8px;
+    font-size: 30px;
+    color: var(--t-faint);
+  }
+}
+
+.t-skeleton {
+  height: 70px;
+  border-radius: var(--t-radius);
+  background: linear-gradient(90deg, var(--t-surface-2), var(--t-surface-3), var(--t-surface-2));
+  background-size: 200% 100%;
+  animation: t-shimmer 1.2s infinite linear;
+}
+
+@keyframes t-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* =====================================================================
+   Selector de mes (Trabajos, Historial…)
+   ===================================================================== */
+.t-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px;
+  margin-bottom: 12px;
+  background: var(--t-surface);
+  border: 1px solid var(--t-border);
+  border-radius: var(--t-radius);
+  box-shadow: var(--t-shadow);
+}
+
+.t-month-arrow {
+  width: var(--t-touch);
+  height: var(--t-touch);
+  flex: 0 0 var(--t-touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+  background: var(--t-surface-2);
+  color: var(--t-primary);
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 20px;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+.t-month-current {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  color: var(--t-text);
+
+  strong {
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  span {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--t-muted);
+  }
+}
+
+.t-month-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+
+  > div {
+    padding: 12px;
+    background: var(--t-surface);
+    border: 1px solid var(--t-border);
+    border-radius: var(--t-radius);
+  }
+
+  span {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--t-muted);
+  }
+
+  strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--t-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Respuesta al toque en tarjetas que son enlaces */
+a.t-kpi,
+a.t-tile,
+a.t-hero {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Botones de icono de Ionic: nunca menos de 44 x 44 */
+ion-buttons ion-button {
+  min-width: var(--t-touch);
+  min-height: var(--t-touch);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.t-kpi:active,
+  a.t-tile:active,
+  a.t-hero:active,
+  .t-tile:active {
+    transform: none;
+  }
+}
+
+/* =====================================================================
+   BENTO MARCADO — tarjetas de color, altas y "siguiente trabajo"
+   ===================================================================== */
+.bento .b-tall {
+  grid-row: span 2;
+}
+
+/* Tarjetas con fondo de color suave en vez de blanco */
+.t-kpi.k-blue,
+.t-kpi.k-green,
+.t-kpi.k-orange,
+.t-kpi.k-purple {
+  border-color: transparent;
+  box-shadow: none;
+
+  .t-kpi-icon {
+    background: var(--t-surface);
+    box-shadow: var(--t-shadow);
+  }
+}
+.t-kpi.k-blue { background: var(--t-primary-soft); .t-kpi-label, .t-kpi-icon { color: var(--t-primary); } }
+.t-kpi.k-green { background: var(--t-success-soft); .t-kpi-label, .t-kpi-icon { color: var(--t-success); } }
+.t-kpi.k-orange { background: var(--t-warning-soft); .t-kpi-label, .t-kpi-icon { color: var(--t-warning); } }
+.t-kpi.k-purple { background: var(--t-purple-soft); .t-kpi-label, .t-kpi-icon { color: var(--t-purple); } }
+
+.t-kpi .t-kpi-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t-muted);
+  margin-top: -4px;
+}
+
+/* Tarjeta alta: la cifra baja al fondo y crece */
+.t-kpi.b-tall .t-kpi-value {
+  font-size: 34px;
+  letter-spacing: -1.2px;
+  margin-top: auto;
+}
+
+/* Siguiente trabajo: tarjeta ancha y oscura */
+.b-next {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 18px;
+  border-radius: var(--t-radius-lg);
+  background: #0f172a;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: var(--t-shadow-lg);
+
+  .b-next-date {
+    flex: 0 0 64px;
+    height: 72px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      font-size: 30px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -1px;
+    }
+    span {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #93c5fd;
+    }
+  }
+
+  .b-next-main {
+    flex: 1;
+    min-width: 0;
+
+    small {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #93c5fd;
+    }
+    strong {
+      display: block;
+      margin: 4px 0 3px;
+      font-size: 18px;
+      font-weight: var(--t-weight-heavy);
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    span {
+      display: block;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.72);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .b-next-more {
+    flex-shrink: 0;
+    align-self: flex-start;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.is-empty .b-next-date {
+    font-size: 26px;
+    color: #93c5fd;
+  }
+}
+
+html.ion-palette-dark .b-next {
+  background: #1e293b;
+  border: 1px solid var(--t-border);
+  box-shadow: none;
+}
+
+a.b-next {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+  &:active { transform: scale(0.98); }
+}
+
+@media (min-width: 768px) {
+  .bento > .b-next {
+    grid-column: span 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.b-next:active { transform: none; }
+}
+
+/* Indicador ancho en una sola línea: icono · nombre · cifra */
+.t-kpi.b-row {
+  flex-direction: row;
+  align-items: center;
+  min-height: 72px;
+
+  .t-kpi-label {
+    flex: 1;
+  }
+}
+
+/* =====================================================================
+   SISTEMA V2 — estilo dashboard (fondo gris, tarjetas blancas sin borde,
+   pastillas negras para lo activo, cifras grandes)
+   ===================================================================== */
+
+/* En el ordenador, las pantallas con menú dejan sitio al menú lateral */
+@media (min-width: 1024px) {
+  .ion-page:has(app-tabbar) {
+    padding-left: 264px;
+  }
+}
+
+/* Tarjetas: sin borde en modo claro, solo sombra suave */
+.t-card,
+.t-kpi:not(.k-blue):not(.k-green):not(.k-orange):not(.k-purple),
+.t-tile,
+.t-list,
+.t-month {
+  border-color: transparent;
+}
+html.ion-palette-dark :is(.t-card, .t-kpi, .t-tile, .t-list, .t-month) {
+  border-color: var(--t-border);
+}
+
+/* Selector de mes compacto: flechas redondas, mes en el centro */
+.t-month {
+  padding: 6px;
+  border-radius: 999px;
+}
+.t-month-arrow {
+  border-radius: 999px;
+  border: 0;
+  background: var(--t-surface-2);
+  color: var(--t-text);
+}
+.t-month-current strong {
+  font-size: 16px;
+  font-weight: 850;
+}
+
+/* Pestañas tipo pastilla (la activa en negro) */
+.t-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--t-surface);
+  box-shadow: var(--t-shadow);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  button,
+  a {
+    flex: 1 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--t-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 750;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+
+    &.on {
+      background: var(--t-ink);
+      color: var(--t-on-ink);
+    }
+
+    .t-seg-count {
+      min-width: 20px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--t-surface-3);
+      color: var(--t-muted);
+    }
+
+    &.on .t-seg-count {
+      background: rgba(255, 255, 255, 0.18);
+      color: inherit;
+    }
+  }
+}
+html.ion-palette-dark .t-seg button.on .t-seg-count {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+/* Chips de filtro */
+.t-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--t-border-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--t-text-2);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &.on {
+      background: var(--t-ink);
+      border-color: var(--t-ink);
+      color: var(--t-on-ink);
+    }
+  }
+}
+
+/* Variación (+12 % / −3 %) */
+.t-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--t-success-soft);
+  color: var(--t-success);
+
+  &.down {
+    background: var(--t-danger-soft);
+    color: var(--t-danger);
+  }
+
+  &.flat {
+    background: var(--t-surface-3);
+    color: var(--t-muted);
+  }
+}
+
+/* Tarjeta de panel con cabecera (título + acción) */
+.t-panel {
+  background: var(--t-surface);
+  border-radius: var(--t-radius-lg);
+  box-shadow: var(--t-shadow);
+  padding: 18px;
+}
+html.ion-palette-dark .t-panel {
+  border: 1px solid var(--t-border);
+}
+.t-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 850;
+    letter-spacing: -0.3px;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--t-muted);
+  }
+}
+
+/* Gráfico de barras simple (alturas en %, la barra actual resaltada) */
+.t-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 150px;
+  padding-top: 8px;
+
+  .t-bar {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    border: 0;
+    padding: 0;
+    background: none;
+    font: inherit;
+    color: var(--t-muted);
+    cursor: pointer;
+  }
+
+  .t-bar-fill {
+    width: 100%;
+    max-width: 34px;
+    min-height: 4px;
+    border-radius: 10px 10px 6px 6px;
+    background: var(--t-surface-3);
+    transition: height 0.4s ease;
+  }
+
+  .t-bar.on .t-bar-fill {
+    background: var(--t-primary);
+  }
+
+  .t-bar.neg .t-bar-fill {
+    background: var(--t-danger-soft);
+  }
+
+  .t-bar.on.neg .t-bar-fill {
+    background: var(--t-danger);
+  }
+
+  .t-bar-label {
+    font-size: 11px;
+    font-weight: 750;
+    text-transform: capitalize;
+  }
+
+  .t-bar.on .t-bar-label {
+    color: var(--t-text);
+  }
+}
+
+/* Botón principal negro y botón secundario */
+.t-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t-ink);
+  color: var(--t-on-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 19px;
+  }
+
+  &.ghost {
+    background: var(--t-surface);
+    color: var(--t-text);
+    box-shadow: var(--t-shadow);
+  }
+
+  &.primary {
+    background: var(--t-primary);
+    color: #fff;
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Botón flotante "+" */
+.t-fab {
+  position: fixed;
+  right: max(18px, var(--t-safe-right));
+  bottom: calc(96px + var(--t-safe-bottom));
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 22px 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t-ink);
+  color: var(--t-on-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 12px 28px rgba(11, 13, 18, 0.28);
+  cursor: pointer;
+
+  ion-icon {
+    font-size: 24px;
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  @media (min-width: 1024px) {
+    bottom: 32px;
+    right: 32px;
+  }
+}
+
+/* Rejilla de paneles en el ordenador */
+.t-grid-2 {
+  display: grid;
+  gap: var(--t-gap);
+
+  @media (min-width: 900px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* La barra inferior flota sobre el contenido: deja sitio al final de cada pantalla */
+@media (max-width: 1023.98px) {
+  .ion-page:has(app-tabbar) ion-content {
+    --padding-bottom: calc(96px + var(--t-safe-bottom));
+  }
+}

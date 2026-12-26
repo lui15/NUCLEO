@@ -1,0 +1,8 @@
+[build]
+  command = "node node_modules/@angular/cli/bin/ng.js build"
+  publish = "www/browser"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
