@@ -10,8 +10,8 @@ import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, 
 import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
-import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=63';
-import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=3';
+import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=64';
+import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, contestadoHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=4';
 import { empezar, terminar, apuntarHecho, activa, descanso, levantarse, TA } from './personal.js?v=1';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
@@ -417,8 +417,10 @@ const I = {
 };
 const saludo = () => { const h = new Date().getHours(); return h < 13 ? 'Buenos días, Luis' : h < 20 ? 'Buenas tardes, Luis' : 'Buenas noches, Luis'; };
 function hiloHTML() {
+  const vacio = !DIR.msgs.length && !ACC.length, pre = preguntaHTML(), sug = `<div class="sugs">${SUGS.map((s) => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  if (vacio && (pre || contestadoHTML()) && DIR.estado !== 'pensando' && !DIR.error) return pre + contestadoHTML() + sug;
   if (!DIR.msgs.length && !ACC.length && !preguntaHTML()) return `<div class="hola"><img src="icono.svg" alt="" width="52" height="52"><h1>${esc(saludo())}.<br><span>¿En qué nos enfocamos?</span></h1><div class="sugs">${SUGS.map((s) => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
-  return DIR.msgs.map((m) => m.rol === 'tool' ? `<div class="tool">🔎 ${esc(m.texto)}</div>`
+  return contestadoHTML(true) + DIR.msgs.map((m) => m.rol === 'tool' ? `<div class="tool">🔎 ${esc(m.texto)}</div>`
     : m.rol === 'archivo' ? `<div class="archivo ${m.estado}"><span>${m.estado === 'error' ? '⚠️' : m.estado === 'listo' ? '✅' : '📄'}</span><div><b>${esc(m.texto)}</b><small>${esc(m.detalle || '')}</small></div></div>`
     : `<div class="msg ${m.rol}">${m.rol === 'ella' ? (otroIdioma(m.texto) ? '…' : md(m.texto)) : esc(m.texto)}</div>`).join('')
     + ACC.map((a) => { const [t, x] = descAccion(a); return `<div class="accion"><div class="t">${esc(t)}</div><div>${esc(x)}</div><div class="row"><button class="ok" data-acc="si">Sí, guárdalo</button><button class="no" data-acc="no">No</button></div></div>`; }).join('')
@@ -426,7 +428,7 @@ function hiloHTML() {
     + (DIR.estado === 'pensando' ? '<div class="pensando"><i></i><i></i><i></i></div>' : '')
     + (DIR.error ? `<div class="aviso-error">⚠️ ${esc(DIR.error)}</div>` : '');
 }
-function pintarHilo() { const h = $('hilo'); if (!h) return; h.innerHTML = hiloHTML(); h.scrollTop = h.scrollHeight; }
+function pintarHilo() { const h = $('hilo'); if (!h) return; h.innerHTML = hiloHTML(); h.scrollTop = DIR.msgs.length || ACC.length ? h.scrollHeight : 0; }
 function pintarEstado() {
   const voz = directora.enVoz;
   const capa = $('capa'); if (capa) { capa.hidden = !voz; capa.dataset.estado = DIR.estado; }
@@ -982,10 +984,10 @@ async function refrescar() {
 }
 // Mi control: mientras se mira, el estado del ordenador se pregunta cada 5 segundos
 let pcAntes = false;
-let nocaAntes = ''; setInterval(async () => { if (view !== 'hablar' || document.hidden || $('app').hidden) return; try { await cargarPc(); const c = nocaClave(); if (c !== nocaAntes) { nocaAntes = c; const l = $('nocaLin'); if (l) l.innerHTML = nocaLinea(); pintarHilo(); } } catch { /* se ve en Mi control */ } }, 4000);
+let nocaAntes = ''; setInterval(async () => { if (view !== 'hablar' || document.hidden || $('app').hidden) return; try { await cargarPc(); const c = nocaClave(); if (c !== nocaAntes && puedePintar()) { nocaAntes = c; const l = $('nocaLin'); if (l) l.innerHTML = nocaLinea(); pintarHilo(); } } catch { /* se ve en Mi control */ } }, 4000);
 setInterval(async () => { if (view !== 'control' || document.hidden || $('app').hidden) return; try { const c = await cargarPc(), v = conectado(); if ((c || v !== pcAntes) && puedePintar() && !hojaAbierta() && view === 'control') pintar(); pcAntes = v; } catch { /* se ve en la señal */ } }, 5000);
 iniciar({
-  toast, pintar, notas: () => cargarAvisos(),
+  toast, pintar, repintaChat: pintarHilo, notas: () => cargarAvisos(),
   porDecidir: () => D.opps.length,
   importantes: () => D.notas.filter((x) => x.fijada || x.prioridad === 'alta'),
   agentes: () => sinVer(pendientesAgentes(datosAg())).sort(ordenAg).map((i) => ({ k: i.k, titulo: i.titulo || 'Sin título', icono: agenteDe(i.agente).i, sub: `${agenteDe(i.agente).n} · ${TIPO_AG[i.tipo][0].replace(/^\S+ /, '')}` })),

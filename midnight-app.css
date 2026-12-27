@@ -1,46 +1,46 @@
 /* TRAMO · MIDNIGHT dentro de la app del móvil (27-12-2026): los doce apartados con la misma noche que el resto.
    Todo cuelga de html.enapp.midnight: el panel del ordenador y la vista del equipo no cambian. */
 html.enapp.midnight{color-scheme:dark;
-  --bg:#101521;--card:#202838;--soft:#151c29;--soft2:#2a3447;--line:#374154;--line2:#43506a;
-  --ink:#f7f9ff;--ink-hover:#dfe6f3;--mut:#acb8cb;
-  --naranja:#fca311;--acc:#fca311;--acc2:#ffc870;--acc-ink:#14213d;--acc-txt:#fca311;--focus:#fca311;--hl:#fca311;--hatch:#2a3447;--hero:linear-gradient(145deg,#ffb638,#f08c00);
-  --ok-t:#66cfae;--ok-b:#153a35;--at-t:#fca311;--at-b:#3b2e18;--mal-t:#f08a95;--mal-b:#44262f;--inf-t:#8db4ff;--inf-b:#22335a;--neu-t:#acb8cb;--neu-b:#2a3447;
-  --good:#66cfae;--goodtxt:#66cfae;--warn:#fca311;--bad:#f08a95;--aviso-b:#2b2622;--aviso-l:#6d542f;--wa:#15856f;
-  --c-mud:#8db4ff;--c-obra:#fca311;--c-arma:#66cfae;--grid:#2a3447;--axis:#43506a;--off:#7d8aa3;--offbg:#1a2130;
-  --san:#f08a95;--san-bg:#44262f;--ima:#7fc4e4;--ima-bg:#173445;--bbva:#8db4ff;--bbva-bg:#22335a;--efe:#66cfae;--efe-bg:#153a35;--sale-bar:#f08a95;--entra-bar:#66cfae;--aho-bar:#fca311;
-  --shadow:none;--shadow2:0 24px 60px -20px #000;background:#0c1019}
-html.enapp.midnight body{background:linear-gradient(180deg,#161a27,#101521 34%,#080c15)}
+  --bg:#0d0f11;--card:#1c2023;--soft:#111416;--soft2:#272c30;--line:#30363b;--line2:#434a50;
+  --ink:#f7f8f8;--ink-hover:#dde1e5;--mut:#b1b8be;
+  --naranja:#c6f432;--acc:#c6f432;--acc2:#e3fb9b;--acc-ink:#14171a;--acc-txt:#c6f432;--focus:#c6f432;--hl:#c6f432;--hatch:#272c30;--hero:linear-gradient(145deg,#d6fb5c,#b2e01c);
+  --ok-t:#c6f432;--ok-b:#262d14;--at-t:#c6f432;--at-b:#262d14;--mal-t:#f08a95;--mal-b:#44262f;--inf-t:#8db4ff;--inf-b:#22335a;--neu-t:#b1b8be;--neu-b:#272c30;
+  --good:#c6f432;--goodtxt:#c6f432;--warn:#c6f432;--bad:#f08a95;--aviso-b:#1e2317;--aviso-l:#55652a;--wa:#15856f;
+  --c-mud:#8db4ff;--c-obra:#fca311;--c-arma:#66cfae;--grid:#272c30;--axis:#434a50;--off:#868e95;--offbg:#171a1c;
+  --san:#f08a95;--san-bg:#44262f;--ima:#7fc4e4;--ima-bg:#173445;--bbva:#8db4ff;--bbva-bg:#22335a;--efe:#66cfae;--efe-bg:#153a35;--sale-bar:#f08a95;--entra-bar:#c6f432;--aho-bar:#fca311;
+  --shadow:none;--shadow2:0 24px 60px -20px #000;background:#0b0d0f}
+html.enapp.midnight body{background:linear-gradient(180deg,#121517,#0d0f11 34%,#08090b)}
 html.enapp.midnight body::before{display:none}
 html.enapp.midnight main{padding:10px 18px calc(124px + env(safe-area-inset-bottom))}
 /* fichas */
 html.enapp.midnight :is(.card,.cuadro,.wc,.bkm,.fl,.agb-it):not(#x){background-color:var(--card);border-radius:20px;border-color:transparent;box-shadow:none}
 /* cifras: ficha noche y el número de color */
-html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi,.an-hero):not(#x):not(#y){--m1:#202838;--m:#202838;--kt:#f7f9ff;--ink:#f7f9ff;--mut:#acb8cb;--mf:#8db4ff;background:var(--card);border-radius:20px;box-shadow:none}
-html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi):nth-child(4n+2):not(#x):not(#y){--mf:#fca311}
-html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi):nth-child(4n+3):not(#x):not(#y){--mf:#66cfae}
-html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi):nth-child(4n+4):not(#x):not(#y){--mf:#f7f9ff}
+html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi,.an-hero):not(#x):not(#y){--m1:#1c2023;--m:#1c2023;--kt:#f7f8f8;--ink:#f7f8f8;--mut:#b1b8be;--mf:#8db4ff;background:var(--card);border-radius:20px;box-shadow:none}
+html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi):nth-child(4n+2):not(#x):not(#y){--mf:#c6f432}
+html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi):nth-child(4n+3):not(#x):not(#y){--mf:#c6f432}
+html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi):nth-child(4n+4):not(#x):not(#y){--mf:#f7f8f8}
 html.enapp.midnight :is(.md-kpi .v,.kpi .k-val,.bento-card .k-val,.stat .s-val,.wk b,.ini-cifra b,.an-kpi b,.scard b):not(#x):not(#y){color:var(--mf);font-size:clamp(20px,6.4vw,26px);letter-spacing:-.02em}
 html.enapp.midnight .tarjeta:not(#x):not(#y){border-radius:22px;box-shadow:none}
 html.enapp.midnight .tarjeta.san:not(#x):not(#y){--m1:#963848;--m:#7e2a39}html.enapp.midnight .tarjeta.ima:not(#x):not(#y){--m1:#256f91;--m:#1a566f}
 html.enapp.midnight .tarjeta.bbva:not(#x):not(#y){--m1:#33558f;--m:#263f6d;background:linear-gradient(150deg,var(--m1),var(--m))}html.enapp.midnight .tarjeta.efe2:not(#x):not(#y){--m1:#1f7565;--m:#175447}
 html.enapp.midnight .tarjeta:is(.aho,.emp):not(#x):not(#y){--m1:#86661f;--m:#6a4f16;--kt:#fff}
 /* botones y pestañas */
-html.enapp.midnight .btn:not(.btn2,.peligro,:disabled):not(#x):not(#y){background:#fca311;color:#14213d;border-radius:16px;box-shadow:none}
+html.enapp.midnight .btn:not(.btn2,.peligro,:disabled):not(#x):not(#y){background:#c6f432;color:#14171a;border-radius:16px;box-shadow:none}
 html.enapp.midnight .btn2:not(#x){background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:16px}
-html.enapp.midnight :is(.tabs button.on,.subtabs a.on,.agb-tab[aria-selected="true"],.pd-tabs button.on):not(#x):not(#y){background:#fca311;color:#14213d;box-shadow:none}
-html.enapp.midnight .chip.on,html.enapp.midnight .chips .on{background:#fca311;color:#14213d}
+html.enapp.midnight :is(.tabs button.on,.subtabs a.on,.agb-tab[aria-selected="true"],.pd-tabs button.on):not(#x):not(#y){background:#c6f432;color:#14171a;box-shadow:none}
+html.enapp.midnight .chip.on,html.enapp.midnight .chips .on{background:#c6f432;color:#14171a}
 /* ventanas y campos */
 html.enapp.midnight .modal{background:rgba(4,6,11,.72)}
-html.enapp.midnight .modal-card{background:#171e2c;border:1px solid var(--line);border-radius:26px;box-shadow:none}
+html.enapp.midnight .modal-card{background:#14171a;border:1px solid var(--line);border-radius:26px;box-shadow:none}
 html.enapp.midnight :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){background-color:var(--soft);border-color:var(--line);color:var(--ink)}
-html.enapp.midnight ::placeholder{color:#8c99b0}
-html.enapp.midnight .toast{background:#f7f9ff;color:#14213d}
+html.enapp.midnight ::placeholder{color:#8f979e}
+html.enapp.midnight .toast{background:#f7f8f8;color:#14171a}
 /* Trabajos */
-html.enapp.midnight .tj-mov button.on:not(#x):not(#y),html.enapp.midnight .tj-mov .on:not(#x):not(#y){background:#fca311;color:#14213d;box-shadow:none}
-html.enapp.midnight .tj-mov .on:not(#x) *:not(#y){color:#14213d}
+html.enapp.midnight .tj-mov button.on:not(#x):not(#y),html.enapp.midnight .tj-mov .on:not(#x):not(#y){background:#c6f432;color:#14171a;box-shadow:none}
+html.enapp.midnight .tj-mov .on:not(#x) *:not(#y){color:#14171a}
 html.enapp.midnight .tj-lista:not(#x):not(#y){background:none}
 html.enapp.midnight .tj-lista .tc-job:not(#x){background:var(--card);border:0;border-radius:20px;box-shadow:none;padding:14px 16px}
-html.enapp.midnight .tj-lista .tc-hora:not(#x){background:var(--soft);color:#fca311}
+html.enapp.midnight .tj-lista .tc-hora:not(#x){background:var(--soft);color:#c6f432}
 /* Cuentas */
 html.enapp.midnight .bk-page .bk-cuadro:not(.bk-saldo):not(#x){background:var(--card);border:0;border-radius:20px;box-shadow:none}
 html.enapp.midnight .bk-page .bk-tipo:not(#x){background:var(--inf-b);color:var(--inf-t);font-size:13px}
@@ -54,11 +54,11 @@ html.enapp.midnight .bk-page .bk-saldo small{font-size:13px}
 html.enapp.midnight .bk-flujo-kpi:not(#x){background:var(--card);border:0;border-radius:20px}
 /* Calendario */
 html.enapp.midnight .cal-crear .cc-b:not(#x):not(#y){background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:none}
-html.enapp.midnight .cal-crear .cc-b.cc-trab:not(#x):not(#y){background:#fca311;border-color:#fca311;color:#14213d}
+html.enapp.midnight .cal-crear .cc-b.cc-trab:not(#x):not(#y){background:#c6f432;border-color:#c6f432;color:#14171a}
 html.enapp.midnight .cal-crear .cc-b.cc-b :is(b,small,span:not(.cc-tag)):not(#x):not(#y){color:inherit}html.enapp.midnight .cal-crear .cc-b.cc-b:not(.cc-trab) small:not(#x):not(#y){color:var(--mut)}
 html.enapp.midnight .cal-crear .cc-b.cc-b .cc-ic:not(#x):not(#y){background:var(--soft)}
-html.enapp.midnight .cal-crear .cc-tag:not(#x):not(#y){background:var(--soft);color:#fca311;font-size:13px}
-html.enapp.midnight .cal-vistas button[aria-pressed=true]:not(#x){background:#fca311;color:#14213d}
+html.enapp.midnight .cal-crear .cc-tag:not(#x):not(#y){background:var(--soft);color:#c6f432;font-size:13px}
+html.enapp.midnight .cal-vistas button[aria-pressed=true]:not(#x){background:#c6f432;color:#14171a}
 html.enapp.midnight .cal-filtros button[aria-pressed=true]:not(#x){background:var(--soft2);color:var(--ink);border-color:#8db4ff}
 html.enapp.midnight .cal-ficha:not(#x){background:var(--soft);border:0;border-radius:18px}
 /* Equipo */
@@ -74,9 +74,26 @@ html.enapp.midnight .eq-pagos>div>span{min-width:0;overflow-wrap:anywhere}html.e
 html.enapp.midnight input::placeholder{text-overflow:ellipsis}html.enapp.midnight input:placeholder-shown{text-overflow:ellipsis}
 html.enapp.midnight :is(.tj-lista .tc-hora,.tarjeta b.num):not(#x){white-space:nowrap}
 html.enapp.midnight .tp-dos>div:not(.tp-limpio-c){background:var(--soft)}html.enapp.midnight .tp-barra{background:var(--soft)}html.enapp.midnight .tp-lista li.ahora{background:var(--soft)}
-html.enapp.midnight .tp{--tp-enc:#fca311;--tp-fur:#ffc870;--tp-eq:#8db4ff;--tp-limpio:#66cfae}
+html.enapp.midnight .tp{--tp-enc:#c6f432;--tp-fur:#e3fb9b;--tp-eq:#8db4ff;--tp-limpio:#66cfae}
 html.enapp.midnight .tp-val{font-size:calc(clamp(18px,5.4vw,26px)/var(--cif))}
 html.enapp.midnight .tp-meta{grid-column:1/-1;display:grid;gap:4px;padding-left:20px;font-size:13px;font-weight:700}
-html.enapp.midnight .tp-mb{display:block;height:8px;border-radius:9px;background:#33405a;overflow:hidden}html.enapp.midnight .tp-mb i{display:block;height:100%;border-radius:9px;background:#fca311}html.enapp.midnight li.si .tp-mb i{background:#66cfae}
+html.enapp.midnight .tp-mb{display:block;height:8px;border-radius:9px;background:#343a3f;overflow:hidden}html.enapp.midnight .tp-mb i{display:block;height:100%;border-radius:9px;background:#c6f432}html.enapp.midnight li.si .tp-mb i{background:#c6f432}
 /* botones cómodos para el dedo (27-12) */
 html.enapp.midnight :is(main,#modal) :is(.btn,.btn2,.tabs button,.seg button,.lnk,a.sm):not(#x){min-height:44px}
+/* pulido (27-12, referencias de Luis): fichas sin huecos, pastillas e iconos en vez de dibujos sueltos */
+html.enapp.midnight :is(.card,.cuadro,.md-kpi,.kpi,.stat,.scard,.bento-card,.tarjeta,.wk):not(#x):not(#y){border-radius:24px}
+html.enapp.midnight :is(.kpi,.md-kpi):not(#x):not(#y){min-height:0;padding:16px 16px 14px}html.enapp.midnight .kpi .k-ic{display:none}
+html.enapp.midnight :is(.btn,.btn2):not(#x):not(#y){border-radius:99px}
+html.enapp.midnight .cal-crear .cc-b .cc-ic:not(#x):not(#y){display:grid;place-items:center;font-size:0;color:#c6f432;border-radius:50%}
+html.enapp.midnight .cal-crear .cc-b .cc-ic::before{content:'';width:24px;height:24px;background:currentColor;-webkit-mask:var(--ci) center/contain no-repeat;mask:var(--ci) center/contain no-repeat;--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E")}
+html.enapp.midnight .cal-crear .cc-b:nth-child(2) .cc-ic::before{--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E")}
+html.enapp.midnight .cal-crear .cc-b.cc-trab .cc-ic::before{--ci:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6h12v11H2zM14 10h4l4 4v3h-8z'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E")}
+html.enapp.midnight :is(.btn,.btn2):not(#x):not(#y):not(#z){border-radius:99px}
+html.enapp.midnight .cal-crear .cc-b.cc-b .cc-ic:not(#x):not(#y):not(#z){display:flex;align-items:center;justify-content:center;line-height:0}html.enapp.midnight .cal-crear .cc-b .cc-ic::before{flex:none;background:#c6f432}
+html.enapp.midnight .kpi .spark:empty{display:none}
+html.enapp.midnight .scard .sc-b>:is(.mini,.mhatch){display:none}html.enapp.midnight .scard .sc-ic{background:#111416}
+/* un solo verde en toda la app (27-12, lo pide Luis) */
+html.enapp.midnight .cal .cal-d.hoy:not(#x):not(#y){border-color:#c6f432;box-shadow:0 0 0 1px #c6f432}
+html.enapp.midnight .pill.est-on:not(#x){color:#c6f432;background:#262d14}
+html.enapp.midnight :is(.subtabs a.on,.pd-tabs .on,.segm .on,.chip.on,[aria-selected=true],[aria-pressed=true]) :is(.n,.num,.cnt,.badge,.pill,b,small,span):not(#x):not(#y){color:#14171a}
+html.enapp.midnight :is(.subtabs a,.tj-seg button).on .num:not(#x):not(#y):not(#z){color:#14171a;background:rgba(20,23,26,.14);opacity:1}html.enapp.midnight .subtabs a:not(.on) .num:not(#x):not(#y):not(#z){color:#f7f8f8;background:#343a3f}
