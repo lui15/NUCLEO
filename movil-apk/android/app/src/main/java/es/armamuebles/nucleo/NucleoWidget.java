@@ -303,6 +303,10 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         if (lay == R.layout.widget_mediano) {
             JSONObject nc = d.optJSONObject("noca");
             v.setOnClickPendingIntent(R.id.z_cab, nc != null && nc.optInt("n") > 0 ? abrirApp(ctx, "#control", 11) : lista);
+            // Botón de NOCA: comenzar o parar. Si espera algo de Luis o la laptop está apagada, solo abre su pantalla.
+            boolean espera = nc != null && nc.optInt("n") > 0, viva = nc != null && nc.optBoolean("activa"), con = nc != null && nc.optBoolean("conectada");
+            v.setOnClickPendingIntent(R.id.z_noca, abrirApp(ctx, espera || !con ? "#control" : viva ? "#control?noca=parar" : "#control?noca=comenzar", 17));
+            v.setContentDescription(R.id.z_noca, espera || !con ? "Abrir NOCA" : viva ? "NOCA trabajando. Toca para parar" : "NOCA parada. Toca para comenzar");
             v.setOnClickPendingIntent(R.id.z_din, abrirApp(ctx, "#dinero?t=general", 12));
             v.setOnClickPendingIntent(R.id.z_trab, abrirApp(ctx, "#actividad?t=empresa", 16));
             v.setOnClickPendingIntent(R.id.z_uber, abrirApp(ctx, "#actividad?t=uber", 13));

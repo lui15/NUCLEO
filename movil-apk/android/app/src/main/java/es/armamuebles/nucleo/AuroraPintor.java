@@ -59,7 +59,7 @@ final class AuroraPintor {
     final double facturado, uber;
     final String gastado, pagarN, pagarDe, cobrarN, cobrarDe, nocaTitulo, nocaDetalle, nocaEstado;
     final int nocaN;
-    final boolean nocaViva;
+    final boolean nocaViva, nocaCon;
 
     AuroraPintor(int wPx, int hPx, float u, JSONObject d, boolean sinClave, long at) {
         bmp = Bitmap.createBitmap(Math.max(1, wPx), Math.max(1, hPx), Bitmap.Config.ARGB_8888);
@@ -144,8 +144,9 @@ final class AuroraPintor {
                 : "cierre".equals(tipo) ? "NOCA: ¿cierro el trabajo?" : "duda".equals(tipo) ? "NOCA tiene una duda" : "NOCA: ¿lo envío?";
         String cli = nc == null || nc.isNull("cliente") ? "" : nc.optString("cliente").trim(), rt = nc == null || nc.isNull("ruta") ? "" : nc.optString("ruta").trim();
         nocaDetalle = cli + (cli.isEmpty() || rt.isEmpty() ? "" : " · ") + rt;
+        nocaCon = nc != null && nc.optBoolean("conectada");
         nocaViva = nc != null && nc.optBoolean("activa") && nc.optBoolean("conectada");
-        nocaEstado = nc == null || muestra ? "" : !nc.optBoolean("conectada") ? "Laptop apagada" : nocaViva ? "NOCA al día" : "NOCA parada";
+        nocaEstado = nc == null || muestra ? "" : !nc.optBoolean("conectada") ? "Laptop apagada" : nocaViva ? "Trabajando" : "Comenzar";
     }
 
     private static boolean hayCifra(JSONObject o, String k) { return o.has(k) && !o.isNull(k) && !Double.isNaN(o.optDouble(k)); }
@@ -218,6 +219,17 @@ final class AuroraPintor {
             c.drawCircle(der - d / 2, cy, d / 2, f);
             dibujarCentro(s, der - d / 2 - t.measureText(s) / 2, cy, t);
             der -= d + 8 * u;
+        } else if (nocaCon && !nocaEstado.isEmpty() && !sinClave) {
+            // Botón: ■ Trabajando (toca y para) o ▶ Comenzar. Cabe en la zona z_noca de widget_mediano.xml.
+            Paint t = texto(11.5f * e, nocaViva ? LIMA : TINTA, 2), f = aa();
+            float ic = 9 * u * e, w = Math.min(r.width() * .33f, t.measureText(nocaEstado) + ic + 28 * u * e), alto = 28 * u * e, x0 = der - w + 4 * u;
+            tarjeta(new RectF(x0, cy - alto / 2, x0 + w, cy + alto / 2), nocaViva ? 0xFF2C3518 : LIMA, alto / 2);
+            f.setColor(nocaViva ? LIMA : TINTA);
+            float ix = x0 + 11 * u * e;
+            if (nocaViva) c.drawRoundRect(new RectF(ix, cy - ic / 2, ix + ic, cy + ic / 2), 2 * u, 2 * u, f);
+            else { Path p = new Path(); p.moveTo(ix, cy - ic / 2); p.lineTo(ix + ic, cy); p.lineTo(ix, cy + ic / 2); p.close(); c.drawPath(p, f); }
+            dibujarCentro(nocaEstado, ix + ic + 6 * u * e, cy, t);
+            der = x0 - 8 * u;
         } else if (!nocaEstado.isEmpty() && !sinClave) {
             Paint t = texto(11 * e, GRIS, 1), f = aa();
             float w = t.measureText(nocaEstado);
