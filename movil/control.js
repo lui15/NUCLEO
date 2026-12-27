@@ -26,7 +26,8 @@ export async function orden(accion, datos = {}, titulo = 'Orden') {
   return o;
 }
 const ordenesHTML = () => O.map((o, i) => `<div class="ord ${EST[o.estado][1]}"><i></i><span><b>${esc(o.titulo)}</b><em>${o.accion === 'noca' && o.estado === 'recibida' ? 'NOCA está en ello' : EST[o.estado][0]}${o.motivo ? ': ' + esc(o.motivo) : ''}</em></span>${o.estado === 'fallida' ? `<button data-ctl="otra:${i}">Volver a intentar</button>` : ''}</div>`).join('');
-const pinta = () => { if (moviendo) return; if (document.body.dataset.vista === 'control' && !K.D().open) K.pintar(); flota(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
+const escribiendo = () => !!document.activeElement?.matches?.('.decide input,.decide textarea');
+const pinta = () => { if (moviendo || escribiendo()) return; if (document.body.dataset.vista === 'control' && !K.D().open) K.pintar(); flota(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
 // Lo que se ha mandado a la laptop va flotando encima de la barra: así ningún botón mueve la pantalla.
 function flota() { let f = $('ordFlota'); if (!f) { f = document.createElement('div'); f.id = 'ordFlota'; f.className = 'nuc'; f.setAttribute('role', 'status'); $('app')?.append(f); } const h = ordenesHTML(); if (f.innerHTML !== h) f.innerHTML = h; }
 
@@ -38,15 +39,30 @@ let donde = 'todo';
 export const nocaPc = (d, titulo) => orden('noca', d, titulo);
 export const QUE_HA_LLEGADO = (k) => ({ whatsapp: 'Mira WhatsApp y dime', wallapop: 'Mira las cuentas de Wallapop y dime' }[k] || 'Haz la ronda de mensajes (WhatsApp y Wallapop) y dime') + ' qué mensajes han llegado: quién ha escrito, qué quiere y quién espera respuesta. No abras las conversaciones ni propongas respuestas todavía.';
 export const nocaEstado = () => { const n = nc(); return !conectado() ? 'La laptop está desconectada.' : !n ? 'NOCA está apagada; se enciende al pedirle algo.' : n.sola ? `Trabajando sola en ${DONDE[n.donde]}${n.una ? ', hasta acabar lo pendiente' : ''}. ${n.haciendo || ''}` : n.ocupada ? 'Está haciendo lo que le has pedido.' : 'Parada: no contesta a nadie.'; };
+// Lo que decide Luis: precio, visita, cierre o duda. Lo que va eligiendo se guarda aquí para que no se pierda al repintar.
+const DEC = {}, DT = { precio: 'Pon precio', visita: '¿Qué días puedes ir?', cierre: '¿Cierro este trabajo?', duda: '¿Qué le digo?' };
+const preguntas = () => { const n = nc(); return n?.preguntas || (n?.pregunta ? [n.pregunta] : []); };
+const deciDe = (p) => (DEC[p.id] ||= { alto: p.recomendada ?? '', bajo: p.bajo ?? '', dias: [], texto: '', error: '' });
+const huecoTxt = (x) => { const [f, h] = x.split('|'); return `${cap(new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))} · ${h}`; };
+function decideHTML(p) {
+  const d = deciDe(p), id = esc(p.id), campo = (k, t, x) => `<label class="c">${t}<input data-dec="${id}:${k}" value="${esc(String(d[k]))}" ${x}></label>`; if (d.hecho) return '';
+  const C = {
+    precio: () => `<p class="sub">Te recomiendo ${p.recomendada} €: ${esc(p.motivo || '')}</p><div class="chips sel" aria-label="Precio">${(p.opciones || []).map((x) => `<button data-ctl="dpre:${id}|${x}" aria-pressed="${+d.alto === x}">${x} €</button>`).join('')}</div><div class="dosc">${campo('alto', 'Precio alto (€)', 'type="number" inputmode="numeric" min="5" step="1"')}${campo('bajo', 'Precio bajo (€)', 'type="number" inputmode="numeric" min="5" step="1"')}</div><p class="nota-p">Empieza en el alto. Si se queja, baja poco a poco y nunca pasa del bajo.</p>`,
+    visita: () => `<p class="sub">${esc(p.texto.replace(/ ¿Qué días puedes\?$/, ''))}</p><div class="chips sel" aria-label="Días">${[...new Set([...(p.opciones || []), ...d.dias])].sort().map((x) => `<button data-ctl="dhue:${id}|${esc(x)}" aria-pressed="${d.dias.includes(x)}">${huecoTxt(x)}</button>`).join('')}</div><label class="c">Otro día y hora<input type="datetime-local" data-dec="${id}:otro"></label>`,
+    cierre: () => `<p>${esc(p.texto)}</p>`,
+    duda: () => `<p>${esc(p.texto)}</p><label class="c">Tu respuesta<textarea data-dec="${id}:texto" rows="3" maxlength="1000" placeholder="Dile que…">${esc(d.texto)}</textarea></label>`,
+  };
+  return `<div class="accion decide" data-decide="${id}"><div class="t">${DT[p.tipo]} · ${esc(p.cliente)} (${esc(DONDE[p.lugar] || p.lugar)})</div>${p.resumen ? `<p>${esc(p.resumen)}</p>` : ''}${C[p.tipo]()}<p class="errh" role="alert">${esc(d.error)}</p><div class="row"><button class="ok" data-ctl="dsi:${id}">${{ precio: 'Dar este precio', visita: 'Ofrecer días', cierre: 'Sí, ciérralo', duda: 'Que se lo diga' }[p.tipo]}</button><button class="no" data-ctl="dno:${id}">Lo llevo yo</button></div></div>`;
+}
 // Pregunta pendiente: lo que quiere enviar. Solo sale si Luis toca Enviar.
-export const preguntaHTML = () => { const p = nc()?.pregunta; return p ? `<div class="accion"><div class="t">¿Lo envío? · ${esc(p.cliente)} (${esc(p.lugar)})</div><div>${esc(p.texto)}</div><div class="row"><button class="ok" data-ctl="nsi:${esc(p.id)}">Enviar</button><button class="no" data-ctl="nno:${esc(p.id)}">No</button></div></div>` : ''; };
-export const nocaClave = () => JSON.stringify([nc()?.pregunta?.id, nc()?.sola, nc()?.haciendo]);
+export const preguntaHTML = () => preguntas().map((p) => (DT[p.tipo] ? decideHTML(p) : `<div class="accion"><div class="t">¿Lo envío? · ${esc(p.cliente)} (${esc(p.lugar)})</div><div>${esc(p.texto)}</div><div class="row"><button class="ok" data-ctl="nsi:${esc(p.id)}">Enviar</button><button class="no" data-ctl="nno:${esc(p.id)}">No</button></div></div>`)).join('');
+export const nocaClave = () => JSON.stringify([preguntas().map((p) => p.id), nc()?.sola, nc()?.haciendo]);
 export const nocaLinea = () => (nc()?.sola ? `<p class="viva-e nolin"><i></i>Contestando ${DONDE[nc().donde]}</p>` : '');
 function nocaHTML() {
   const n = nc(), g = n?.grupo, P = g?.pendientes || [], u = g?.ultimo;
   return `${preguntaHTML()}${K.card('nova', 'NOCA en la laptop', `<div class="caja">${n?.sola ? `<p class="viva-e"><i></i>Activa · ${DONDE[n.donde]}</p>` : `<b class="rango-n">${!conectado() ? 'Sin conexión' : n?.ocupada ? 'Trabajando' : 'Parada'}</b>`}<p class="sub">${esc(n?.sola ? n.haciendo || 'Empiezo' : nocaEstado().replace(/^Parada: n/, 'N'))}</p>
   ${n?.sola ? '<button class="btn mt" data-ctl="nparar">Parar NOCA</button>' : `<div class="chips sel" aria-label="Dónde">${Object.entries({ todo: 'Todo', whatsapp: 'WhatsApp', wallapop: 'Wallapop' }).map(([k, t]) => `<button data-ctl="ndonde:${k}" aria-pressed="${donde === k}">${t}</button>`).join('')}</div><button class="btn mt" data-ctl="nsiempre">Quedarse activa</button><button class="b2 mt" data-ctl="nuna">Contestar lo pendiente y parar</button>`}</div>
-  <button class="f" data-ctl="nllegado"><span class="t"><b>¿Qué ha llegado?</b><span>Mira los mensajes y te lo cuenta en el chat</span></span></button><button class="f" data-ctl="nprecios"><span class="t"><b>Precios y visitas</b><span>Lo que ha dado y cerrado esta semana</span></span></button><p class="nota-p">Contesta, da precio y propone visita si es complejo. De cada precio, visita o duda te llega un aviso.</p>`)}
+  <button class="f" data-ctl="nllegado"><span class="t"><b>¿Qué ha llegado?</b><span>Mira los mensajes y te lo cuenta en el chat</span></span></button><button class="f" data-ctl="nprecios"><span class="t"><b>Precios y visitas</b><span>Lo que ha dado y cerrado esta semana</span></span></button><p class="nota-p">Pide los datos y contesta lo corriente sola. Te avisa para el precio, los días de visita, cerrar un trabajo y lo serio.</p>`)}
   ${K.card('trabajos', 'Grupo Logística', `<div class="f alr"><span class="t"><b>Avisar solo</b><span>Trabajo nuevo, cancelado, 1 día, 2 h y 30 min antes</span></span><button class="intr" role="switch" aria-checked="${!!g?.activo}" aria-label="Avisar solo al grupo Logística" data-ctl="ngrupo"><i></i></button></div>${P.map((x) => `<div class="caja"><b>${esc(x.titulo)}</b><p class="sub pre">${esc(x.texto)}</p><button class="b2 mt" data-ctl="nenvia:${esc(x.clave)}">Enviar al grupo ahora</button></div>`).join('')}${P.length ? '' : K.vacio(g ? (g.error ? 'No he podido leer los trabajos.' : 'No hay ningún aviso que mandar ahora.') : 'Saldrá cuando NOCA esté encendida.')}${u ? `<p class="nota-p">Último: ${esc(u.titulo)}, ${diaDe(u.cuando) === hoy() ? 'hoy' : fechaDM(diaDe(u.cuando))} a las ${hhmm(u.cuando)}. ${u.ok ? 'Enviado.' : esc(u.motivo)}</p>` : ''}`)}`;
 }
 
@@ -112,7 +128,20 @@ async function accion(s, b) {
   const i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), a = i < 0 ? '' : s.slice(i + 1), A = pc().alarmas || [], x = A.find((y) => y.id === a), err = (t) => { const e = $('errh'); if (e) e.textContent = t; };
   const poner = () => orden('sonido', { cual: S.cual, volumen: S.volumen, minutos: S.minutos }, `Poner ${NOM[S.cual].toLowerCase()}`);
   const deHoja = async (d, t) => { b.disabled = true; const o = await orden('alarmas', d, t); b.disabled = false; if (o.estado === 'hecha') { if (document.contains(b)) K.cierra(); K.X.toast('Guardado en la laptop'); } else err('No ha llegado a la laptop. Los cambios siguen aquí: vuelve a intentarlo.'); };
+  const caja = () => { const j = a.indexOf('|'), id = j < 0 ? a : a.slice(0, j), p = preguntas().find((y) => y.id === id); return { p, d: p && deciDe(p), v: j < 0 ? '' : a.slice(j + 1) }; };
+  const repinta = (p) => { const e = document.querySelector(`[data-decide="${p.id}"]`); if (e) e.outerHTML = decideHTML(p); };
+  const decide = async (p, d, datos, titulo) => { d.error = ''; d.hecho = true; repinta(p); const o = await nocaPc({ que: 'decide', id: p.id, ...datos }, titulo); if (o.estado === 'fallida') { d.hecho = false; d.error = 'No ha llegado: ' + (o.motivo || 'vuelve a intentarlo'); } pinta(); K.X.repintaChat?.(); if (o.estado !== 'fallida') K.X.toast(datos.si ? 'NOCA sigue con ' + p.cliente : 'Se lo dejas a mano: ' + p.cliente); };
   const F = {
+    dpre: () => { const { p, d, v } = caja(); if (!p) return; d.alto = +v; if (d.bajo === '' || +d.bajo > +v) d.bajo = +v; repinta(p); },
+    dhue: () => { const { p, d, v } = caja(); if (!p) return; d.dias = d.dias.includes(v) ? d.dias.filter((y) => y !== v) : [...d.dias, v]; repinta(p); },
+    dno: () => { const { p, d } = caja(); if (p) return decide(p, d, { si: false }, 'Lo llevas tú'); },
+    dsi: () => {
+      const { p, d } = caja(); if (!p) return; const mal = (t) => { d.error = t; repinta(p); }, A1 = +d.alto, B1 = +d.bajo;
+      if (p.tipo === 'precio') { if (![A1, B1].every((y) => Number.isInteger(y) && y >= 5 && y <= 20000)) return mal('Pon los dos precios en euros, sin decimales.'); if (B1 > A1) return mal('El precio bajo no puede ser mayor que el alto.'); return decide(p, d, { si: true, precio: A1, bajo: B1 }, `Precio para ${p.cliente}`); }
+      if (p.tipo === 'visita') return d.dias.length ? decide(p, d, { si: true, huecos: d.dias }, `Días para ${p.cliente}`) : mal('Elige al menos un día.');
+      if (p.tipo === 'duda') return d.texto.trim() ? decide(p, d, { si: true, texto: d.texto.trim() }, `Respuesta para ${p.cliente}`) : mal('Escribe qué le digo.');
+      return decide(p, d, { si: true }, `Cerrar el trabajo de ${p.cliente}`);
+    },
     ndonde: () => { donde = a; K.pintar(); }, nsiempre: () => nocaPc({ que: 'trabajar', donde }, 'Quedarse activa en ' + DONDE[donde]), nuna: () => nocaPc({ que: 'trabajar', donde, una: true }, 'Contestar lo pendiente en ' + DONDE[donde]), nparar: () => nocaPc({ que: 'parar' }, 'Parar NOCA'),
     nllegado: () => { location.hash = '#hablar'; LAP.pedir?.(QUE_HA_LLEGADO(donde), '¿Qué ha llegado?'); }, nprecios: () => { location.hash = '#hablar'; LAP.pedir?.('', 'Precios y visitas de esta semana', 'precios'); },
     nsi: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: true }, 'Enviar el mensaje'); }, nno: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: false }, 'No enviar el mensaje'); },
@@ -148,9 +177,9 @@ export async function desdeNoca({ accion: q, sonido, volumen, minutos: min, hora
 export function iniciarControl(k) {
   K = k;
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ctl]'); if (b) accion(b.dataset.ctl, b); });
-  document.addEventListener('input', (e) => { if (e.target.id === 'vol') { moviendo = true; $('volN').textContent = e.target.value + ' %'; } });
-  document.addEventListener('change', (e) => { if (e.target.id !== 'vol') return; moviendo = false; S.volumen = +e.target.value; recuerda(); if (suena()) orden('volumen', { volumen: S.volumen }, `Volumen al ${S.volumen} %`); });
+  document.addEventListener('input', (e) => { const q = e.target.dataset?.dec; if (q) { const j = q.indexOf(':'), k = q.slice(j + 1), d = DEC[q.slice(0, j)]; if (d && k !== 'otro') { d[k] = e.target.value; if (k === 'alto') for (const b of e.target.closest('.decide').querySelectorAll('.chips button')) b.setAttribute('aria-pressed', parseInt(b.textContent) === +d.alto); } } if (e.target.id === 'vol') { moviendo = true; $('volN').textContent = e.target.value + ' %'; } });
+  document.addEventListener('change', (e) => { const q = e.target.dataset?.dec || ''; if (q.endsWith(':otro') && e.target.value) { const id = q.slice(0, -5), p = preguntas().find((y) => y.id === id), d = p && deciDe(p), v = e.target.value.slice(0, 16).replace('T', '|'); if (d) { if (new Date(e.target.value) <= new Date()) d.error = 'Ese día ya ha pasado.'; else { d.error = ''; if (!d.dias.includes(v)) d.dias.push(v); } document.querySelector(`[data-decide="${id}"]`).outerHTML = decideHTML(p); } return; } if (e.target.id !== 'vol') return; moviendo = false; S.volumen = +e.target.value; recuerda(); if (suena()) orden('volumen', { volumen: S.volumen }, `Volumen al ${S.volumen} %`); });
   setInterval(() => { for (const e of document.querySelectorAll('[data-reloj]')) e.textContent = hhmm(Date.now()); }, 5000);
 }
-export const puedePintar = () => !moviendo;
+export const puedePintar = () => !moviendo && !escribiendo();
 export const alSalir = () => { todo = false; };

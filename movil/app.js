@@ -10,8 +10,8 @@ import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, 
 import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
-import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=63';
-import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=3';
+import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=64';
+import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=4';
 import { empezar, terminar, apuntarHecho, activa, descanso, levantarse, TA } from './personal.js?v=1';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
@@ -981,10 +981,10 @@ async function refrescar() {
 }
 // Mi control: mientras se mira, el estado del ordenador se pregunta cada 5 segundos
 let pcAntes = false;
-let nocaAntes = ''; setInterval(async () => { if (view !== 'hablar' || document.hidden || $('app').hidden) return; try { await cargarPc(); const c = nocaClave(); if (c !== nocaAntes) { nocaAntes = c; const l = $('nocaLin'); if (l) l.innerHTML = nocaLinea(); pintarHilo(); } } catch { /* se ve en Mi control */ } }, 4000);
+let nocaAntes = ''; setInterval(async () => { if (view !== 'hablar' || document.hidden || $('app').hidden) return; try { await cargarPc(); const c = nocaClave(); if (c !== nocaAntes && puedePintar()) { nocaAntes = c; const l = $('nocaLin'); if (l) l.innerHTML = nocaLinea(); pintarHilo(); } } catch { /* se ve en Mi control */ } }, 4000);
 setInterval(async () => { if (view !== 'control' || document.hidden || $('app').hidden) return; try { const c = await cargarPc(), v = conectado(); if ((c || v !== pcAntes) && puedePintar() && !hojaAbierta() && view === 'control') pintar(); pcAntes = v; } catch { /* se ve en la señal */ } }, 5000);
 iniciar({
-  toast, pintar, notas: () => cargarAvisos(),
+  toast, pintar, repintaChat: pintarHilo, notas: () => cargarAvisos(),
   porDecidir: () => D.opps.length,
   importantes: () => D.notas.filter((x) => x.fijada || x.prioridad === 'alta'),
   agentes: () => sinVer(pendientesAgentes(datosAg())).sort(ordenAg).map((i) => ({ k: i.k, titulo: i.titulo || 'Sin título', icono: agenteDe(i.agente).i, sub: `${agenteDe(i.agente).n} · ${TIPO_AG[i.tipo][0].replace(/^\S+ /, '')}` })),
