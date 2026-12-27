@@ -258,3 +258,31 @@ html.midnight .nuc .rango-x{display:flex;justify-content:space-between;margin:6p
 html.midnight .nuc .esc-p li.ok{background:var(--m-pozo);color:var(--tx);border-color:#2d5b52}html.midnight .nuc .esc-g em.ok{background:none;padding:0}.midnight .esc-p li.ok span{color:var(--m-verde)}
 .midnight .esc-p li.ya{background:var(--m-naranja);color:#14213d}.midnight .esc-p li.ya span{color:#14213d;font-weight:600}
 @media(max-width:345px){.midnight .rango-g{font-size:22px}.midnight .esc-p{gap:5px}.midnight .esc-p li{padding:9px 0}.midnight .esc-p b{font-size:13px;letter-spacing:-.04em}}
+
+/* que nada se salga de su cuadro (27-12): --tz = cuánto agranda la letra el móvil (comun/letra.js) */
+html.midnight{--tz:1;--cif:max(1,calc(var(--tz)/1.08))}
+html.midnight #pie nav a{max-width:none;aspect-ratio:auto;min-height:54px;padding:5px 0;border-radius:19px;gap:3px;font-size:calc(11.5px/var(--tz));letter-spacing:-.03em;overflow:hidden}
+html.midnight #pie nav{border-radius:28px;padding:5px;gap:2px}
+html.midnight #pie nav .gl{overflow:visible}
+.midnight .gl{line-height:1}html.midnight #app .gl,.midnight .menu .gl{font-size:calc(13px/var(--tz))}
+html.midnight .nuc .k b{font-size:calc(clamp(19px,5.9vw,25px)/var(--cif));overflow-wrap:normal;white-space:nowrap;letter-spacing:-.03em}
+html.midnight .nuc .g3 .k{padding:12px 8px;text-align:center}html.midnight .nuc .g3 .k span{font-size:calc(13px/var(--cif));white-space:nowrap;letter-spacing:-.02em}
+html.midnight .nuc .g2>.k{display:flex;flex-direction:column}html.midnight .nuc .g2>.k.pend{display:grid}
+html.midnight .nuc .par b{font-size:calc(25px/var(--cif));white-space:nowrap}
+html.midnight .nuc :is(.f,.job) .dia,html.midnight .nuc .av{font-size:calc(13px/var(--tz));white-space:nowrap}html.midnight .nuc .dia.h{font-size:calc(13px/var(--tz));letter-spacing:-.02em}html.midnight .nuc :is(.f,.job) .dia b{font-size:calc(19px/var(--tz))}
+html.midnight .nuc .f .t{min-width:0;overflow-wrap:anywhere}html.midnight .nuc .f .r{max-width:46%;overflow-wrap:normal}
+.midnight .rango-g{font-size:calc(27px/var(--cif));white-space:nowrap}.midnight .rango-c>em{font-size:calc(24px/var(--cif))}.midnight .rango-et{overflow-wrap:anywhere}
+.midnight .peso-n{font-size:calc(34px/var(--cif))}
+.midnight .esc-p b{font-size:calc(14px/var(--cif));white-space:nowrap}.midnight .esc-p span{font-size:calc(13px/var(--cif));white-space:nowrap}
+.midnight .menu a{font-size:calc(13px/var(--tz));overflow:visible}.midnight .menu a>span{max-width:100%;overflow-wrap:normal}.midnight .menu.fil a{font-size:calc(14px/var(--cif))}
+.midnight .nuc .pest button,html.midnight .nuc .hz-tabs button{font-size:calc(15px/var(--cif));line-height:1.2}
+html.midnight .nuc .hz-hero b{font-size:calc(clamp(28px,9vw,36px)/var(--cif))}html.midnight .nuc .hz-c b{font-size:calc(clamp(18px,5.4vw,23px)/var(--cif));white-space:nowrap}
+html.midnight .nuc .k.topes .tp-val{font-size:calc(clamp(18px,5.4vw,26px)/var(--cif))}html.midnight .nuc .k.topes .tp-dos>div{padding:10px}
+html.midnight .nuc .k.topes .tp-meta{padding-left:20px}
+html.midnight .nuc .cta .cab2 b{white-space:nowrap}html.midnight .nuc .cta .cab2{gap:10px}
+html.midnight :is(.toast,.av-trabajo-info h3,.av-trabajo-info p){overflow-wrap:anywhere}
+html.letra-g.midnight .nuc .ch{flex-wrap:wrap;row-gap:4px}
+html.letra-g.midnight .cab.grande .cab-tit{font-size:calc(clamp(26px,7.6vw,31px)/var(--cif))}
+html.letra-g.midnight .nuc .rango-c{gap:10px}html.letra-g.midnight .nuc .rango-c .ins{width:54px;height:54px}
+html.letra-g.midnight .nuc .pest{gap:7px}
+html.midnight .hz-indicador{font-size:calc(17px/var(--tz));line-height:1}

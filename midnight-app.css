@@ -64,3 +64,17 @@ html.enapp.midnight .cal-ficha:not(#x){background:var(--soft);border:0;border-ra
 /* Equipo */
 html.enapp.midnight .xs:not(#x){font-size:13px}/* letra mínima de 13 px */
 html.enapp.midnight main :is(.sm,.xs,small,.pill,.sc-s,.k-lab,.k-foot,.etq,.cuenta,.cuenta span,.tc-enc,.bkd-f,.tchip,.emp-tipo,.emp-furgo,.tp-lab,.tp-nota,.mv-pos,.cal-real-total,.cal-real-lista span,.cal-ficha span,.cal-n,.legend span,.seg,th):not(#x):not(#y){font-size:13px}
+/* que nada se salga de su cuadro (27-12): --tz = cuánto agranda la letra el móvil (comun/letra.js) */
+html.enapp.midnight{--tz:1;--cif:max(1,calc(var(--tz)/1.08));scrollbar-width:none}html.enapp.midnight ::-webkit-scrollbar{display:none}html.enapp.midnight *{scrollbar-width:none}
+html.enapp.midnight :is(.md-kpi,.kpi,.stat,.scard,.ini-cifra,.bento-card,.wk,.an-kpi,.an-hero):not(#x):not(#y){min-width:0}
+html.enapp.midnight :is(.md-kpi .v,.kpi .k-val,.bento-card .k-val,.stat .s-val,.wk b,.ini-cifra b,.an-kpi b,.scard b):not(#x):not(#y){font-size:calc(clamp(18px,5.7vw,25px)/var(--cif));white-space:nowrap}
+html.enapp.midnight .kpi.mc-vacio .k-val:not(#x):not(#y){font-size:calc(18px/var(--cif));white-space:normal;overflow-wrap:break-word;line-height:1.2}
+html.enapp.midnight .kpi :is(.k-lab,.k-foot,.k-foot2):not(#x){overflow-wrap:anywhere;min-width:0}html.enapp.midnight .kpi .k-top{min-width:0}
+html.enapp.midnight .eq-pagos>div>span{min-width:0;overflow-wrap:anywhere}html.enapp.midnight .eq-pagos>div>b{white-space:nowrap;flex:none}html.enapp.midnight .eq-pagos>div{width:auto;margin:0;padding:3px 0}
+html.enapp.midnight input::placeholder{text-overflow:ellipsis}html.enapp.midnight input:placeholder-shown{text-overflow:ellipsis}
+html.enapp.midnight :is(.tj-lista .tc-hora,.tarjeta b.num):not(#x){white-space:nowrap}
+html.enapp.midnight .tp-dos>div:not(.tp-limpio-c){background:var(--soft)}html.enapp.midnight .tp-barra{background:var(--soft)}html.enapp.midnight .tp-lista li.ahora{background:var(--soft)}
+html.enapp.midnight .tp{--tp-enc:#fca311;--tp-fur:#ffc870;--tp-eq:#8db4ff;--tp-limpio:#66cfae}
+html.enapp.midnight .tp-val{font-size:calc(clamp(18px,5.4vw,26px)/var(--cif))}
+html.enapp.midnight .tp-meta{grid-column:1/-1;display:grid;gap:4px;padding-left:20px;font-size:13px;font-weight:700}
+html.enapp.midnight .tp-mb{display:block;height:8px;border-radius:9px;background:#33405a;overflow:hidden}html.enapp.midnight .tp-mb i{display:block;height:100%;border-radius:9px;background:#fca311}html.enapp.midnight li.si .tp-mb i{background:#66cfae}
