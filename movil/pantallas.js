@@ -1,17 +1,24 @@
 // Núcleo en el móvil · pantallas nuevas (diseño aprobado por Luis el 8-12-2026): Inicio, Negocio, Mi dinero y Más, y las hojas del «+».
-import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNom, shiftMes, dAdd, fechaDM, hora, cap, cargar, TIPO, COL_TIPO, ESTADO, WEB, nombre, lugar, sinEncargado, equipoDe, precioJob, empresaMes, facturadoAntes, agendaDe, eventosAviso, personalMes, casaMes, adelantos, pagosMes, presupuestos, cuentas, saldosAhora, movimientos, guardarMes, nuevoMov, cambiarMov, nuevaNota, nuevoEvento, guardarMeta } from './datos.js';
+import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNom, shiftMes, dAdd, fechaDM, hora, cap, cargar, gimnasio, TIPO, COL_TIPO, ESTADO, WEB, nombre, lugar, sinEncargado, equipoDe, precioJob, empresaMes, facturadoAntes, agendaDe, eventosAviso, personalMes, casaMes, adelantos, pagosMes, presupuestos, cuentas, saldosAhora, movimientos, guardarMes, nuevoMov, cambiarMov, nuevaNota, nuevoEvento, guardarMeta } from './datos.js';
 import { textoReal } from '../comun/caja.js';
 import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/topes.js?v=3';
-import { finanzasHTML, historialHTML, iniciarHistorial, guardarCierre } from './historial.js?v=18';
+import { finanzasHTML, historialHTML, iniciarHistorial, guardarCierre } from './historial.js?v=19';
+import { RANGOS, rangoDe, insignia } from './rangos.js?v=2';
 import { avisosTrabajo, telefonoWhatsApp } from '../comun/confirmar-trabajo.js?v=1';
 
-const P={inversiones:'M3 17l6-6 4 4 8-8M15 7h6v6',banco:'M3 9l9-5 9 5M4 9h16M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18',inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5'};
+const P={inversiones:'M3 17l6-6 4 4 8-8M15 7h6v6',banco:'M3 9l9-5 9 5M4 9h16M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18',inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
+  menu:'M5.5 4h3A1.5 1.5 0 0 1 10 5.5v3A1.5 1.5 0 0 1 8.5 10h-3A1.5 1.5 0 0 1 4 8.5v-3A1.5 1.5 0 0 1 5.5 4M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5v-3A1.5 1.5 0 0 1 15.5 4M5.5 14h3a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3A1.5 1.5 0 0 1 5.5 14M15.5 14h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3a1.5 1.5 0 0 1 1.5-1.5',
+  actividad:'M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2M8.5 8V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V8M3 13h7M14 13h7M10 11.5h4v3h-4z',personal:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M5 21v-1a7 7 0 0 1 14 0v1',
+  robot:'M12 6V3M10.5 3h3M7 6h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3M9 11v1.5M15 11v1.5M9 15.5h6M1.8 11v3.5M22.2 11v3.5',
+  prioridad:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 11.9v.2',alarma:'M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 9.5V13l2.5 1.5M5 3 2.5 5.5M19 3l2.5 2.5M7 18.5 5 21M17 18.5l2 2.5',
+  efectivo:'M4 6h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 18H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 9.5v.1M18 14.4v.1',libro:'M5 3h9l5 5v13H5zM14 3v5h5M8.5 12.5h7M8.5 16.5h7',
+  peso:'M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4M7.5 10a5 5 0 0 1 9 0h-9M12 10l1.5-2.5',gym:'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12',luna:'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5',musica:'M9 18V6l10-2v12M6.5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M16.5 18.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5'};
 export const I = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 export const CO = { inicio: '#d9430f', mas: '#a85f00', negocio: '#0f6a99', dinero: '#0f6b5b', avisos: '#0a6fb8', hablar: '#d9430f', notas: '#0a6fb8', ajustes: '#a85f00' };
 const $ = (id) => document.getElementById(id);
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let X = null; // lo que presta app.js: toast, pintar, agentes(), porDecidir() y notas()
-const E = { mes: mesAct(), cart: null, abierto: new Set() };
+const E = { mes: mesAct(), cart: null, abierto: new Set(), act: 'empresa', din: 'personal' }; // act y din: pestaña abierta en Actividad y en Mi dinero
 const G = { t: 'gasto', v: '', cat: 'Comida', cta: 'Efectivo' };
 
 // ---------- piezas ----------
@@ -19,6 +26,7 @@ const COL_ICO = { bell: '#d9430f', calendario: '#0f6a99', informe: '#1e2f66', eq
 const card = (ico, t, h, x = '', id = '') => `<section class="card" style="--c:${COL_ICO[ico] || '#0f6a99'}"${id ? ` id="${id}"` : ''}><div class="ch"><h2><span class="ci">${I(ico)}</span>${esc(t)}</h2>${x}</div><div class="lista">${h}</div></section>`;
 // pb = % cobrado (0 = no te han pagado nada, 100 = todo); solo para lo que te deben
 const fila = ({ ini = '', t, s = '', r = '', hj = '', href = '', c = '', pb = null }) => { const tag = href ? 'a' : hj ? 'button' : 'div'; return `<${tag} class="f"${c ? ` style="--c:${c}"` : ''}${href ? ` href="${href}"` : hj ? ` data-hj="${esc(hj)}"` : ''}>${ini}<span class="t"><b>${esc(t)}</b><span>${esc(s)}</span>${pb === null ? '' : `<span class="cob" role="img" aria-label="${Math.round(pb)} % cobrado"><i style="width:${Math.max(0, Math.min(100, pb))}%"></i></span>`}</span>${r ? `<span class="r num">${r}</span>` : ''}</${tag}>`; };
+const ico = (k) => `<span class="av ic">${I(k)}</span>`;
 const av = (t) => `<span class="av">${esc(t)}</span>`;
 const dia = (s) => { const [d, m] = fechaDM(s).replace('.', '').split(' '); return `<span class="dia"><b>${d}</b>${m}</span>`; };
 const kpi = (l, v, i = '', cl = '') => `<div class="k ${cl}"><span>${esc(l)}</span><b class="num">${cif(v)}</b><i>${i}</i></div>`;
@@ -96,51 +104,111 @@ function avisosEventosHTML() {
   return card('calendario', 'Próximos eventos', filas);
 }
 // Tu dinero ahora (26-12): empresa, ahorros y personal por separado. Para cobrar o cambiar la caja se abre Empresa.
-function saldosHTML() {
+const enl = (href, t) => `<a class="enl" href="${href}">${t}</a>`;
+const caja = (h, x = '') => `<div class="caja${x}">${h}</div>`;
+function saldosHTML(enInicio = true) {
   if (!N.fin || N.error.dinero || N.error.negocio) return '';
   const S = saldosAhora(), k = (href, l, v, i, cl) => `<a class="k ${cl}" href="${href}"><span>${l}</span><b class="num">${cif(v)}</b><i>${i}</i></a>`;
-  return card('dinero', 'Tu dinero ahora', `<div class="g2">${k('#empresa-dinero', 'Empresa', S.K.efectivo === null ? '—' : eur(S.empresa), S.K.tarjeta ? `debes ${eur(S.K.tarjeta)} de la tarjeta` : 'en efectivo', 'kc-petroleo')}${k('#dinero', 'Ahorros', eur(S.ahorro), 'apartado', 'kc-ambar')}${k('#dinero', 'Dinero personal', eur(S.personal), 'en efectivo', 'kc-turquesa')}${k('#empresa-dinero', 'Por cobrar', eur(S.K.lista ? S.porCobrar : S.otros), S.K.lista ? `trabajos ${eur(S.trabajos)} · otras ${eur(S.otros)}` : 'sin contar trabajos', 'kc-granate')}${k('#dinero', 'Total en efectivo', eur(S.efectivo), 'empresa + ahorros + personal', 'kc-verde')}${k('#banco', 'En bancos', eur(S.banco), S.bancos.map((b) => `${b.k} ${b.saldo === null ? '—' : eur(b.saldo)}`).join(' · '), 'kc-violeta')}</div>`);
+  return card('dinero', 'Tu dinero ahora', `<div class="g2">${k('#empresa-dinero', 'Empresa', S.K.efectivo === null ? '—' : eur(S.empresa), S.K.tarjeta && enInicio ? `debes ${eur(S.K.tarjeta)} de la tarjeta` : 'en efectivo', 'kc-petroleo')}${k('#dinero?ir=ahorro', 'Ahorros', eur(S.ahorro), 'apartado', 'kc-ambar')}${k('#dinero?t=personal', 'Personal', eur(S.personal), 'en efectivo', 'kc-turquesa')}${k('#empresa-dinero', 'Por cobrar', eur(S.K.lista ? S.porCobrar : S.otros), S.K.lista ? `trabajos ${eur(S.trabajos)} · otras ${eur(S.otros)}` : 'sin contar trabajos', 'kc-granate')}${k('#dinero?ir=efectivo', 'Total efectivo', eur(S.efectivo), 'empresa + ahorros + personal', 'kc-verde')}${k('#banco', 'En bancos', eur(S.banco), S.bancos.map((b) => `${b.k} ${b.saldo === null ? '—' : eur(b.saldo)}`).join(' · '), 'kc-violeta')}</div>`, enInicio ? enl('#dinero?t=general', 'Mi dinero ›') : '', 'saldos');
 }
+// Pestañas de una pantalla: g = grupo (act, din), L = [clave, texto]
+const pestanas = (g, L) => `<div class="pest" role="group" aria-label="Vista">${L.map(([k, l]) => `<button type="button" data-tab="${g}:${k}" aria-pressed="${E[g] === k}">${l}</button>`).join('')}</div>`;
 function vInicio() {
   if (!N.ok) return cargando();
   const m = mesAct(), H = hoy(), em = empresaMes(m), obj = n(N.metas[m]?.objetivo), p = obj ? Math.round((em.ing / obj) * 100) : 0;
   const ant = facturadoAntes(m), dif = ant ? Math.round(((em.ing - ant) / ant) * 100) : 0, ver = E.abierto.has('aten');
   const A = pendientes(), jh = N.jobs.filter((j) => j.job_date === H && j.status !== 'cancelado'), ag = agendaDe(H), man = agendaDe(dAdd(H, 1)), si = X.porDecidir();
-  const van = [...new Set(jh.flatMap(equipoDe))], negOk = !N.error.negocio, meta = negOk && !N.error.central;
-  const atencion = A.slice(0, ver ? 99 : 5).map((x) => `<div class="fx">${x.h}<button class="ico qui" data-ocultar="${esc(x.k)}" aria-label="Ocultar hasta mañana: ${esc(x.t)}">${I('x')}</button></div>`).join('') + (A.length > 5 ? `<button class="vt" data-abre="aten">${ver ? 'Ver menos' : `Ver los ${A.length}`}</button>` : '');
+  const van = [...new Set(jh.flatMap(equipoDe))], negOk = !N.error.negocio, meta = negOk && !N.error.central, pes = N.peso?.[0];
+  const atencion = A.slice(0, ver ? 99 : 3).map((x) => `<div class="fx">${x.h}<button class="ico qui" data-ocultar="${esc(x.k)}" aria-label="Ocultar hasta mañana: ${esc(x.t)}">${I('x')}</button></div>`).join('') + (A.length > 3 ? `<button class="vt" data-abre="aten">${ver ? 'Ver menos' : `Ver los ${A.length}`}</button>` : '');
   return `${fallo('negocio', 'central', 'dinero')}
-  <section class="hero"><div><h1>Hola, Luis</h1><span>${esc(cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })))}${meta ? `<br><strong>Trabajos:</strong> ${eur(em.ing)}${obj ? ` de ${eur(obj)}` : ''}` : ''}</span></div>${obj && meta ? anillo(p) : ''}</section>
-  <div class="g3">${[['#negocio', negOk ? jh.length : '—', jh.length === 1 ? 'trabajo hoy' : 'trabajos hoy'], ['#negocio', N.solOk ? nuevas() : '—', !N.solOk ? 'solicitudes no disponibles' : nuevas() === 1 ? 'solicitud nueva' : 'solicitudes nuevas'], ['#propuestas', si, si === 1 ? 'espera tu sí' : 'esperan tu sí']].map((x, i) => `<a class="k ${['kc-turquesa', 'kc-fucsia', 'kc-ambar'][i]}" href="${x[0]}"><b class="num">${x[1]}</b><span>${x[2]}</span></a>`).join('')}</div>
-  ${saldosHTML()}
+  ${A.length ? card('bell', 'Qué requiere tu atención', atencion, enl('#prioridades', 'Prioridades ›')) : ''}
   ${avisosTrabajosHTML()}
+  ${card('calendario', 'Tu actividad hoy', `<div class="g3">${[['#trabajos', negOk ? jh.length : '—', 'Trabajos'], ['#solicitudes', N.solOk ? nuevas() : '—', 'Solicitudes'], ['#propuestas', si, 'Decisiones']].map((x) => `<a class="k" href="${x[0]}"><b class="num">${x[1]}</b><span>${x[2]}</span></a>`).join('')}</div>`, enl('#calendario', 'Ver agenda'))}
+  ${saldosHTML()}
+  ${meta ? card('informe', 'Objetivos del mes', caja(`${obj ? `<p class="lin">${I('negocio')}<b>Empresa · ${eur(em.ing)} de ${eur(obj)}</b><em class="num">${p} %</em></p>${barra(p)}` : `<p class="lin">${I('negocio')}<b>Empresa · ${eur(em.ing)}, sin meta puesta</b></p>`}
+    ${((R) => `<p class="rango-l">${insignia(R.r)}<span>Rango <b style="--rc:${R.r.c}">${R.r.n}</b>${R.sig ? ` · faltan ${eur(R.falta)} para ${R.sig.n}` : ''}</span></p>`)(rangoDe(em.ing, RANGOS.empresa))}
+    <p class="sub">Te queda ${eur(em.margen)} · ${esc(textoReal(em, eur))}</p>
+    <p class="sub">${dif ? `<span class="${dif > 0 ? 'up' : 'dn'}">${dif > 0 ? '▲' : '▼'} ${Math.abs(dif)} %</span> frente al ${Number(H.slice(8))} de ${mesNom(shiftMes(m, -1))}` : `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`}${em.previsto ? ` · por hacer ${eur(em.previsto)}` : ''}</p>
+    <p class="sub">Uber · sin datos todavía</p>
+    <button class="b2" data-hj="meta">${obj ? 'Cambiar meta' : 'Poner meta del mes'}</button>`), enl('#actividad?t=empresa', 'Actividad ›')) : ''}
+  ${card('calendario', 'Lo siguiente', (ag.map(cosaFila).join('') || vacio('Hoy no tienes nada en la agenda.')) + (man.length ? `<p class="dia-sep">Mañana</p>${man.map(cosaFila).join('')}` : ''), enl('#calendario', 'Calendario ›'))}
   ${avisosEventosHTML()}
-  ${card('bell', 'Qué requiere tu atención', atencion || vacio('Todo hecho por hoy.'))}
-  ${negOk ? card('calendario', 'Agenda de hoy', ag.map(cosaFila).join('') || vacio('Hoy no tienes nada.')) : ''}
-  ${man.length ? card('calendario', 'Mañana', man.map(cosaFila).join('')) : ''}
-  ${negOk ? card('informe', 'Pulso de ' + mesNom(m), `<div class="g2">${kpi('Facturado', eur(em.ing), dif ? `<span class="${dif > 0 ? 'up' : 'dn'}">${dif > 0 ? '▲' : '▼'} ${Math.abs(dif)} %</span> frente al ${Number(H.slice(8))} de ${mesNom(shiftMes(m, -1))}` : `${em.nFin} trabajos terminados`, 'kc-verde')}${kpi('Te queda', eur(em.margen), textoReal(em, eur), 'kc-petroleo')}</div>${em.previsto ? `<p class="sub mt">Por hacer: ${eur(em.previsto)} en ${em.abiertos.length} trabajo${em.abiertos.length === 1 ? '' : 's'} por hacer.</p>` : ''}${obj ? `<p class="sub mt">Meta: ${eur(em.ing)} de ${eur(obj)}</p>${barra(p)}` : ''}<button class="b2 mt" data-hj="meta">${obj ? 'Cambiar meta' : 'Poner meta del mes'}</button>`) : ''}
-  ${van.length ? card('equipo', 'Equipo hoy', van.map((id) => fila({ ini: av(nombre(id)[0] || '?'), t: nombre(id), s: jh.filter((j) => equipoDe(j).includes(id)).map((j) => `${hora(j.start_time)} ${TIPO[j.job_type] || ''}`).join(' · ') })).join('')) : ''}`;
+  ${van.length ? card('equipo', 'Equipo hoy', van.map((id) => fila({ ini: av(nombre(id)[0] || '?'), t: nombre(id), s: jh.filter((j) => equipoDe(j).includes(id)).map((j) => `${hora(j.start_time)} ${TIPO[j.job_type] || ''}`).join(' · ') })).join(''), enl('#equipo', 'Equipo ›')) : ''}
+  ${pes ? fila({ ini: ico('peso'), t: `Peso · ${kilos(pes.kg)}`, s: 'Última medida, ' + fechaDM(pes.fecha), r: '›', href: '#personal' }) : ''}`;
 }
 
-// Ingresos y gastos del trabajo este mes (lo abre el widget)
-// (11-12, Luis) «Ingresos» ahora es una tarjeta larga con barra por topes (encargado, furgoneta, equipo y luego dinero limpio): comun/topes.js
-function cajaTrabajo() {
-  const m = mesAct(), em = empresaMes(m), g = N.expenses.filter((e) => e.expense_date?.startsWith(m));
+// Compromisos del mes: la barra por topes (encargado, furgoneta, equipo y luego dinero limpio) de comun/topes.js
+function compromisos(em) {
   const T = calcTopes({ ing: em.margen, previsto: em.previsto, furgoneta: N.fin ? furgonetaDe(N.fin.fijos) : null, equipo: pendienteEquipo({ profiles: N.profiles, parts: N.parts, settlements: N.settlements }) });
-  return card('dinero', 'El trabajo en ' + mesNom(m), `<div class="g2">${kpi('Te queda', eur(em.margen), textoReal(em, eur), 'ancho kc-petroleo')}<div class="k ver ancho topes">${topesHTML(T, { mes: mesNom(m), esc, eur, base: 'Te queda' })}</div>${kpi('Facturado según trabajos', eur(em.ing), em.falta ? `Falta cobrar ${eur(em.falta)}` : 'Trabajos terminados', 'kc-verde')}${kpi('Gastos', eur(em.gas), `${g.length} apunte${g.length === 1 ? '' : 's'}`, 'kc-granate')}${kpi('Trabajos', String(em.nFin), em.nFin === 1 ? 'terminado' : 'terminados', 'kc-turquesa')}</div>`, '', 'caja');
+  return card('dinero', 'Compromisos del mes', `<div class="k ver ancho topes">${topesHTML(T, { mes: mesNom(mesAct()), esc, eur, base: 'Te queda' })}</div>`);
 }
-// ---------- NEGOCIO (primera parte: ver; crear y cambiar llegan después) ----------
-function vNegocio() {
+// Rango del mes y escalera completa. valor null = sin datos todavía (no es cero)
+function rangoHTML(quien, escala, valor, pie = '') {
+  const R = rangoDe(valor, escala), sin = valor === null;
+  return caja(`<div class="rango-c">${insignia(R.r)}<div><p class="rango-et">Nivel actual · ${quien}</p><b class="rango-g" style="--rc:${R.r.c}">${R.r.n}</b></div>${sin ? '' : `<em class="num">${R.p} %</em>`}</div>
+    ${sin ? '<p class="rango-f">Sin jornadas apuntadas todavía</p>' : `<p class="rango-f num">Llevas ${eur(valor)}</p>${barra(R.p)}${R.sig ? `<p class="rango-x num"><span>${eur(R.r.desde)}</span><span>${eur(R.sig.desde)}</span></p>` : ''}<p class="rango-f">${R.sig ? `Te faltan ${eur(R.falta)} para ${R.sig.n}` : 'Estás en el rango más alto'}</p>`}
+    ${pie ? `<p class="sub">${pie}</p>` : ''}`, ' rango');
+}
+function escaleraHTML(escala, valor) {
+  const R = rangoDe(valor, escala), gs = [...new Set(escala.map((x) => x.g))], ga = gs.indexOf(R.r.g);
+  return card('meta', 'Rangos del mes', caja(gs.map((g, k) => {
+    const L = escala.filter((x) => x.g === g);
+    return `<div class="esc-g${k > ga ? ' luego' : ''}"><div class="esc-f">${insignia(L[0], 0)}<div><b style="--rc:${L[0].c}">${g}</b><span>${L[0].nota}</span></div>${k === ga ? '<em>Estás aquí</em>' : k < ga ? '<em class="ok">Conseguido</em>' : ''}</div>
+      <ol class="esc-p">${L.map((x) => { const i = escala.indexOf(x); return `<li class="${i === R.i ? 'ya' : i < R.i ? 'ok' : ''}"${i === R.i ? ' aria-current="step"' : ''}><b>${x.n}</b><span class="num">${x.desde ? eur(x.desde) : 'Inicio'}</span></li>`; }).join('')}</ol></div>`;
+  }).join('')));
+}
+// ---------- ACTIVIDAD: mi empresa y Uber, por separado ----------
+function vActividad() {
   if (!N.ok) return cargando();
-  const H = hoy(), prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), mes = mesAct(), ahora = prox.filter((j) => j.job_date.slice(0, 7) <= mes), luego = prox.filter((j) => j.job_date.slice(0, 7) > mes), sumaJ = (L) => eur(L.reduce((a, j) => a + precioJob(j), 0)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
+  return `${pestanas('act', [['empresa', 'Mi empresa'], ['uber', 'Mi trabajo · Uber']])}${E.act === 'uber' ? vUber() : vEmpresa()}`;
+}
+function vUber() {
+  return `${rangoHTML('Uber', RANGOS.uber, null, 'Subirá con lo que ganes en cada jornada.')}
+  ${escaleraHTML(RANGOS.uber, null)}
+  ${card('dinero', 'Tu jornada', vacio('Todavía no hay jornadas de Uber apuntadas. El botón de comenzar a trabajar, las horas y las ganancias llegan en la fase de Uber.'))}
+  ${card('informe', 'Historial', vacio('Sin datos todavía.'))}`;
+}
+function vEmpresa() {
+  const mes = mesAct(), H = hoy(), em = empresaMes(mes), obj = N.error.central ? 0 : n(N.metas[mes]?.objetivo), p = obj ? Math.round((em.ing / obj) * 100) : 0;
+  const gn = N.expenses.filter((e) => e.expense_date?.startsWith(mes)).length;
+  const prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), ahora = prox.filter((j) => j.job_date.slice(0, 7) <= mes), luego = prox.filter((j) => j.job_date.slice(0, 7) > mes), sumaJ = (L) => eur(L.reduce((a, j) => a + precioJob(j), 0)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
   const sol = N.requests.filter((r) => !r.reviewed_at);
-  return `${fallo('negocio')}${N.error.negocio ? '' : `<section class="hero"><div><b class="num">${cif(sumaJ(ahora))}</b><span>en ${ahora.length} trabajo${ahora.length === 1 ? '' : 's'} por hacer en ${mesNom(mes)}</span></div></section>
-  ${cajaTrabajo()}
-  ${historialHTML('empresa', mesAct())}
-  ${card('trabajos', 'Por hacer en ' + mesNom(mes), ahora.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer este mes.'))}
-  ${luego.length ? card('calendario', 'Próximos meses', `<p class="sub">${luego.length} trabajo${luego.length === 1 ? '' : 's'} · ${sumaJ(luego)}</p>` + luego.map((j) => jobFila(j, true)).join('')) : ''}`}
-  ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Solicitudes todavía no está conectado. Tu dinero y tus trabajos sí están al día.'))}
+  const negocio = N.error.negocio ? '' : `${rangoHTML('Tramo', RANGOS.empresa, em.ing, obj ? `Meta de ${mesNom(mes)}: ${p} % de ${eur(obj)}` : 'Sin meta puesta')}
+  ${card('dinero', 'Tus números', `<div class="g2">${kpi('Cobrado', eur(em.cobrado), `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`, 'kc-verde')}${kpi('Pendiente', eur(em.falta), 'terminado y sin cobrar', 'kc-ambar')}${kpi('Gastos', eur(em.gasPagado), `${gn} apunte${gn === 1 ? '' : 's'}${em.gas - em.gasPagado > 0.009 ? ` · ${eur(r2(em.gas - em.gasPagado))} con tarjeta` : ''}`, 'kc-granate')}${kpi('Te queda', eur(em.margen), em.tarjeta ? `tras gastos y tarjeta (${eur(em.tarjeta)})` : 'tras gastos', 'kc-petroleo')}</div>`, enl('#dinero?t=empresa', 'Ver finanzas ›'), 'caja')}
+  ${escaleraHTML(RANGOS.empresa, em.ing)}
+  ${compromisos(em)}
+  ${card('trabajos', 'Por hacer en ' + mesNom(mes), (ahora.length ? `<p class="sub">${ahora.length} trabajo${ahora.length === 1 ? '' : 's'} · ${sumaJ(ahora)}</p>` : '') + ahora.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer este mes.'), enl('#trabajos', 'Trabajos ›'))}
+  ${luego.length ? card('calendario', 'Próximos meses', `<p class="sub">${luego.length} trabajo${luego.length === 1 ? '' : 's'} · ${sumaJ(luego)}</p>` + luego.map((j) => jobFila(j, true)).join('')) : ''}`;
+  return `${fallo('negocio')}${negocio}
+  ${card('solicitudes', 'Solicitudes nuevas', N.solOk ? sol.map((r) => solFila(r)).join('') || vacio('Todas contestadas.') : vacio('Solicitudes todavía no está conectado. Tu dinero y tus trabajos sí están al día.'), enl('#solicitudes', 'Solicitudes ›'))}
   ${N.error.negocio ? '' : card('tarea', 'Últimos terminados', fin.map((j) => jobFila(j, true)).join('') || vacio('Ninguno todavía.'))}
+  ${N.error.negocio ? '' : historialHTML('empresa', mes)}
   <a class="b2" href="#trabajos">Crear o cambiar trabajos</a>`;
+}
+
+// ---------- PERSONAL: lo que ya existe (báscula y gimnasio del calendario). Lo demás se dice que aún no tiene registros ----------
+const kilos = (v) => Number(v).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
+const MEDIDAS = [['imc', 'IMC', ''], ['grasa_corporal_pct', 'Grasa corporal', ' %'], ['masa_muscular_kg', 'Masa muscular', ' kg'], ['musculo_esqueletico_pct', 'Músculo esquelético', ' %'], ['agua_pct', 'Agua', ' %'], ['proteina_pct', 'Proteína', ' %'], ['grasa_visceral', 'Grasa visceral', ''], ['grasa_subcutanea_pct', 'Grasa subcutánea', ' %'], ['masa_osea_kg', 'Masa ósea', ' kg'], ['peso_sin_grasa_kg', 'Peso sin grasa', ' kg'], ['tasa_metabolica_kcal', 'Metabolismo basal', ' kcal'], ['edad_metabolica', 'Edad metabólica', ' años']];
+const diaTxt = (s) => (s === hoy() ? 'Hoy' : s === dAdd(hoy(), 1) ? 'Mañana' : cap(new Date(s + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })));
+function vPersonal() {
+  if (!N.ok) return cargando();
+  const L = N.peso || [], u = L[0], ant = L[1], gy = N.error.central ? [] : gimnasio(), dif = u && ant ? r2(u.kg - ant.kg) : null;
+  const cambio = dif === null ? 'Es la primera medida: el cambio saldrá con la siguiente.' : `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${kilos(Math.abs(dif))} desde el ${fechaDM(ant.fecha)}`;
+  const med = u ? MEDIDAS.filter(([k]) => u.medidas?.[k] !== undefined && u.medidas[k] !== null).map(([k, l, s]) => `<div class="dt"><span>${l}</span><b class="num">${Number(u.medidas[k]).toLocaleString('es-ES')}${s}</b></div>`).join('') : '';
+  const peso = N.error.peso ? vacio('No he podido leer tu peso. Lo que falta no es cero.') : u ? caja(`<div class="rango-c"><div><p class="rango-et">${esc(diaTxt(u.fecha) === 'Hoy' ? 'Hoy' : fechaDM(u.fecha))}</p><b class="peso-n num">${kilos(u.kg)}</b></div>${ico('peso')}</div><p class="sub">${cambio}</p>${med ? `<details data-det="med"${E.abierto.has('med') ? ' open' : ''}><summary>Todas las medidas</summary>${med}</details>` : ''}`) + (L.length > 1 ? `<details class="caja" data-det="pesos"${E.abierto.has('pesos') ? ' open' : ''}><summary>Historial (${L.length})</summary>${L.map((x) => `<div class="dt"><span>${fechaDM(x.fecha)}</span><b class="num">${kilos(x.kg)}</b></div>`).join('')}</details>` : '') : vacio('Todavía no hay ninguna medida guardada.');
+  return `${fallo('central')}
+  ${card('meta', 'Peso', peso + '<p class="nota-p">De momento, la foto de la báscula se la mandas a Claude y él la guarda aquí.</p>')}
+  ${card('calendario', 'Gimnasio', gy.map(({ dia: d, ev }) => fila({ ini: ico('gym'), t: ev.titulo, s: diaTxt(d) + (ev.hora_ini && !ev.todo_el_dia ? ' · ' + hora(ev.hora_ini) : '') })).join('') || vacio(N.error.central ? 'No he podido leer el calendario.' : 'No hay gimnasio en el calendario esta semana.'), enl('#calendario', 'Calendario ›'))}
+  ${card('proyectos', 'Lo que falta por montar', `<div class="g2">${[['Sueño', 'luna'], ['Guitarra', 'musica'], ['Hábitos', 'tarea'], ['Objetivos', 'prioridad']].map(([t, i]) => `<div class="k pend">${ico(i)}<span>${t}</span><i>Sin registros todavía</i></div>`).join('')}</div>`)}`;
+}
+
+// ---------- PRIORIDADES: todo lo que espera por Luis, junto ----------
+function vPrioridades() {
+  if (!N.ok) return cargando();
+  const A = pendientes(), nt = X.importantes();
+  return `${fallo('negocio', 'central', 'dinero')}
+  ${card('bell', 'Espera por ti', A.map((x) => `<div class="fx">${x.h}<button class="ico qui" data-ocultar="${esc(x.k)}" aria-label="Ocultar hasta mañana: ${esc(x.t)}">${I('x')}</button></div>`).join('') || vacio('Todo hecho por hoy.'))}
+  ${nt.length ? card('nota', 'Notas importantes', nt.map((x) => fila({ ini: ico('nota'), t: x.texto.slice(0, 160), href: '#notas' })).join(''), enl('#notas', 'Notas ›')) : ''}`;
 }
 
 // ---------- MI DINERO ----------
@@ -165,9 +233,16 @@ function mesBarras(L) {
   const top = Math.max(1, ...L.flatMap((x) => [x.rec, x.gas])), alto = (v) => Math.round((v / top) * 100);
   return `<div class="ley"><span>Ingresos</span><span>Gastos</span></div><div class="mm" aria-hidden="true">${[...L].reverse().map((x) => `<div><p><i style="height:${alto(x.rec)}%"></i><i style="height:${alto(x.gas)}%"></i></p>${cap(mesNom(x.m).slice(0, 3))}</div>`).join('')}</div>`;
 }
+// Mi dinero: General (todo junto), Personal (cuentas, pagos y cobros) y Empresa, sin mezclar
 function vDinero() {
-  return '<header class="fin-cab suelo-personal"><span>PERSONAL</span><h1>Mi dinero</h1><p>Tus cuentas, ahorro, pagos y cobros personales.</p></header>'
-    + vDineroLegado() + historialHTML('personal', E.mes);
+  const b = pestanas('din', [['general', 'General'], ['personal', 'Personal'], ['empresa', 'Empresa']]);
+  if (!N.ok) return b + cargando();
+  if (E.din === 'general') return b + saldosHTML(false) + finanzasHTML(E.mes);
+  if (E.din === 'empresa') {
+    const em = empresaMes(E.mes);
+    return `${b}${fallo('negocio', 'dinero')}${N.error.negocio ? '' : card('empresa', 'Empresa en ' + mesNom(E.mes), `<div class="g2">${kpi('Facturado', eur(em.ing), `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`, 'kc-verde')}${kpi('Pendiente', eur(em.falta), 'terminado y sin cobrar', 'kc-ambar')}${kpi('Gastos', eur(em.gasPagado), 'ya pagados', 'kc-granate')}${kpi('Te queda', eur(em.margen), 'cobrado menos gastos y tarjeta', 'kc-petroleo')}</div>`, enl('#actividad?t=empresa', 'Actividad ›'))}${historialHTML('empresa', E.mes, true)}<a class="b2" href="#empresa-dinero">Cobrar trabajos y ver la caja</a>`;
+  }
+  return b + vDineroLegado() + historialHTML('personal', E.mes);
 }
 function vDineroLegado() {
   if (!N.ok) return cargando();
@@ -194,16 +269,17 @@ function vDineroLegado() {
 }
 
 // ---------- MÁS ----------
-function vMas() {
-  const sol = nuevas();
-  const L = [['', [['#finanzas', 'Finanzas', 'dinero', '#0f6b5b'], ['#hablar', 'Nova', 'nova', '#d9430f'], ['#notas', 'Notas', 'nota', '#b45309'], ['#calendario', 'Calendario', 'calendario', '#0a6fb8'], ['#avisos', 'Agentes', 'agentes', '#0a6fb8', X.agentes().length], ['#ajustes', 'Ajustes', 'ajustes', '#1e2f66']]],
-    ['Negocio', [['#solicitudes', 'Solicitudes', 'solicitudes', '#c8102e', sol], ['#trabajos', 'Trabajos', 'trabajos', '#0f6a99'], ['#equipo', 'Equipo', 'equipo', '#0f6b5b']]],
-    ['Dinero', [['#banco', 'Cuentas', 'banco', '#1e2f66'], ['#inversiones', 'Inversiones', 'inversiones', '#0f6a99'], ['#empresa-dinero', 'Empresa', 'empresa', '#b45309']]],
-    ['Crecer', [['#webs', 'Webs', 'webs', '#0f6a99'], ['#anuncios', 'Anuncios', 'anuncios', '#c8102e'], ['#proyectos', 'Proyectos', 'proyectos', '#1e2f66'], ['#informe', 'Informe', 'informe', '#b45309'], ['#cerebro', 'Cerebro', 'cerebro', '#d9430f']]]];
-  return L.map(([t, l]) => `${t ? `<p class="gr">${t}</p>` : ''}<section class="rej">${l.map((x) => `<a style="--c:${x[3]}" href="${x[0]}"><span class="tile">${I(x[2])}</span>${x[1].toUpperCase()}${x[4] ? `<span class="gl">${x[4]}</span>` : ''}</a>`).join('')}</section>`).join('');
-}
 const conCierre = (f) => () => { guardarCierre(); return f(); };
-export const PANTALLAS = { inicio: [conCierre(vInicio), 'INICIO'], negocio: [vNegocio, 'NEGOCIO'], dinero: [vDinero, 'MI DINERO'], finanzas: [conCierre(() => finanzasHTML(E.mes)), 'FINANZAS'], mas: [vMas, 'MÁS'] };
+const subt = () => cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
+// [pintar, título, subtítulo]
+export const PANTALLAS = { inicio: [conCierre(vInicio), 'Hola, Luis', subt], actividad: [vActividad, 'Actividad', () => mesLabel(mesAct())], dinero: [conCierre(vDinero), 'Mi dinero', () => mesLabel(E.mes)], personal: [vPersonal, 'Personal', subt], prioridades: [vPrioridades, 'Prioridades', subt] };
+export const PRINCIPALES = ['inicio', 'actividad', 'dinero', 'personal'];
+export const TITULO_MENU = 'Todos tus accesos';
+const MENU = () => [['Organización', [['#calendario', 'Calendario', 'calendario'], ['#prioridades', 'Prioridades', 'prioridad'], ['#notas', 'Notas', 'nota'], ['#notas?f=rec', 'Recordatorios', 'alarma']]],
+  ['Empresa', [['#trabajos', 'Trabajos', 'trabajos'], ['#solicitudes', 'Solicitudes', 'solicitudes', nuevas()], ['#equipo', 'Equipo', 'agentes'], ['#webs', 'Webs', 'webs']]],
+  ['Dinero', [['#banco', 'Cuentas', 'banco'], ['#dinero?ir=efectivo', 'Efectivo', 'efectivo'], ['#inversiones', 'Inversiones', 'inversiones'], ['#dinero?ir=ahorro', 'Ahorros', 'ahorro']]],
+  ['Herramientas', [['#proyectos', 'Proyectos', 'cerebro'], ['#cerebro', 'Cerebro', 'libro'], ['#avisos', 'Agentes', 'robot', X.agentes().length], ['#informe', 'Informe', 'informe']]]];
+const menuHTML = () => `<p class="menu-sub">Entra directamente, sin buscar entre pantallas.</p>${MENU().map(([t, l], i) => `<h3 class="menu-g">${t}</h3><div class="menu${i ? '' : ' nar'}">${l.map(([h, n2, ic, g]) => `<a href="${h}">${I(ic)}<span>${n2}</span>${g ? `<em class="gl">${g > 99 ? '99+' : g}</em>` : ''}</a>`).join('')}</div>`).join('')}<div class="menu fil">${[['#anuncios', 'Anuncios', 'anuncios'], ['#empresa-dinero', 'Caja', 'empresa'], ['#ajustes', 'Ajustes', 'ajustes']].map(([h, t, ic]) => `<a href="${h}">${I(ic)}<span>${t}</span></a>`).join('')}</div><button class="btn cta-menu" data-hj="mas">${I('plus')}Añadir registro</button>`;
 
 // ---------- hojas ----------
 const campo = (l, id, t = 'text', v = '', x = '') => `<label class="c">${l}<input id="${id}" type="${t}" value="${esc(v)}" ${t === 'number' ? 'inputmode="decimal" step="0.01" min="0"' : ''} ${x}></label>`;
@@ -214,6 +290,7 @@ const dato = (a, b) => (b ? `<div class="dt"><span>${a}</span><b>${esc(b)}</b></
 const CATS = { gasto: ['Comida', 'Ocio', 'Combustible', 'Transporte', 'Casa', 'Suscripciones', 'Otros'], ingreso: ['Trabajo', 'Comisiones', 'Propinas', 'Bizum', 'Otros'] };
 const baldosas = (L) => L.map((x) => `<button style="--c:${x[3]}" ${x[0].startsWith('sube:') ? `data-sube="${x[0].slice(5)}"` : `data-hj="${x[0]}"`}><span class="tile">${I(x[2])}</span>${x[1]}</button>`).join('');
 const H = {
+  menu: () => [TITULO_MENU, menuHTML()],
   mas: () => ['¿Qué quieres añadir?', `<div class="add"><div class="gi"><button class="g" data-hj="apuntar:gasto"><span aria-hidden="true">−</span>Gasto</button><button class="n" data-hj="apuntar:ingreso"><span aria-hidden="true">+</span>Ingreso</button></div>
     <div><h3>Subir al Segundo cerebro</h3><div class="sub4">${baldosas([['sube:captura', 'Captura', 'captura', '#047857'], ['sube:galeria', 'Galería', 'galeria', '#be185d'], ['sube:camara', 'Cámara', 'camara', '#1d4ed8'], ['sube:archivo', 'Archivo', 'archivo', '#b45309']])}</div></div>
     <div><h3>Crear</h3><div class="r4">${baldosas([['nota', 'Nota', 'nota', '#9d174d'], ['evento', 'Evento', 'evento', '#be185d'], ['aho:Apartar', 'Ahorro', 'ahorro', '#0f766e'], ['meta', 'Meta', 'meta', '#c2410c']])}</div></div></div>`],
@@ -248,7 +325,7 @@ export const cerrarHoja = cierra;
 function hoja(s) {
   const i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i); let r;
   try { r = H[k](i < 0 ? '' : s.slice(i + 1)); } catch (e) { console.warn(e); return X.toast('Aún no han cargado los datos.', true); }
-  D().innerHTML = `<div class="hj"><div class="top"><h2 id="dtit">${esc(r[0])}</h2><button class="ico" data-x aria-label="Cerrar">${I('x')}</button></div>${r[1]}</div>`;
+  D().dataset.hoja = k; D().innerHTML = `<div class="hj"><div class="top"><h2 id="dtit">${esc(r[0])}</h2><button class="ico" data-x aria-label="Cerrar">${I('x')}</button></div>${r[1]}</div>`;
   if (!D().open) D().showModal();
   D().scrollTop = 0; if (k === 'apuntar') importe();
 }
@@ -310,14 +387,23 @@ export function abrirSol(id, k = 0) {
   if (N.requests?.some((r) => r.id === id)) return hoja('sol:' + id);
   if (k < 40) espSol = setTimeout(() => abrirSol(id, k + 1), 300);
 }
+// Entrar en una pestaña concreta: #dinero?t=general, #actividad?t=uber
+const arriba = () => { const m = document.getElementById('main'); if (m) m.scrollTop = 0; };
+export function verPestana(vista, t) {
+  if (t) arriba();
+  if (vista === 'dinero' && ['general', 'personal', 'empresa'].includes(t)) E.din = t;
+  if (vista === 'actividad' && ['empresa', 'uber'].includes(t)) E.act = t;
+}
+const PARTE = { caja: 'caja', tarjetas: 'tarjetas', ahorro: 'tarjetas', efectivo: 'saldos' };
 export function irParte(ir, k = 0) {
   clearTimeout(espIr);
-  if (!['caja', 'tarjetas', 'ahorro'].includes(ir)) return;
-  const el = $(ir === 'ahorro' ? 'tarjetas' : ir);
-  if (!el) { if (k < 40) espIr = setTimeout(() => irParte(ir, k + 1), 250); return; }
+  if (!PARTE[ir]) return;
+  if (!k) { if (ir === 'caja') E.act = 'empresa'; else E.din = ir === 'efectivo' ? 'general' : 'personal'; X.pintar(); }
+  if (!$(PARTE[ir])) { if (k < 40) espIr = setTimeout(() => irParte(ir, k + 1), 250); return; }
   if (ir === 'ahorro') { E.cart = 4; X.pintar(); const c = $('carr'); if (c?.children[4]) c.scrollLeft = c.children[4].offsetLeft - c.offsetLeft - 16; }
-  $(ir === 'ahorro' ? 'tarjetas' : ir).scrollIntoView();
+  $(PARTE[ir]).scrollIntoView();
 }
+export const abrirMenu = () => hoja('menu');
 export function iniciar(prestado) {
   X = prestado;
   iniciarHistorial(() => X.pintar());
@@ -340,6 +426,7 @@ export function iniciar(prestado) {
     else if (x.kp) { if (x.kp === '⌫') G.v = G.v.slice(0, -1); else if (x.kp === ',') { if (!G.v.includes(',')) G.v = (G.v || '0') + ','; } else if (G.v.replace(',', '').length < 7 && !/,\d\d$/.test(G.v)) G.v = G.v === '0' ? x.kp : G.v + x.kp; importe(); }
     else if (x.g) { const [q, z] = x.g.split(':'); G[q] = z; D().querySelectorAll(`[data-g^="${q}:"]`).forEach((o) => o.setAttribute('aria-pressed', o === b)); importe(); }
     else if (x.cx) { const [l, k, ...id] = x.cx.split('|'); marcar(l, k, id.join('|')); }
+    else if (x.tab) { const [g, z] = x.tab.split(':'); E[g] = z; arriba(); X.pintar(); document.querySelector(`[data-tab="${x.tab}"]`)?.focus({ preventScroll: true }); }
     else if (x.cart) { if (arrastre) arrastre = false; else aCart(x.cart === 'x' ? null : Number(x.cart)); }
     else if (x.mesd) { const s = shiftMes(E.mes, Number(x.mesd)); if (s <= mesAct()) { E.mes = s; X.pintar(); } }
     else if (x.movPersonal) { $('hz-personal')?.scrollIntoView({behavior: quieto ? 'auto' : 'smooth'}); }
