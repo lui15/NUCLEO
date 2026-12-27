@@ -6,7 +6,7 @@ import { crearDirectora } from '../comun/ia-live.js';
 import { DECL_VOZ } from '../comun/declaraciones.js';
 import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js';
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
-import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos, cargarPc, dAdd } from './datos.js';
+import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos, cargarPc, dAdd, empresaMes } from './datos.js';
 import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
@@ -338,6 +338,13 @@ const LOCAL = {
     toast('✅ Tarea cambiada: ' + (p.titulo || data[0].titulo)); return { guardado: true };
   },
 };
+// El mes se cuenta igual que en la pantalla de Negocio: lo que queda es lo cobrado menos los gastos pagados y la tarjeta.
+async function comoLaPantalla({ margen, ...r }) {
+  await cargar(['negocio', 'central', 'dinero']).catch(() => {});
+  if (N.error.negocio || N.error.central || N.error.dinero) return { ...r, aviso: 'No han cargado todos los datos: no digas cuánto le queda.' };
+  const e = empresaMes(r.mes);
+  return { ...r, cobrado: e.cobrado, terminado_sin_cobrar: e.falta, gastos_pagados: e.gasPagado, pago_tarjeta: e.tarjeta, te_queda: e.margen, nota: 'Lo que le queda es te_queda; lo terminado sin cobrar aún no lo tiene. No calcules otro margen.' };
+}
 const directora = crearDirectora({
   cargarGenAI: () => import('https://esm.sh/@google/genai@3.6.1'),
   // Antes de abrir la conversación se cargan los datos que NOCA ya tiene que saber (sistema() se escribe después)
@@ -356,6 +363,7 @@ const directora = crearDirectora({
     if (r.acciones?.length) { ACC.push(...r.acciones); pintarHilo(); if (r.result?.preparado) return { guardado: await guardarAcciones(), nota: 'Ya está guardado. Díselo a Luis en una frase.' }; }
     if ((nombre === 'encargar_a_agente' || nombre === 'responder_trabajo') && r.result?.ok) usar.forEach((x) => { x.usado = true; });
     if (nombre === 'decidir_propuesta') cargarAvisos();
+    if (nombre === 'resumen_empresa' && r.result?.mes) return comoLaPantalla(r.result);
     return r.result;
   },
   alEvento: (e) => {
