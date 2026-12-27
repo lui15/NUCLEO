@@ -83,7 +83,6 @@ final class AuroraPintor {
         gastos = din == null || din.isNull("gastos") ? "—" : "−" + NucleoWidget.euros(Math.abs(gas));
         double bal = ing - Math.abs(gas);
         balance = din == null ? "—" : (bal >= 0 ? "+" : "−") + NucleoWidget.euros(Math.abs(bal));
-        cuenta = tot;
         avisos = d.optInt("avisos", 0);
         solicitudes = d.has("solicitudes") && !d.isNull("solicitudes") ? d.optInt("solicitudes") : null;
         pendientes = d.optInt("pendientes", 0);
@@ -127,6 +126,7 @@ final class AuroraPintor {
         // Todo tu dinero: bancos y en mano + ahorro + efectivo de la empresa. Si falta un dato, «—»
         boolean hay = hayCifra(d, "disponible") && hayCifra(d, "ahorro") && hayCifra(d, "empresa_caja");
         tengo = hay ? NucleoWidget.euros(d.optDouble("disponible") + d.optDouble("ahorro") + d.optDouble("empresa_caja")) : "—";
+        cuenta = hay ? tengo : tot; // el mismo total en los tres widgets
         JSONObject pg = d.optJSONObject("pagar"), cb = d.optJSONObject("cobrar"), nc = d.optJSONObject("noca");
         pagarN = pg == null ? "—" : String.valueOf(pg.optInt("faltan"));
         pagarDe = pg == null ? "" : " de " + pg.optInt("de");
@@ -259,7 +259,7 @@ final class AuroraPintor {
         ajustar(t, rn, der - x);
         ajustar(f, ft, der - x);
         boolean linea = r.height() >= 56 * u * e;
-        float bh = 5 * u * e, s = Math.min(6.5f * u * e, (r.height() - 8 * u - alto(n) - alto(t) - bh - (linea ? alto(f) : 0)) / (linea ? 3 : 2));
+        float bh = 5 * u * e, s = Math.min(7.5f * u * e, (r.height() - 10 * u - alto(n) - alto(t) - bh - (linea ? alto(f) : 0)) / (linea ? 3 : 2));
         float y = r.centerY() - (alto(n) + s + alto(t) + s + bh + (linea ? s + alto(f) : 0)) / 2;
         dibujarBase(nombre, x, y + alto(n), a);
         dibujarBase(v, der - n.measureText(v), y + alto(n), n);
@@ -345,14 +345,9 @@ final class AuroraPintor {
         float h = r.height(), cy = r.centerY(), lg = Math.min(32 * u, h);
         RectF l = new RectF(r.left, cy - lg / 2, r.left + lg, cy + lg / 2);
         tarjeta(l, LIMA, lg * .34f);
-        Paint o = aa();
-        o.setStyle(Paint.Style.STROKE);
-        o.setStrokeWidth(lg * .075f);
-        o.setColor(TINTA);
-        c.drawCircle(l.centerX(), cy, lg * .25f, o);
-        Paint pt = aa();
-        pt.setColor(TINTA);
-        c.drawCircle(l.centerX(), cy, lg * .1f, pt);
+        float lk = lg / 24; // la T con su tejado, como el logo de TRAMO
+        forma("M5 11L12 5.5l7 5.5", l.left, l.top, lk, TINTA, 2.2f);
+        forma("M7.5 13.500h9M12 13.500v6", l.left, l.top, lk, TINTA, 2.8f);
 
         float der = r.right;
         if (ancha) {
