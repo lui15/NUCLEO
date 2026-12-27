@@ -46,7 +46,7 @@ async function cargarNegocio() {
   ]);
   chk(p, j, jp, e);
   // si los pagos no se pueden leer, «sin dato» (null), nunca cero
-  Object.assign(N, { profiles: p.data, jobs: j.data, parts: jp.data, expenses: e.data, settlements: st.error ? null : st.data });
+  Object.assign(N, { profiles: p.data, jobs: j.data.map((x) => (/^(null|undefined)$/i.test(x.client_name || '') ? { ...x, client_name: null } : x)), parts: jp.data, expenses: e.data, settlements: st.error ? null : st.data });
 }
 async function cargarCentral() {
   const [ev, mt, inv] = await Promise.all([sb.from('cos_eventos').select('*').order('fecha'), sb.from('cos_metas').select('*'), sb.from('cos_inversiones').select('*').order('fecha', { ascending: false })]);

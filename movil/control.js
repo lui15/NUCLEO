@@ -26,7 +26,9 @@ export async function orden(accion, datos = {}, titulo = 'Orden') {
   return o;
 }
 const ordenesHTML = () => O.map((o, i) => `<div class="ord ${EST[o.estado][1]}"><i></i><span><b>${esc(o.titulo)}</b><em>${o.accion === 'noca' && o.estado === 'recibida' ? 'NOCA está en ello' : EST[o.estado][0]}${o.motivo ? ': ' + esc(o.motivo) : ''}</em></span>${o.estado === 'fallida' ? `<button data-ctl="otra:${i}">Volver a intentar</button>` : ''}</div>`).join('');
-const pinta = () => { if (moviendo) return; if (document.body.dataset.vista === 'control' && !K.D().open) K.pintar(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
+const pinta = () => { if (moviendo) return; if (document.body.dataset.vista === 'control' && !K.D().open) K.pintar(); flota(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
+// Lo que se ha mandado a la laptop va flotando encima de la barra: así ningún botón mueve la pantalla.
+function flota() { let f = $('ordFlota'); if (!f) { f = document.createElement('div'); f.id = 'ordFlota'; f.className = 'nuc'; f.setAttribute('role', 'status'); $('app')?.append(f); } const h = ordenesHTML(); if (f.innerHTML !== h) f.innerHTML = h; }
 
 // ---------- NOCA de la laptop: la misma que contesta WhatsApp y Wallapop ----------
 export const LAP = { pedir: null }; // app.js pone aquí cómo se pregunta desde el chat
@@ -60,10 +62,10 @@ const queda = (s) => (s.fin ? `Se apaga en ${durTxt(Math.max(1, Math.round((s.fi
 
 export function vControl() {
   const p = pr(), a = p && alarmaDe(p), s = suena(), d = descanso(), son = conectado() && pc().sonando, m = s ? { ...S, ...s } : S;
-  if (son) return `<section class="oscura"><p>${esc(pc().nombre || 'Alarma')}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>Alarma sonando en la laptop</p>${ordenesHTML()}<button class="btn" data-ctl="despierto">Me desperté · apagar alarma</button><button class="b2" data-ctl="posponer">10 minutos más</button></section>`;
-  if (d && !todo) return `<section class="oscura"><p>Descansando desde las ${hhmm(d.acostado)}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>${p ? `Alarma: ${cuando(p).toLowerCase()} a las ${hhmm(p)}` : conectado() ? 'Sin alarma puesta' : 'La laptop no da señal'}</p>${s ? `<p>${NOM[s.cual] || 'Sonido'} · ${s.volumen} % · ${queda(s).toLowerCase()}</p>` : ''}${ordenesHTML()}<button class="b2 suave" data-per="despertar">Me desperté</button>${s ? '<button class="b2 suave" data-ctl="parar">Parar sonido</button>' : ''}<button class="lnk" data-ctl="todo">Ver todos los mandos</button></section>`;
+  if (son) return `<section class="oscura"><p>${esc(pc().nombre || 'Alarma')}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>Alarma sonando en la laptop</p><button class="btn" data-ctl="despierto">Me desperté · apagar alarma</button><button class="b2" data-ctl="posponer">10 minutos más</button></section>`;
+  if (d && !todo) return `<section class="oscura"><p>Descansando desde las ${hhmm(d.acostado)}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>${p ? `Alarma: ${cuando(p).toLowerCase()} a las ${hhmm(p)}` : conectado() ? 'Sin alarma puesta' : 'La laptop no da señal'}</p>${s ? `<p>${NOM[s.cual] || 'Sonido'} · ${s.volumen} % · ${queda(s).toLowerCase()}</p>` : ''}<button class="b2 suave" data-per="despertar">Me desperté</button>${s ? '<button class="b2 suave" data-ctl="parar">Parar sonido</button>' : ''}<button class="lnk" data-ctl="todo">Ver todos los mandos</button></section>`;
   const L = [...(pc().alarmas || [])].sort((x, y) => x.hora.localeCompare(y.hora));
-  return `${pestNoca('control')}${chipHTML()}${ordenesHTML()}
+  return `${pestNoca('control')}${chipHTML()}
   ${d ? `<section class="caja viva"><p class="viva-e"><i></i>Descansando</p><b class="crono num" data-crono="${esc(d.acostado)}">${crono(Date.now() - new Date(d.acostado))}</b><button class="btn" data-per="despertar">Me desperté</button></section>` : ''}
   <section class="caja reloj"><div><p class="rango-et">Tu hora</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p class="sub">${cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }))}</p></div><div><p class="rango-et">Próxima alarma</p><b class="hora nar num">${p ? hhmm(p) : '—'}</b><p class="sub">${p ? `${cuando(p)}${a?.nombre ? ' · ' + esc(a.nombre) : ''}` : conectado() ? 'Ninguna puesta' : 'Sin conexión'}</p></div></section>
   ${activaHTML('gimnasio')}${activaHTML('guitarra')}

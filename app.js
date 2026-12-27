@@ -122,7 +122,7 @@ async function cargarTramo() {
     tramo.from('tareas').select('id,asignada_a,titulo,detalle,fecha_limite,prioridad,estado,respuesta,hecha_at,created_at').neq('estado', 'cancelada').order('created_at', { ascending: false }).limit(60),
   ]);
   chk(p, j, jp, e);
-  D.profiles = p.data; D.jobs = j.data; D.parts = jp.data; D.expenses = e.data; D.tareas = t.error ? [] : t.data;
+  D.profiles = p.data; D.jobs = j.data.map((x) => (/^(null|undefined)$/i.test(x.client_name || '') ? { ...x, client_name: null } : x)); D.parts = jp.data; D.expenses = e.data; D.tareas = t.error ? [] : t.data;
   await cargarNominas().catch(() => {});
 }
 async function cargarWebby() {
@@ -4167,7 +4167,9 @@ const ICO_JOB = { mudanza: '🚚', reforma: '🧱', montaje: '🪛' };
 let calMes = MES_ACT, calDia = HOYS, calFiltro = 'todo', calVista = 'mes', calMarca = null;
 // Lleva el calendario a un día y lo marca un momento (al elegir el día arriba o al guardar algo)
 // En la lista del mes, lleva a la vista el día elegido
-function verDiaEnLista() { requestAnimationFrame(() => { if (innerWidth < 1150) document.querySelector('.cal-diasel')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const d = document.querySelector(`.cm-dia[data-cmdia="${calDia}"]`), box = document.querySelector('.cm-lista'); if (d && box) box.scrollTo({ top: d.offsetTop - box.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
+// En la app del móvil: baja lo justo para que asome la ficha del día, sin perder de vista el día tocado
+function asomaDia() { const c = document.querySelector('.cal-diasel'), s = document.querySelector('.cal-d.sel'); if (!c) return; const falta = c.getBoundingClientRect().top - innerHeight * .6, cabe = s ? s.getBoundingClientRect().top - 12 : falta, y = Math.min(falta, cabe); if (y > 4) scrollBy({ top: y, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+function verDiaEnLista() { requestAnimationFrame(() => { if (EN_APP) return asomaDia(); if (innerWidth < 1150) document.querySelector('.cal-diasel')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const d = document.querySelector(`.cm-dia[data-cmdia="${calDia}"]`), box = document.querySelector('.cm-lista'); if (d && box) box.scrollTo({ top: d.offsetTop - box.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); }
 function marcarDia(s, guardado = false) {
   if (!s) return;
   calDia = s; calMes = s.slice(0, 7); if (guardado) { calMarca = s; setTimeout(() => { calMarca = null; document.querySelector('.cal-d.marca')?.classList.remove('marca'); }, 2600); }

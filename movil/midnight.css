@@ -331,3 +331,15 @@ html.midnight .nuc .g2>.k:not(.pend,.area)>span{font-size:calc(14px/var(--cif))}
 html.midnight .nuc .g3 .k.tilec{padding:12px 6px}html.midnight .nuc .g3 .k.tilec span{white-space:normal;max-width:100%;margin:0}html.midnight .nuc .dsem button{display:grid;place-items:center;text-align:center}
 /* NOCA de la laptop desde el móvil (27-12) */
 html.midnight .nuc .pre{white-space:pre-line;overflow-wrap:anywhere}html.midnight .nuc .mt{margin-top:10px;width:100%}.midnight .nolin{margin-top:10px}html.midnight .nuc .accion{margin-top:12px;overflow-wrap:anywhere}html.midnight .nuc .f.alr+*,html.midnight .nuc .caja+.f,html.midnight .nuc .f+.caja,html.midnight .nuc .caja+.caja,html.midnight .nuc .f+.f[data-ctl]{margin-top:10px}
+
+/* nada salta al tocar (27-12): las órdenes flotan y la pantalla se queda donde está */
+html.midnight main.nuc,html.midnight #app .pag{overflow-anchor:none}
+html.midnight #ordFlota{position:absolute;left:14px;right:14px;bottom:calc(100px + var(--safe-b));z-index:6;display:grid;gap:8px;padding:0;background:none;pointer-events:none}
+html.midnight body:not([data-vista=control]) #ordFlota,html.midnight #ordFlota:empty{display:none}
+html.midnight #ordFlota .ord{margin:0;pointer-events:auto;border:1px solid var(--m-borde);box-shadow:0 14px 30px -10px #000}html.midnight #ordFlota .ord:nth-child(n+3){display:none}
+@media(max-width:385px){.midnight .menu:not(.fil) a{font-size:calc(12.2px/var(--tz))}}
+html.midnight .toast{width:max-content;max-width:calc(100vw - 32px)}html.midnight .toast button{flex:none;white-space:nowrap}
+html.midnight #pie nav a{font-size:calc(min(11.5px,2.85vw)/var(--tz))}
+html.midnight #app .ag-bandeja .ag-cab .pill{max-width:none;border-radius:12px;padding:6px 8px;font-size:calc(12px/var(--cif));white-space:nowrap;letter-spacing:-.03em}html.letra-g.midnight #app .ag-bandeja .ag-cab .pill{white-space:normal}
+html.midnight body:has(.oscura) #ordFlota{bottom:calc(20px + var(--safe-b))}
+html.midnight body[data-vista=control]:has(#ordFlota .ord) .toast{bottom:auto;top:calc(96px + var(--safe-t,0px))}

@@ -203,7 +203,8 @@ export function iniciarHistorial(pintar) {
     if (actual?.getAttribute('aria-expanded') === 'true') {
       const detalle = document.getElementById(actual.getAttribute('aria-controls'));
       const destino = detalle?.firstElementChild;
-      if (destino) destino.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      const alto = destino?.getBoundingClientRect().top; // solo si lo nuevo queda tapado abajo, y lo justo
+      if (alto > innerHeight - 190) document.getElementById('main').scrollBy({ top: alto - innerHeight * .55, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth' });
     }
   });
 }
