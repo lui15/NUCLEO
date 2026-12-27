@@ -3,6 +3,7 @@ import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNo
 import { textoReal } from '../comun/caja.js';
 import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/topes.js?v=3';
 import { finanzasHTML, historialHTML, iniciarHistorial, guardarCierre } from './historial.js?v=19';
+import { RANGOS, rangoDe, insignia } from './rangos.js?v=1';
 import { avisosTrabajo, telefonoWhatsApp } from '../comun/confirmar-trabajo.js?v=1';
 
 const P={inversiones:'M3 17l6-6 4 4 8-8M15 7h6v6',banco:'M3 9l9-5 9 5M4 9h16M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18',inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
@@ -125,6 +126,7 @@ function vInicio() {
   ${card('calendario', 'Tu actividad hoy', `<div class="g3">${[['#trabajos', negOk ? jh.length : '—', 'Trabajos'], ['#solicitudes', N.solOk ? nuevas() : '—', 'Solicitudes'], ['#propuestas', si, 'Decisiones']].map((x) => `<a class="k" href="${x[0]}"><b class="num">${x[1]}</b><span>${x[2]}</span></a>`).join('')}</div>`, enl('#calendario', 'Ver agenda'))}
   ${saldosHTML()}
   ${meta ? card('informe', 'Objetivos del mes', caja(`${obj ? `<p class="lin">${I('negocio')}<b>Empresa · ${eur(em.ing)} de ${eur(obj)}</b><em class="num">${p} %</em></p>${barra(p)}` : `<p class="lin">${I('negocio')}<b>Empresa · ${eur(em.ing)}, sin meta puesta</b></p>`}
+    ${((R) => `<p class="rango-l">${insignia(R.r)}<span>Rango <b style="--rc:${R.r.c}">${R.r.n}</b>${R.sig ? ` · faltan ${eur(R.falta)} para ${R.sig.n}` : ''}</span></p>`)(rangoDe(em.ing, RANGOS.empresa))}
     <p class="sub">Te queda ${eur(em.margen)} · ${esc(textoReal(em, eur))}</p>
     <p class="sub">${dif ? `<span class="${dif > 0 ? 'up' : 'dn'}">${dif > 0 ? '▲' : '▼'} ${Math.abs(dif)} %</span> frente al ${Number(H.slice(8))} de ${mesNom(shiftMes(m, -1))}` : `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`}${em.previsto ? ` · por hacer ${eur(em.previsto)}` : ''}</p>
     <p class="sub">Uber · sin datos todavía</p>
@@ -140,13 +142,25 @@ function compromisos(em) {
   const T = calcTopes({ ing: em.margen, previsto: em.previsto, furgoneta: N.fin ? furgonetaDe(N.fin.fijos) : null, equipo: pendienteEquipo({ profiles: N.profiles, parts: N.parts, settlements: N.settlements }) });
   return card('dinero', 'Compromisos del mes', `<div class="k ver ancho topes">${topesHTML(T, { mes: mesNom(mesAct()), esc, eur, base: 'Te queda' })}</div>`);
 }
+// Rango del mes y escalera completa. valor null = sin datos todavía (no es cero)
+function rangoHTML(quien, escala, valor, pie = '') {
+  const R = rangoDe(valor, escala), sin = valor === null;
+  return caja(`<div class="rango-c">${insignia(R.r)}<div><p class="rango-et">Nivel actual · ${quien}</p><b class="rango-g" style="--rc:${R.r.c}">${R.r.n}</b></div>${sin ? '' : `<em class="num">${R.p} %</em>`}</div>
+    ${sin ? '<p class="rango-f">Sin jornadas apuntadas todavía</p>' : `<p class="rango-f num">${eur(valor)}${R.sig ? ` de ${eur(R.sig.desde)}` : ''}</p>${barra(R.p)}<p class="rango-f">${R.sig ? `Te falta el ${100 - R.p} % para llegar a ${R.sig.n}` : 'Estás en el rango más alto'}</p>`}
+    <p class="sub">${!sin && R.sig ? `Faltan ${eur(R.falta)}` : ''}${!sin && R.sig && pie ? ' · ' : ''}${pie}</p>`, ' rango');
+}
+function escaleraHTML(escala, valor) {
+  const R = rangoDe(valor, escala), sin = valor === null;
+  return card('meta', 'Rangos del mes', caja(escala.map((x, i) => `<div class="esc-f${i === R.i ? ' ya' : i > R.i ? ' luego' : ''}">${insignia(x)}<div><b style="--rc:${x.c}">${x.n}</b><span>${x.nota}</span></div><em class="num">${x.desde ? eur(x.desde) : 'Inicio'}${i === R.i ? '<i>Estás aquí</i>' : i < R.i ? '<i>Conseguido</i>' : sin ? '' : `<i>faltan ${eur(r2(x.desde - valor))}</i>`}</em></div>`).join('')));
+}
 // ---------- ACTIVIDAD: mi empresa y Uber, por separado ----------
 function vActividad() {
   if (!N.ok) return cargando();
   return `${pestanas('act', [['empresa', 'Mi empresa'], ['uber', 'Mi trabajo · Uber']])}${E.act === 'uber' ? vUber() : vEmpresa()}`;
 }
 function vUber() {
-  return `${caja('<p class="rango-et">Nivel actual · Uber</p><b class="rango-n">Rango pendiente de configurar</b><p class="sub">Se activará cuando decidas las metas de cada rango y empieces a apuntar tus jornadas.</p>', ' rango')}
+  return `${rangoHTML('Uber', RANGOS.uber, null, 'Subirá con lo que ganes en cada jornada.')}
+  ${escaleraHTML(RANGOS.uber, null)}
   ${card('dinero', 'Tu jornada', vacio('Todavía no hay jornadas de Uber apuntadas. El botón de comenzar a trabajar, las horas y las ganancias llegan en la fase de Uber.'))}
   ${card('informe', 'Historial', vacio('Sin datos todavía.'))}`;
 }
@@ -155,8 +169,9 @@ function vEmpresa() {
   const gn = N.expenses.filter((e) => e.expense_date?.startsWith(mes)).length;
   const prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), ahora = prox.filter((j) => j.job_date.slice(0, 7) <= mes), luego = prox.filter((j) => j.job_date.slice(0, 7) > mes), sumaJ = (L) => eur(L.reduce((a, j) => a + precioJob(j), 0)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
   const sol = N.requests.filter((r) => !r.reviewed_at);
-  const negocio = N.error.negocio ? '' : `${caja(`<div class="rango-c"><div><p class="rango-et">Meta de ${mesNom(mes)} · Empresa</p><b class="rango-n num">${eur(em.ing)}${obj ? ` de ${eur(obj)}` : ''}</b></div>${obj ? `<em class="num">${p} %</em>` : ''}</div>${obj ? barra(p) : ''}<p class="sub">${obj ? (em.ing < obj ? `Te faltan ${eur(r2(obj - em.ing))} para la meta · ` : 'Meta cumplida · ') : 'Sin meta puesta · '}rango pendiente de configurar</p>`, ' rango')}
+  const negocio = N.error.negocio ? '' : `${rangoHTML('Tramo', RANGOS.empresa, em.ing, obj ? (obj === rangoDe(em.ing, RANGOS.empresa).sig?.desde ? '' : `Meta de ${mesNom(mes)}: ${p} % de ${eur(obj)}`) : 'Sin meta puesta')}
   ${card('dinero', 'Tus números', `<div class="g2">${kpi('Cobrado', eur(em.cobrado), `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`, 'kc-verde')}${kpi('Pendiente', eur(em.falta), 'terminado y sin cobrar', 'kc-ambar')}${kpi('Gastos', eur(em.gasPagado), `${gn} apunte${gn === 1 ? '' : 's'}${em.gas - em.gasPagado > 0.009 ? ` · ${eur(r2(em.gas - em.gasPagado))} con tarjeta` : ''}`, 'kc-granate')}${kpi('Te queda', eur(em.margen), em.tarjeta ? `tras gastos y tarjeta (${eur(em.tarjeta)})` : 'tras gastos', 'kc-petroleo')}</div>`, enl('#dinero?t=empresa', 'Ver finanzas ›'), 'caja')}
+  ${escaleraHTML(RANGOS.empresa, em.ing)}
   ${compromisos(em)}
   ${card('trabajos', 'Por hacer en ' + mesNom(mes), (ahora.length ? `<p class="sub">${ahora.length} trabajo${ahora.length === 1 ? '' : 's'} · ${sumaJ(ahora)}</p>` : '') + ahora.map((j) => jobFila(j, true)).join('') || vacio('No hay trabajos por hacer este mes.'), enl('#trabajos', 'Trabajos ›'))}
   ${luego.length ? card('calendario', 'Próximos meses', `<p class="sub">${luego.length} trabajo${luego.length === 1 ? '' : 's'} · ${sumaJ(luego)}</p>` + luego.map((j) => jobFila(j, true)).join('')) : ''}`;
@@ -369,7 +384,9 @@ export function abrirSol(id, k = 0) {
   if (k < 40) espSol = setTimeout(() => abrirSol(id, k + 1), 300);
 }
 // Entrar en una pestaña concreta: #dinero?t=general, #actividad?t=uber
+const arriba = () => { const m = document.getElementById('main'); if (m) m.scrollTop = 0; };
 export function verPestana(vista, t) {
+  if (t) arriba();
   if (vista === 'dinero' && ['general', 'personal', 'empresa'].includes(t)) E.din = t;
   if (vista === 'actividad' && ['empresa', 'uber'].includes(t)) E.act = t;
 }
@@ -405,7 +422,7 @@ export function iniciar(prestado) {
     else if (x.kp) { if (x.kp === '⌫') G.v = G.v.slice(0, -1); else if (x.kp === ',') { if (!G.v.includes(',')) G.v = (G.v || '0') + ','; } else if (G.v.replace(',', '').length < 7 && !/,\d\d$/.test(G.v)) G.v = G.v === '0' ? x.kp : G.v + x.kp; importe(); }
     else if (x.g) { const [q, z] = x.g.split(':'); G[q] = z; D().querySelectorAll(`[data-g^="${q}:"]`).forEach((o) => o.setAttribute('aria-pressed', o === b)); importe(); }
     else if (x.cx) { const [l, k, ...id] = x.cx.split('|'); marcar(l, k, id.join('|')); }
-    else if (x.tab) { const [g, z] = x.tab.split(':'); E[g] = z; X.pintar(); document.querySelector(`[data-tab="${x.tab}"]`)?.focus({ preventScroll: true }); }
+    else if (x.tab) { const [g, z] = x.tab.split(':'); E[g] = z; arriba(); X.pintar(); document.querySelector(`[data-tab="${x.tab}"]`)?.focus({ preventScroll: true }); }
     else if (x.cart) { if (arrastre) arrastre = false; else aCart(x.cart === 'x' ? null : Number(x.cart)); }
     else if (x.mesd) { const s = shiftMes(E.mes, Number(x.mesd)); if (s <= mesAct()) { E.mes = s; X.pintar(); } }
     else if (x.movPersonal) { $('hz-personal')?.scrollIntoView({behavior: quieto ? 'auto' : 'smooth'}); }

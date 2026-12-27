@@ -234,3 +234,15 @@ html.midnight body[data-vista=panel] #app::before{height:66px;clip-path:polygon(
 html.midnight .nuc :is(.p,.f .dia,.job .dia),html.midnight #app .gl,html.midnight #app .ag :is(span,b){font-size:13px}
 html.midnight .nuc :is(.f,.job) .dia b{font-size:19px}
 @media(max-width:385px){.midnight .menu{gap:6px}html.midnight .nuc .hj{padding-left:14px;padding-right:14px}.midnight .menu:not(.fil) a{letter-spacing:-.06em;padding-left:0;padding-right:0}}
+/* rangos: insignia, tarjeta y escalera */
+.midnight .ins{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:18px;background:#2b231c}
+.midnight .ins svg{width:46px;height:46px}.midnight .ins .ala{fill:var(--ro);stroke:var(--rc);stroke-width:1.5;stroke-linejoin:round}.midnight .ins .esc{fill:var(--ro);stroke:var(--rc);stroke-width:2.5;stroke-linejoin:round}.midnight .ins .uve{fill:none;stroke:var(--rc);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.midnight .rango-c>.ins+div{flex:1}
+.midnight .rango-g{display:block;font-size:27px;font-weight:800;line-height:1.1;text-transform:uppercase;color:var(--rc)}
+html.midnight .nuc .rango-f{margin:12px 0 0;font-size:16px;font-weight:700;color:var(--tx)}html.midnight .nuc .rango-f+.sub{margin-top:4px}
+.midnight .esc-f{display:flex;align-items:center;gap:12px;padding:10px 0}.midnight .esc-f+.esc-f{border-top:1px solid var(--m-borde)}.midnight .esc-f:first-child{padding-top:0}.midnight .esc-f:last-child{padding-bottom:0}
+.midnight .esc-f .ins,.midnight .rango-l .ins{width:42px;height:42px;border-radius:13px;background:var(--m-pozo)}.midnight .esc-f .ins svg,.midnight .rango-l .ins svg{width:32px;height:32px}
+.midnight .esc-f>div{flex:1;min-width:0}.midnight .esc-f b{display:block;font-size:16px;color:var(--rc)}.midnight .esc-f span:not(.ins){font-size:14px;color:var(--mut)}
+.midnight .esc-f em{font-style:normal;font-weight:700;text-align:right}.midnight .esc-f em i{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--mut)}.midnight .esc-f.ya em i{color:var(--m-naranja);font-weight:700}.midnight .esc-f.luego .ins{opacity:.6}
+html.midnight .nuc .rango-l{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:15px}.midnight .rango-l b{color:var(--rc)}
+.midnight :is(.rango-g,.esc-f b,.rango-l b){letter-spacing:-.02em}
