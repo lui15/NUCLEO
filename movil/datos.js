@@ -27,7 +27,7 @@ export const fechaDM = (s) => new Date(String(s).slice(0, 10) + 'T12:00').toLoca
 export const hora = (s) => (s ? String(s).slice(0, 5) : '');
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export const N = { ok: false, error: {}, profiles: [], jobs: [], parts: [], expenses: [], eventos: [], metas: {}, inversiones: [], fin: null, banco: null, requests: [], solOk: false, peso: null };
+export const N = { ok: false, error: {}, profiles: [], jobs: [], parts: [], expenses: [], eventos: [], metas: {}, inversiones: [], fin: null, banco: null, requests: [], solOk: false, peso: null, act: [], des: [], pc: null };
 let sb = null, accesoSol = null;
 export const conectar = (cliente) => { sb = cliente; accesoSol = crearAccesoSolicitudes(sb, sol); };
 const chk = (...rs) => { for (const r of rs) if (r.error) throw r.error; };
@@ -76,6 +76,48 @@ async function cargarPeso() {
   if (error) throw error;
   N.peso = data;
 }
+// Personal (27-12): gimnasio, guitarra y sueño. Sin internet se guarda en el móvil y se envía al volver (la misma fila, sin repetirse).
+const COLA = 'personal-cola', TABLA_N = { cos_actividades: ['act', 'inicio'], cos_descansos: ['des', 'acostado'] };
+const cola = () => { try { return JSON.parse(localStorage.getItem(COLA) || '{}'); } catch { return {}; } }, ponCola = (c) => localStorage.setItem(COLA, JSON.stringify(c));
+const sinRed = (e) => navigator.onLine === false || (!e?.code && /fetch|network|load failed/i.test(e?.message || ''));
+function meterFila(tabla, fila) { const [k, o] = TABLA_N[tabla]; N[k] = [fila, ...N[k].filter((x) => x.id !== fila.id)].sort((a, b) => String(b[o]).localeCompare(String(a[o]))); }
+export async function guardarFila(tabla, fila) {
+  const { error } = await sb.from(tabla).upsert(fila), c = cola();
+  if (error && !sinRed(error)) throw error;
+  if (error) c[fila.id] = { tabla, fila }; else delete c[fila.id];
+  ponCola(c); meterFila(tabla, { ...fila, pend: !!error }); return error ? 'cola' : 'ok';
+}
+export async function borrarFila(tabla, id) {
+  const { error } = await sb.from(tabla).delete().eq('id', id); if (error) throw error;
+  const c = cola(); delete c[id]; ponCola(c); const [k] = TABLA_N[tabla]; N[k] = N[k].filter((x) => x.id !== id);
+}
+async function cargarPersonal() {
+  for (const { tabla, fila } of Object.values(cola())) await guardarFila(tabla, fila).catch((e) => console.warn('Personal: sigue pendiente', e?.code));
+  const desde = new Date(Date.now() - 400 * 864e5).toISOString();
+  const [a, d] = await Promise.all([todas(() => sb.from('cos_actividades').select('id,tipo,inicio,fin,nota,datos').gte('inicio', desde).order('inicio', { ascending: false }).order('id')), todas(() => sb.from('cos_descansos').select('id,acostado,levantado,nota').gte('acostado', desde).order('acostado', { ascending: false }).order('id'))]);
+  N.act = a; N.des = d;
+  for (const { tabla, fila } of Object.values(cola())) meterFila(tabla, { ...fila, pend: true });
+}
+export async function guardarPeso(fila) { const { error } = await sb.from('cos_peso').upsert({ ...fila, updated_at: new Date().toISOString() }); if (error) throw error; }
+// El ordenador de Luis (27-12): su estado y las órdenes que se le mandan. La base comprueba que es él.
+export async function cargarPc() {
+  const { data, error } = await sb.from('cos_pc_estado').select('visto_at,estado').eq('id', 'laptop').maybeSingle(); if (error) throw error;
+  const antes = JSON.stringify(N.pc?.estado || null); N.pc = data; return JSON.stringify(data?.estado || null) !== antes;
+}
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function ordenPc(accion, datos, di) {
+  const id = crypto.randomUUID(), T = () => sb.from('cos_pc_ordenes'), t0 = Date.now();
+  const { error } = await T().insert({ id, accion, datos }); if (error) return di('fallida', sinRed(error) ? 'no hay internet en el móvil, no se ha enviado' : error.message);
+  di('enviada'); const fin = async (e, m) => { await cargarPc().catch(() => {}); di(e, m); };
+  const mira = async () => { const { data } = await T().select('estado,motivo').eq('id', id).maybeSingle(); return data; };
+  while (Date.now() - t0 < 61000) {
+    await espera(Date.now() - t0 < 10000 ? 700 : 1500); const o = await mira().catch(() => null); if (!o) continue;
+    if (o.estado === 'recibida') di('recibida'); else if (o.estado !== 'pendiente') return fin(o.estado === 'hecha' ? 'hecha' : 'fallida', o.motivo || '');
+  }
+  // un minuto sin respuesta: se cancela para que no se haga después
+  await T().update({ estado: 'cancelada', motivo: 'sin respuesta en un minuto', terminada_at: new Date().toISOString() }).eq('id', id).eq('estado', 'pendiente').then(() => {}, () => {});
+  const o = await mira().catch(() => null); return fin(o?.estado === 'hecha' ? 'hecha' : 'fallida', o?.estado === 'hecha' ? '' : o?.estado === 'recibida' ? 'la recibió, pero no ha confirmado' : 'la laptop no contesta; orden cancelada');
+}
 export async function revisarSol(id, si) {
   const x = await accesoSol.revisar(id, si);
   const fila = N.requests.find(r => r.id === id);
@@ -85,8 +127,8 @@ export async function borrarSol(id) {
   await accesoSol.borrar(id);
   N.requests = N.requests.filter(x => x.id !== id);
 }
-export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol', 'peso']) {
-  const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol, peso: cargarPeso };
+export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol', 'peso', 'personal', 'pc']) {
+  const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol, peso: cargarPeso, personal: cargarPersonal, pc: cargarPc };
   await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Tramo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));
   N.ok = true;
 }
