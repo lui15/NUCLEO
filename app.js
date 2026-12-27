@@ -5686,7 +5686,7 @@ addEventListener('message', (e) => {
 // Tema claro / oscuro (claro por defecto, se recuerda en este navegador)
 function ponerTema(oscuro) {
   document.documentElement.classList.toggle('dark', oscuro);
-  try { localStorage.setItem('cos-tema', oscuro ? 'oscuro' : 'claro'); } catch { /* sin almacenamiento */ }
+  if (!EN_APP) try { localStorage.setItem('cos-tema', oscuro ? 'oscuro' : 'claro'); } catch { /* sin almacenamiento */ }
   $('temaSw').setAttribute('aria-checked', String(oscuro));
 }
 ponerTema(document.documentElement.classList.contains('dark'));

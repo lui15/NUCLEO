@@ -8,7 +8,7 @@ import { aprobarPropuesta, pedirSubida, nombreAgente } from '../comun/aprobar.js
 import { agenteDe, TIPO_AG, FILTROS_AG, enFiltro, bandejaAgentes, pendientesAgentes, grupoAg, GRUPOS_AG, ordenAg, RUTAS_AG } from '../comun/pendientes.js';
 import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, WEB, prestamos } from './datos.js';
 import { esDebo } from '../comun/prestamos.js';
-import { PANTALLAS, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol } from './pantallas.js?v=56';
+import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=57';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
 const NATIVO = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -71,7 +71,7 @@ async function guardarAcciones() {
 }
 const sistema = () => {
   const ahora = new Date();
-  return `Eres Nova (antes te llamaban «la Directora»: si Luis te llama así, eres tú), de Tramo, la asistente personal y de negocio de Luis. Te habla desde el MÓVIL, por voz en directo o por escrito.
+  return `Eres NOCA (antes te llamabas Nova y «la Directora»: si Luis te llama así, eres tú), de Tramo, la asistente personal y de negocio de Luis. Te habla desde el MÓVIL, por voz en directo o por escrito.
 Habla SIEMPRE en español de España, natural y cercana. Frases cortas: 1 o 2 por turno, 3 como mucho. Nada de listas ni símbolos. Primero la respuesta; si hay mucho, lo importante y pregunta si quiere el detalle. Cifras redondeadas al hablar salvo que pida la exacta. Si te interrumpe, para y escucha.
 Hoy es ${ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} (${ahora.toLocaleDateString('sv-SE')}) y son las ${ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.
 Cómo trabajas:
@@ -151,9 +151,9 @@ const LOCAL = {
     cargarAvisos(); return { ok: true };
   },
   async ver_apartado({ apartado, mostrar }) {
-    const k = { agentes: 'avisos', empresa: 'empresa-dinero', agenda: 'calendario', movimientos: 'banco', 'segundo cerebro': 'cerebro' }[apartado] || String(apartado || '');
-    if (!SECC[k] && !['inicio', 'negocio', 'dinero', 'avisos', 'notas'].includes(k)) return { error: 'No existe ese apartado.', apartados: ['inicio', 'negocio', 'dinero', 'avisos', 'notas', ...Object.keys(SECC)] };
-    const antes = location.hash, sale = '#' + k; location.hash = sale;
+    const k = { agentes: 'avisos', empresa: 'empresa-dinero', agenda: 'calendario', movimientos: 'banco', 'segundo cerebro': 'cerebro', negocio: 'actividad', finanzas: 'dinero' }[apartado] || String(apartado || '');
+    if (!SECC[k] && !['inicio', 'actividad', 'dinero', 'personal', 'prioridades', 'avisos', 'notas'].includes(k)) return { error: 'No existe ese apartado.', apartados: ['inicio', 'actividad', 'dinero', 'finanzas', 'personal', 'prioridades', 'avisos', 'notas', ...Object.keys(SECC)] };
+    const antes = location.hash, sale = '#' + k, pest = apartado === 'finanzas' ? '?t=general' : k === 'dinero' ? '?t=personal' : k === 'actividad' ? '?t=empresa' : ''; location.hash = sale + pest;
     let t = '', igual = 0;
     for (let i = 0; i < 25 && igual < 3; i++) {
       await new Promise((r) => setTimeout(r, 400));
@@ -342,7 +342,7 @@ function pintarEstado() {
   const voz = directora.enVoz;
   const capa = $('capa'); if (capa) { capa.hidden = !voz; capa.dataset.estado = DIR.estado; }
   let pl = $('vozPill'); if (!pl) { pl = document.createElement('div'); pl.id = 'vozPill'; document.body.append(pl); }
-  pl.hidden = !voz || view === 'hablar'; pl.innerHTML = `<a href="#hablar">Nova · ${esc(EST[DIR.estado] || 'Te escucho')}</a><button data-a="colgar" aria-label="Terminar">✕</button>`;
+  pl.hidden = !voz || view === 'hablar'; pl.innerHTML = `<a href="#hablar">NOCA · ${esc(EST[DIR.estado] || 'Te escucho')}</a><button data-a="colgar" aria-label="Terminar">✕</button>`;
   const me = $('miniEst'); if (me) me.textContent = directora.silenciado ? 'Micrófono silenciado' : EST[DIR.estado] || (DIR.error ? 'No he podido' : voz ? 'Te escucho' : 'Listo');
   const st = $('capaEstado'); if (st) st.textContent = directora.silenciado ? 'Micrófono silenciado' : (EST[DIR.estado] || '');
   const mu = $('capaMute'); if (mu) mu.classList.toggle('on', directora.silenciado);
@@ -428,7 +428,7 @@ function vHablar() {
       <div class="estado" id="estado"></div>
       <form class="barra" id="fTxt">
         <button type="button" class="b" data-a="mas" aria-label="Subir factura, foto o documento">${I.mas}</button>
-        <textarea id="txt" rows="1" placeholder="Pregúntale a Nova" enterkeyhint="send"></textarea>
+        <textarea id="txt" rows="1" placeholder="Pregúntale a NOCA" enterkeyhint="send"></textarea>
         <button type="button" class="b" id="btnDictar" data-a="dictar" aria-label="Dictar">${I.mic}</button>
         <button type="button" class="p" id="btnPrincipal" data-a="vivo" aria-label="Hablar en directo">${I.ondas}</button>
       </form>
@@ -588,6 +588,7 @@ const colorNota = (id) => COL_N[[...String(id)].reduce((h, c) => (h * 31 + c.cha
 const ICO_N = [[/llam|tel[eé]f|whats/i, '📞'], [/pag|factur|seguro|banco|recibo|€/i, '🧾'], [/compr|tienda|tornill/i, '🛒'], [/idea/i, '💡'], [/ruta|furgo|mudanza|transport|camion/i, '🚚'], [/cita|reuni|m[eé]dic|dentist/i, '📅'], [/mont|mueble|obra|reform/i, '🔧'], [/correo|email|mand/i, '✉️']];
 const icoNota = (t) => (ICO_N.find(([r]) => r.test(t)) || [0, '📝'])[1];
 const cuandoTxt = (iso) => { const f = new Date(iso), d = Math.round((new Date(f).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })) + ', ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
+let soloRec = false; // menú → Recordatorios: las notas que tienen aviso
 function vNotas() {
   const ahora = new Date();
   const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
@@ -601,16 +602,16 @@ function vNotas() {
       ${borrada ? '<small>Toca para recuperarla</small>' : ''}</span><span class="nt-accion" aria-hidden="true">${borrada ? volver : chevron}</span></button>`;
     return borrada ? boton : `<div class="nt-w"><span class="nt-fondo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Borrar</span>${boton}</div>`;
   };
-  const rec = D.notas.filter((x) => x.recordar_en).sort((a,b) => a.recordar_en.localeCompare(b.recordar_en)), not = D.notas.filter((x) => !x.recordar_en);
+  const rec = D.notas.filter((x) => x.recordar_en).sort((a,b) => a.recordar_en.localeCompare(b.recordar_en)), not = soloRec ? [] : D.notas.filter((x) => !x.recordar_en), hay = rec.length + not.length;
   const dia = ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   const grupo = (k,t,L) => L.length ? `<section class="nt-grupo" aria-labelledby="nt-${k}"><h2 id="nt-${k}">${t}<span class="nt-n">${L.length}</span></h2><div class="nt-lista">${L.map((x) => fila(x)).join('')}</div></section>` : '';
   return `<section class="pag notas" aria-label="Notas y recordatorios">
-    <div class="nt-portada"><p class="nt-dia">${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}</p><h1>Tus apuntes</h1>
-      <p class="nt-intro">Ideas, pendientes y recordatorios.</p>
+    <div class="nt-portada"><p class="nt-dia">${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}</p><h1>${soloRec ? 'Tus recordatorios' : 'Tus apuntes'}</h1>
+      <p class="nt-intro">${soloRec ? 'Escribe la nota y tócala para ponerle el aviso.' : 'Ideas, pendientes y recordatorios.'}</p>
       <form id="fNota" class="nt-nueva"><input id="tNota" maxlength="2000" placeholder="Escribe una nota…" aria-label="Nota nueva" autocomplete="off" enterkeyhint="done"><button type="submit" class="mas" aria-label="Agregar nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></form>
     </div>
     ${grupo('rec','Para recordar',rec)}${grupo('apuntes','Notas',not)}
-    ${D.notas.length ? '<p class="nt-ayuda">Toca para editar. Desliza a la izquierda para borrar.</p>' : '<div class="nt-vacio"><span aria-hidden="true">📝</span><b>No tienes nada apuntado</b><span>Escribe arriba o dile a Nova «apúntame…».</span></div>'}
+    ${soloRec ? '<a class="nota-mas" href="#notas">Ver todas las notas</a>' : ''}${hay ? '<p class="nt-ayuda">Toca para editar. Desliza a la izquierda para borrar.</p>' : soloRec ? '<div class="nt-vacio"><span aria-hidden="true">⏰</span><b>No tienes recordatorios puestos</b><span>Ponle un aviso a una nota y saldrá aquí.</span></div>' : '<div class="nt-vacio"><span aria-hidden="true">📝</span><b>No tienes nada apuntado</b><span>Escribe arriba o dile a NOCA «apúntame…».</span></div>'}
     <button type="button" class="nota-mas" data-act="hechas" aria-expanded="${!!D.hechas}"${D.hechas ? ' aria-controls="nt-borradas"' : ''}>${D.hechas ? 'Ocultar las borradas' : 'Ver las borradas'}</button>
     ${D.hechas ? `<div class="nt-lista" id="nt-borradas">${D.hechas.length ? D.hechas.map((x) => fila(x,true)).join('') : '<p class="nt-ayuda">No hay notas borradas.</p>'}</div>` : ''}
    </section>`;
@@ -723,8 +724,7 @@ function vAjustes() {
   const voces = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Puck', 'Charon', 'Fenrir', 'Orus'];
   const actual = localStorage.getItem('nv-voz') || 'Kore';
   return `<section class="pag">
-    <div class="card"><b>Voz de Nova</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
-    <div class="card"><button class="sw-fila" role="switch" aria-checked="${document.documentElement.classList.contains('dark')}" data-act="tema"><span><b>Tema oscuro</b><span class="sm mut" style="display:block">Por defecto la app va en claro, como Tramo en el ordenador.</span></span><span class="sw" aria-hidden="true"></span></button></div>
+    <div class="card"><b>Voz de NOCA</b><p class="sm mut">Se aplica en la próxima conversación.</p><div class="voces">${voces.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
     <div class="card"><b>Avisos</b><p class="sm mut">Todo lo de tus agentes (propuestas, avisos, informes y respuestas) está en Avisos, en una sola lista, igual que en Tramo del ordenador.</p></div>
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     </section>`;
@@ -755,7 +755,7 @@ function abrirSeccion(url = location.hash, ficha = false) {
   const objetivo = panelURL(url), esperado = new URL(objetivo);
   // Location.replace('#...') entre ventanas puede resolverse en la URL del padre.
   if (new URL(w.location.href).pathname !== esperado.pathname) { w.location.replace(objetivo); return; }
-  w.document.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
+  w.document.documentElement.classList.add('dark', 'midnight');
   if (!ficha && Date.now() - panelAl > 60000) { panelAl = Date.now(); w.postMessage({ refrescar: 1 }, location.origin); }
   if (!ficha && fichaPadre && w.location.hash.split('?')[0] === url.split('?')[0]) return;
   if (w.location.hash !== url) w.location.replace(objetivo);
@@ -765,7 +765,7 @@ addEventListener('message', (e) => {
   if (e.data.sinSesion) { marco.remove(); marco = null; return arrancar(); }
   if (view !== 'panel') return;
   if ('ventana' in e.data) { document.body.classList.toggle('con-ventana', e.data.ventana); return; }
-  if (e.data.salir) { location.hash = '#mas'; return; }
+  if (e.data.salir) { location.hash = '#' + ultima; return; }
   if (e.data.volver) {
     if (!fichaPadre) return;
     if (e.data.ficha && fichaPadre.tipo !== e.data.ficha) return;
@@ -782,8 +782,8 @@ addEventListener('message', (e) => {
     if (h !== location.hash) location.hash = h;
   }
 });
-const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOVA'], avisos: [vAvisos, 'AGENTES'], notificaciones: [vNotificaciones, 'NOTIFICACIONES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
-let pintada = '', secc = '';
+const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOCA'], avisos: [vAvisos, 'AGENTES'], notificaciones: [vNotificaciones, 'NOTIFICACIONES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
+let pintada = '', secc = '', ultima = 'inicio'; // ultima = última pantalla de la barra: a ella vuelve la flecha
 function pintar() {
   const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view];
   m.className = nuc ? 'nuc' + (nueva ? ' entra' : '') : '';
@@ -798,15 +798,16 @@ function pintar() {
   if (view === 'hablar') { pintarEstado(); principal(); }
   if (view === 'ajustes') sb.auth.getUser().then(({ data }) => { const q = $('quien'); if (q) q.textContent = data.user?.email || ''; });
 }
-// Cabecera y barra de abajo, con sus globos
-const cap1 = (t) => t[0] + t.slice(1).toLowerCase();
-const ICO_S = { 'empresa-dinero': 'empresa', finanzas: 'dinero' };
-const ICO_V = { finanzas: 'dinero', hablar: 'nova', avisos: 'agentes', notificaciones: 'bell', notas: 'nota' };
+// Cabecera (título grande en las pantallas de la barra) y barra de abajo, con sus globos
+const cap1 = (t) => (t === 'NOCA' ? t : t[0] + t.slice(1).toLowerCase());
+const NAV = [['inicio', 'Inicio', 'inicio'], ['actividad', 'Actividad', 'actividad'], 0, ['dinero', 'Mi dinero', 'dinero'], ['personal', 'Personal', 'personal']];
 function globoAv() {
   const av = D.campana.filter((n) => !n.read_at).length, globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
-  $('cab').innerHTML = `${PANTALLAS[view] ? '' : `<a class="ico" href="#${view === 'hablar' ? 'inicio' : 'mas'}" aria-label="Volver">${IC('atras')}</a>`}<span class="tile">${IC(view === 'panel' ? ICO_S[secc] || secc : ICO_V[view] || view)}</span><span class="cab-tit">${view === 'panel' ? SECC[secc] : VISTAS[view][1]}</span>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico" href="#notificaciones" aria-label="Notificaciones sin leer: ${av}">${IC('bell')}${globo(av)}</a>`;
-  const b = PANTALLAS[view] && view !== 'finanzas' ? view : 'mas';
-  $('nav').innerHTML = [['inicio', 'INICIO'], ['negocio', 'NEGOCIO', nuevas()], 0, ['dinero', 'MI DINERO'], ['mas', 'MÁS']].map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''} aria-label="${cap1(x[1])}${x[2] ? `, ${x[2]} sin ver` : ''}">${IC(x[0])}${globo(x[2])}</a>` : `<button class="mas" data-hj="mas" aria-label="Añadir">${IC('plus')}</button>`)).join('');
+  const pp = PRINCIPALES.includes(view), P = PANTALLAS[view], tit = view === 'panel' ? cap1(SECC[secc]) : P ? P[1] : cap1(VISTAS[view][1]);
+  $('cab').className = 'cab' + (pp ? ' grande' : '');
+  $('cab').innerHTML = `${pp ? '' : `<a class="ico" href="#${ultima}" aria-label="Volver">${IC('atras')}</a>`}<div class="cab-t">${P ? `<h1 class="cab-tit">${tit}</h1><span class="cab-sub">${P[2]()}</span>` : `<span class="cab-tit">${tit}</span>`}</div>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico campana" href="#notificaciones" aria-label="Notificaciones sin leer: ${av}">${IC('bell')}${globo(av)}</a>`;
+  const b = pp ? view : '';
+  $('nav').innerHTML = NAV.map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''}>${IC(x[2])}<span>${x[1]}</span>${x[0] === 'actividad' && nuevas() ? `<span class="gl">${nuevas()}<span class="vh"> solicitudes sin ver</span></span>` : ''}</a>` : `<button class="mas" data-hj="menu" aria-label="Todos tus accesos">${IC('menu')}</button>`)).join('');
 }
 // Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
 const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
@@ -821,19 +822,26 @@ function ruta() {
   const previa = rutaAnterior;
   if (intencion) {
     const orig = params.get('desde')?.replace(/^#/, '') || previa;
-    const origen = ['inicio','negocio','mas','trabajos','empresa-dinero','solicitudes','calendario','finanzas','avisos'].includes(orig) ? orig : 'negocio';
+    const origen = ['inicio','actividad','dinero','personal','prioridades','trabajos','empresa-dinero','solicitudes','calendario','finanzas','avisos'].includes(orig) ? orig : 'actividad';
     fichaPadre={tipo:intencion,origen};
     history.replaceState(null,'','#'+v);
   } else if(fichaPadre) {
     marco?.contentWindow?.postMessage({descartarFicha:1},location.origin);
     fichaPadre=null;
   }
+  if (v === 'negocio') v = 'actividad';
+  if (v === 'finanzas') { v = 'dinero'; params.set('t', 'general'); }
+  const menu = v === 'mas' || v === 'panel'; if (menu) v = ultima;
+  soloRec = v === 'notas' && params.get('f') === 'rec';
+  verPestana(v, params.get('t'));
+  if (PRINCIPALES.includes(v)) { ultima = v; const s = params.get('sol'); if (q || menu || location.hash !== '#' + v) history.replaceState(history.state, '', '#' + v + (s ? '?sol=' + encodeURIComponent(s) : '')); } // la dirección queda limpia: volver a tocar el mismo acceso funciona
   rutaAnterior = v;
-  if (SECC[v]) { secc = v; v = 'panel'; } else if (v === 'panel') v = 'mas';
+  if (SECC[v]) { secc = v; v = 'panel'; }
   view = VISTAS[v] ? v : 'inicio'; if (hojaAbierta()) cerrarHoja(); if ($('dNota')?.open) $('dNota').close(); pintar(); pintarEstado(); if (view !== 'hablar') cargarAvisos(); refrescar(); if (view === 'avisos') leerCampanaPagina();
   if (view === 'panel') { params.delete('desde'); abrirSeccion(intencion ? '#' + secc + '?' + params.toString() : location.hash, !!intencion); }
   irParte(params.get('ir'));
-  if (params.get('sol') && view === 'negocio') { const id = params.get('sol'); history.replaceState(null, '', '#negocio'); abrirSol(id); }
+  if (params.get('sol') && view === 'actividad') { const id = params.get('sol'); history.replaceState(null, '', '#actividad'); abrirSol(id); }
+  if (menu) abrirMenu();
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
     if (!directora.enVoz) { directora.empezarVoz(params.get('nota') ? SAL_NOTA : undefined); pintarEstado(); }
@@ -869,6 +877,7 @@ async function refrescar() {
 iniciar({
   toast, pintar, notas: () => cargarAvisos(),
   porDecidir: () => D.opps.length,
+  importantes: () => D.notas.filter((x) => x.fijada || x.prioridad === 'alta'),
   agentes: () => sinVer(pendientesAgentes(datosAg())).sort(ordenAg).map((i) => ({ k: i.k, titulo: i.titulo || 'Sin título', icono: agenteDe(i.agente).i, sub: `${agenteDe(i.agente).n} · ${TIPO_AG[i.tipo][0].replace(/^\S+ /, '')}` })),
 });
 
@@ -894,7 +903,6 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.voz) { localStorage.setItem('nv-voz', el.dataset.voz); directora.olvidar(); toast(`Voz ${el.dataset.voz} elegida.`); return pintar(); }
   if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
   if (el.dataset.aghecho || el.dataset.agdeshecho) { const k = el.dataset.aghecho || el.dataset.agdeshecho, i = bandejaAgentes(datosAg()).find((x) => x.k === k); if (i) return hechoAg(i, !!el.dataset.aghecho); return; }
-  if (el.dataset.act === 'tema') { const osc = !document.documentElement.classList.contains('dark'); document.documentElement.classList.toggle('dark', osc); localStorage.setItem('nv-tema', osc ? 'oscuro' : 'claro'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', osc ? '#0a0b10' : '#2a3060'); return pintar(); }
   if (el.dataset.abrir) {
     abierto = abierto === el.dataset.abrir ? null : el.dataset.abrir;
     const i = abierto && bandejaAgentes(datosAg()).find((x) => x.k === abierto); if (i) verAg(i);
@@ -955,7 +963,7 @@ window.Capacitor?.Plugins?.App?.addListener?.('backButton', () => { if (director
 async function arrancarMini() {
   document.body.classList.add('mini');
   const m = document.createElement('div'); m.id = 'mini';
-  m.innerHTML = `<div class="velo" data-a="colgar"></div><section class="hoja-mini" role="dialog" aria-label="Nova"><div class="orbe" id="orbe"><i></i><i></i><i></i><span class="nucleo"></span></div><div class="mini-est" id="miniEst" aria-live="polite">Conectando…</div><div class="hilo" id="hilo"></div><div class="capa-ctrl"><button class="r" id="capaMute" data-a="mute" aria-label="Silenciar micrófono">${I.mic}</button><button class="x" data-a="colgar" aria-label="Terminar">✕</button></div><button class="abrir" data-a="abrirApp">Abrir Tramo ›</button></section>`;
+  m.innerHTML = `<div class="velo" data-a="colgar"></div><section class="hoja-mini" role="dialog" aria-label="NOCA"><div class="orbe" id="orbe"><i></i><i></i><i></i><span class="nucleo"></span></div><div class="mini-est" id="miniEst" aria-live="polite">Conectando…</div><div class="hilo" id="hilo"></div><div class="capa-ctrl"><button class="r" id="capaMute" data-a="mute" aria-label="Silenciar micrófono">${I.mic}</button><button class="x" data-a="colgar" aria-label="Terminar">✕</button></div><button class="abrir" data-a="abrirApp">Abrir Tramo ›</button></section>`;
   document.body.append(m);
   const { data } = await sb.auth.getSession();
   if (!data.session) { DIR.error = 'Abre Tramo e inicia sesión una vez; luego el micrófono ya funciona.'; pintarHilo(); return pintarEstado(); }

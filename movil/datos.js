@@ -27,7 +27,7 @@ export const fechaDM = (s) => new Date(String(s).slice(0, 10) + 'T12:00').toLoca
 export const hora = (s) => (s ? String(s).slice(0, 5) : '');
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-export const N = { ok: false, error: {}, profiles: [], jobs: [], parts: [], expenses: [], eventos: [], metas: {}, inversiones: [], fin: null, banco: null, requests: [], solOk: false };
+export const N = { ok: false, error: {}, profiles: [], jobs: [], parts: [], expenses: [], eventos: [], metas: {}, inversiones: [], fin: null, banco: null, requests: [], solOk: false, peso: null };
 let sb = null, accesoSol = null;
 export const conectar = (cliente) => { sb = cliente; accesoSol = crearAccesoSolicitudes(sb, sol); };
 const chk = (...rs) => { for (const r of rs) if (r.error) throw r.error; };
@@ -70,6 +70,12 @@ async function cargarSol() {
   N.requests = await accesoSol.listar();
   N.solOk = true;
 }
+// Peso y medidas de la báscula (27-12): solo lectura y aparte, para que un fallo aquí no afecte a lo demás
+async function cargarPeso() {
+  const { data, error } = await sb.from('cos_peso').select('fecha,kg,medidas').order('fecha', { ascending: false }).limit(60);
+  if (error) throw error;
+  N.peso = data;
+}
 export async function revisarSol(id, si) {
   const x = await accesoSol.revisar(id, si);
   const fila = N.requests.find(r => r.id === id);
@@ -79,8 +85,8 @@ export async function borrarSol(id) {
   await accesoSol.borrar(id);
   N.requests = N.requests.filter(x => x.id !== id);
 }
-export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol']) {
-  const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol };
+export async function cargar(partes = ['negocio', 'central', 'dinero', 'sol', 'peso']) {
+  const F = { negocio: cargarNegocio, central: cargarCentral, dinero: cargarDinero, sol: cargarSol, peso: cargarPeso };
   await Promise.all(partes.map((k) => F[k]().then(() => { delete N.error[k]; }, (e) => { console.warn('Tramo:', k, e); N.error[k] = e?.message || String(e); if (k === 'sol') N.solOk = false; })));
   N.ok = true;
 }
@@ -133,6 +139,9 @@ export const agendaDe = (s) => [
   ...N.jobs.filter((j) => j.job_date === s && j.status !== 'cancelado').map((j) => ({ t: hora(j.start_time), j })),
   ...N.eventos.filter((e) => ocurre(e, s)).map((ev) => ({ t: ev.todo_el_dia ? '' : hora(ev.hora_ini), ev })),
 ].sort((a, b) => a.t.localeCompare(b.t));
+
+// Gimnasio: sale del calendario. Las próximas veces, hasta una semana
+export const gimnasio = (dias = 7) => Array.from({ length: dias }, (_, i) => dAdd(hoy(), i)).flatMap((dia) => N.eventos.filter((e) => e.categoria === 'gimnasio' && ocurre(e, dia)).map((ev) => ({ dia, ev })));
 
 // ================= mi dinero =================
 export const bkDe = (b) => (/santander/i.test(b || '') ? 'Santander' : /imagin|caixa/i.test(b || '') ? 'Imagin' : /bbva/i.test(b || '') ? 'BBVA' : /efectivo/i.test(b || '') ? 'Efectivo' : 'Otro');
