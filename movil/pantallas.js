@@ -366,7 +366,7 @@ function aCart(i) {
   const ya = () => { const m = $('main'), y = $('tarjetas')?.getBoundingClientRect().top; E.cart = i; X.pintar(); const h = $('tarjetas'); if (h) { m.scrollTop += h.getBoundingClientRect().top - y; const f = 110 - h.getBoundingClientRect().top; if (f > 0) m.scrollTop -= f; } const c = $('carr'); if (c && i !== null) c.scrollLeft = c.children[i].offsetLeft - c.offsetLeft - 16; };
   if (document.startViewTransition && !quieto && !document.hidden) document.startViewTransition(ya); else ya();
 }
-// El widget abre un apartado concreto (#negocio?ir=caja, #dinero?ir=ahorro): se espera a que cargue y se baja hasta él
+// El widget abre un apartado concreto (#negocio?ir=caja, #dinero?ir=ahorro, #dinero?ir=pagas): se espera a que cargue y se baja hasta él
 let espIr = 0;
 // (9-12) Un aviso de solicitud abre su ficha (WhatsApp, llamar, crear trabajo…) en cuanto está cargada
 let espSol;
@@ -382,7 +382,7 @@ export function verPestana(vista, t) {
   if (vista === 'dinero' && ['general', 'personal', 'empresa'].includes(t)) E.din = t;
   if (vista === 'actividad' && ['empresa', 'uber'].includes(t)) E.act = t;
 }
-const PARTE = { caja: 'caja', tarjetas: 'tarjetas', ahorro: 'tarjetas', efectivo: 'saldos' };
+const PARTE = { caja: 'caja', tarjetas: 'tarjetas', ahorro: 'tarjetas', efectivo: 'saldos', pagas: 'pagas', cobras: 'cobras' };
 export function irParte(ir, k = 0) {
   clearTimeout(espIr);
   if (!PARTE[ir]) return;
