@@ -57,7 +57,7 @@ final class AuroraPintor {
     final Integer solicitudes, webbyClics, realizados;
     // Mediano (27-12-2026): lo que espera NOCA, lo facturado y «faltan tantos de tantos»
     final double facturado, uber;
-    final String tengo, pagarN, pagarDe, cobrarN, cobrarDe, nocaTitulo, nocaDetalle, nocaEstado;
+    final String gastado, pagarN, pagarDe, cobrarN, cobrarDe, nocaTitulo, nocaDetalle, nocaEstado;
     final int nocaN;
     final boolean nocaViva;
 
@@ -126,8 +126,13 @@ final class AuroraPintor {
         uber = cifraDe(d, "uber");
         // Todo tu dinero: bancos y en mano + ahorro + efectivo de la empresa. Si falta un dato, «—»
         boolean hay = hayCifra(d, "disponible") && hayCifra(d, "ahorro") && hayCifra(d, "empresa_caja");
-        tengo = hay ? NucleoWidget.euros(d.optDouble("disponible") + d.optDouble("ahorro") + d.optDouble("empresa_caja")) : "—";
+        String tengo = hay ? NucleoWidget.euros(d.optDouble("disponible") + d.optDouble("ahorro") + d.optDouble("empresa_caja")) : "—";
         cuenta = hay ? tengo : tot; // el mismo total en los tres widgets
+        // Todo lo gastado este mes, empresa y personal juntos. La parte personal la apunta la app: si es de otro mes, «—»
+        java.text.SimpleDateFormat fm = new java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US);
+        fm.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Madrid"));
+        boolean hayGas = tr != null && hayCifra(tr, "gastos") && din != null && hayCifra(din, "gastos") && fm.format(new java.util.Date()).equals(din.optString("mes"));
+        gastado = hayGas ? NucleoWidget.euros(tr.optDouble("gastos") + Math.abs(gas)) : "—";
         JSONObject pg = d.optJSONObject("pagar"), cb = d.optJSONObject("cobrar"), nc = d.optJSONObject("noca");
         pagarN = pg == null ? "—" : String.valueOf(pg.optInt("faltan"));
         pagarDe = pg == null ? "" : " de " + pg.optInt("de");
@@ -185,15 +190,15 @@ final class AuroraPintor {
         y += 73 * v;
         RectF r = new RectF(px, y, W - px, y + 44 * v);
         tarjeta(r, TARJETA, 17 * u);
-        String[] l = { "Tengo", "Por pagar", "Por cobrar", "Ahorrado" };
-        String[] n = { tengo, pagarN, cobrarN, ahorro }, s = { "", pagarDe, cobrarDe, "" };
+        String[] l = { "Ahorrado", "Gastos", "Por pagar", "Por cobrar" };
+        String[] n = { ahorro, gastado, pagarN, cobrarN }, s = { "", "", pagarDe, cobrarDe };
         float w4 = r.width() / 4;
         Paint raya = aa();
         raya.setColor(PISTA);
         for (int i = 0; i < 4; i++) {
             float x = r.left + i * w4;
             if (i > 0) c.drawRect(x - u / 2, r.top + r.height() * .12f, x + u / 2, r.bottom - r.height() * .12f, raya);
-            cuenta(new RectF(x + 4 * u, r.top, x + w4 - 4 * u, r.bottom), l[i], muestra ? "•••" : n[i], muestra ? "" : s[i], i == 0 ? LIMA : BLANCO, e);
+            cuenta(new RectF(x + 4 * u, r.top, x + w4 - 4 * u, r.bottom), l[i], muestra ? "•••" : n[i], muestra ? "" : s[i], i == 0 ? LIMA : i == 1 ? ROJO : BLANCO, e);
         }
         return bmp;
     }
