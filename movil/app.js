@@ -10,8 +10,8 @@ import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, 
 import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
-import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=65';
-import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, contestadoHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=4';
+import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=66';
+import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, contestadoHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO, desdeWidget } from './control.js?v=5';
 import { empezar, terminar, apuntarHecho, activa, descanso, levantarse, TA } from './personal.js?v=1';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
@@ -121,7 +121,7 @@ const DECL_MOVIL = [
   ['actividad', 'Gimnasio o guitarra de Luis: empieza a contar, termina la que está en marcha o apunta una ya hecha. Se guarda YA.', { tipo: T_('gimnasio o guitarra'), que: T_('empezar, terminar o apuntar'), minutos: { type: 'number', description: 'Al apuntar: cuántos minutos duró' }, hace: { type: 'number', description: 'Al terminar: hace cuántos minutos acabó de verdad, o 0' }, nota: T_('Qué entrenó o qué canción, o vacío') }, ['tipo', 'que']],
   ['descanso', 'Luis se va a dormir (pone el sonido y la pantalla de noche del ordenador y apunta la hora) o ya se ha despertado (lo apaga y guarda el descanso).', { que: T_('dormir o despertar') }, ['que']],
   ['ordenador', 'Manda una orden al ordenador de Luis y espera su respuesta. Solo di que está hecho si el estado es «Hecho en la laptop».', { accion: T_('poner_sonido, parar_sonido, volumen, modo_noche, modo_dia, abrir_personal_space, poner_alarma, apagar_alarma o comprobar'), sonido: T_('Lluvia, Tormenta, Olas, Bosque, Chimenea, Blanco o Marrón'), volumen: { type: 'number', description: '1 a 100' }, minutos: { type: 'number', description: 'Cuánto suena; 0 = sin parar' }, hora: T_('Alarma: HH:MM'), dias: { type: 'array', items: { type: 'number' }, description: 'Alarma: días que se repite, 1 lunes a 7 domingo; vacío = una vez' }, nombre: T_('Nombre de la alarma') }, ['accion']],
-  ['noca_laptop', 'La NOCA de la laptop de Luis: WhatsApp, Wallapop, anuncios, correo y webs. También enciende o para que conteste sola a los clientes.', { que: T_('pedir, trabajar, parar, precios, estado o grupo'), mensaje: T_('Al pedir: lo que quiere Luis, con sus palabras'), donde: T_('Al trabajar: todo, whatsapp o wallapop'), una_vez: { type: 'boolean', description: 'Al trabajar: true si solo quiere contestar lo que hay ahora y parar' }, activar: { type: 'boolean', description: 'Al grupo: true para que avise solo al grupo Logística, false para que deje de hacerlo' } }, ['que']],
+  ['noca_laptop', 'La NOCA de la laptop de Luis: WhatsApp, Wallapop, anuncios, correo y webs. También enciende o para que conteste sola a los clientes.', { que: T_('pedir, trabajar, parar, precios, estado o grupo'), mensaje: T_('Al pedir: lo que quiere Luis, con sus palabras'), donde: T_('Al trabajar: whatsapp, wallapop o anuncios; si son varios, unidos con +. Para mirar algo una vez usa pedir'), una_vez: { type: 'boolean', description: 'Al trabajar: true si solo quiere contestar lo que hay ahora y parar' }, activar: { type: 'boolean', description: 'Al grupo: true para que avise solo al grupo Logística, false para que deje de hacerlo' } }, ['que']],
   ['cambiar_evento', 'Mueve o cambia un evento de la agenda de Luis. Se guarda YA.', { buscar: T_('Palabras del título del evento'), fecha: T_('Fecha actual AAAA-MM-DD si la sabe, o vacío'), nueva_fecha: T_('AAAA-MM-DD o vacío'), hora_inicio: T_('HH:MM o vacío'), hora_fin: T_('HH:MM o vacío'), titulo: T_('Título nuevo o vacío'), notas: T_('Notas nuevas o vacío') }, ['buscar']],
   ['cambiar_trabajo', 'Mueve o cambia un trabajo de Tramo (día, hora, precio, encargado) o lo cancela. Se guarda YA.', { cliente: T_('Nombre del cliente'), fecha: T_('Fecha actual AAAA-MM-DD si la sabe, o vacío'), nueva_fecha: T_('AAAA-MM-DD o vacío'), hora: T_('HH:MM o vacío'), precio: { type: 'number', description: 'Euros, o 0 para no cambiarlo' }, encargado: T_('Nombre del encargado nuevo o vacío'), cancelar: { type: 'boolean', description: 'true para cancelarlo' } }, ['cliente']],
   ['cambiar_tarea', 'Cambia una tarea del equipo: fecha límite, texto o la da por hecha. Se guarda YA.', { buscar: T_('Palabras del título'), fecha_limite: T_('AAAA-MM-DD o vacío'), titulo: T_('Título nuevo o vacío'), hecha: { type: 'boolean', description: 'true si ya está hecha' } }, ['buscar']],
@@ -168,7 +168,7 @@ const LOCAL = {
     if (que === 'pedir') { mensaje = String(mensaje || '').trim() || DIR.msgs.findLast((m) => m.rol === 'yo')?.texto; if (!String(mensaje || '').trim()) return { error: 'Falta qué quiere Luis.' }; pedirLaptop(mensaje); return { en_marcha: true, nota: 'Dile que lo estás mirando. La respuesta saldrá sola en el chat; no la inventes.' }; }
     if (que === 'precios') return { precios: tapar(await pedirLaptop('', '', 'precios')) };
     if (que === 'parar') return hecho(await nocaPc({ que: 'parar' }, 'Parar NOCA'));
-    if (que === 'trabajar') { if (!loPideLuis(/respond|contest|trabaj|activ|enci?end|atiend|arranc|empie|ponte|pon|sigue|dale|\bs[ií]\b/i)) return { error: 'Pregúntale a Luis si quiere que contestes sola.' }; return hecho(await nocaPc({ que: 'trabajar', donde: ['whatsapp', 'wallapop'].includes(sinTilde(donde)) ? sinTilde(donde) : 'todo', una: !!una_vez }, 'Poner a NOCA a contestar')); }
+    if (que === 'trabajar') { if (!loPideLuis(/respond|contest|trabaj|activ|enci?end|atiend|arranc|empie|ponte|pon|sigue|dale|\bs[ií]\b/i)) return { error: 'Pregúntale a Luis si quiere que contestes sola.' }; return hecho(await nocaPc({ que: 'trabajar', donde: (sinTilde(donde || '').match(/whatsapp|wallapop|anuncios/g) || ['whatsapp', 'wallapop']).join('+'), una: !!una_vez }, 'Poner a NOCA a contestar')); }
     if (que === 'grupo') { if (activar && !loPideLuis(/avis|grupo|log[ií]stica|activ|manda|env[ií]a|enci?end|pon|dale|\bs[ií]\b/i)) return { error: 'Pregúntale a Luis si quiere que avises sola al grupo.' }; return hecho(await nocaPc({ que: 'grupo', activo: !!activar }, activar ? 'Avisar solo al grupo' : 'Dejar de avisar al grupo')); }
     return { error: 'Eso no lo puedo hacer en la laptop.' };
   },
@@ -443,11 +443,14 @@ function pintarEstado() {
   if (voz) { let v = 0; const paso = () => { const o = $('orbe'); if (o) { v = v * 0.75 + Math.min(1, directora.volumen() * 1.6) * 0.25; o.style.setProperty('--v', v.toFixed(3)); } if (directora.enVoz) DIR.raf = requestAnimationFrame(paso); }; DIR.raf = requestAnimationFrame(paso); }
   if (view === 'hablar') pintarHilo();
 }
+// Lo de WhatsApp, Wallapop, correo y anuncios va directo a la NOCA de la laptop, sin intermediarios.
+const DE_LAPTOP = /wh?a[ts]*[sz]*ap|wallapop|\bmensajes?\b|\bchats?\b|\bcorreos?\b|\banuncios?\b|google ads|search console|\b(?:responde|contesta)(?:le|les|me)?\b|\bdatos del? (?:[uú]ltimo )?cliente|[uú]ltimo cliente/i, DE_AQUI = /^(?:ap[uú]nta|an[oó]ta|recu[eé]rda|pon(?:me)? (?:una )?(?:alarma|nota))/i;
 function enviar(t) {
   t = String(t || '').trim(); if (!t) return;
   const ta = $('txt'); if (ta) { ta.value = ''; ajustar(ta); }
   if (ACC.length && /^(s[ií]|vale|dale|ok|guárdal[oa]|apúntal[oa]|confirm[oa]|adelante)\b/i.test(t)) { DIR.msgs.push({ rol: 'yo', texto: t }); guardarAcciones().then((r) => { DIR.msgs.push({ rol: 'ella', texto: r.every((x) => x.ok) ? 'Hecho, guardado.' : 'No he podido guardarlo todo.' }); pintarHilo(); }); return; }
   DIR.error = ''; DIR.enLaptop = DIR.repite = false; DIR.msgs.push({ rol: 'yo', texto: t }); pintarHilo(); principal();
+  if (DE_LAPTOP.test(t) && !DE_AQUI.test(t) && conectado()) { DIR.enLaptop = true; pedirLaptop(t); return; }
   directora.enviarTexto(t);
 }
 const ajustar = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 150) + 'px'; };
@@ -949,6 +952,7 @@ function ruta() {
   irParte(params.get('ir'));
   if (params.get('sol') && view === 'actividad') { const id = params.get('sol'); history.replaceState(null, '', '#actividad'); abrirSol(id); }
   if (menu) abrirMenu();
+  if (WIDGET && view === 'control' && params.get('noca')) { const q = params.get('noca'); history.replaceState(null, '', '#control'); desdeWidget(q); }
   if (autoVoz && view === 'hablar') {
     history.replaceState(null, '', '#hablar');
     if (!directora.enVoz) { directora.empezarVoz(params.get('nota') ? SAL_NOTA : undefined); pintarEstado(); }
@@ -1094,6 +1098,8 @@ async function arrancar() {
 // Sin @capacitor/core no hay registerPlugin: se llama al plugin nativo directamente con nativePromise
 const CAP = window.Capacitor;
 const WIDGET = CAP?.isNativePlatform?.() && CAP.nativePromise ? Object.fromEntries(['pushToken', 'estado', 'guardar', 'guardarToken', 'actualizar', 'iniciarVozFondo', 'pararVozFondo', 'ponerMicro'].map((m) => [m, (o) => CAP.nativePromise('NucleoWidget', m, o || {})])) : null;
+// Al arrancar o parar NOCA, el widget se pone al día sin esperar a su cuarto de hora
+LAP.cambia = () => { for (const s of [3, 12]) setTimeout(() => WIDGET?.actualizar?.().catch(() => {}), s * 1000); };
 async function prepararWidget() {
   if (!WIDGET) return;
   try {

@@ -33,12 +33,17 @@ function flota() { let f = $('ordFlota'); if (!f) { f = document.createElement('
 
 // ---------- NOCA de la laptop: la misma que contesta WhatsApp y Wallapop ----------
 export const LAP = { pedir: null }; // app.js pone aquí cómo se pregunta desde el chat
+// En qué se queda activa: uno o varios a la vez. Se recuerda para el botón del widget.
+const SITIOS = ['whatsapp', 'wallapop', 'anuncios'];
+let elige = ['whatsapp', 'wallapop']; try { const g = JSON.parse(localStorage.getItem('noca-donde')).filter((x) => SITIOS.includes(x)); if (g.length) elige = g; } catch { /* la primera vez */ }
+const enTxt = (d) => { const L = (d === 'todo' ? SITIOS : d.split('+')).map((x) => DONDE[x] || x); return L.length < 2 ? L[0] : L.slice(0, -1).join(', ') + ' y ' + L.at(-1); };
 const nc = () => (conectado() ? pc().noca : null);
-const DONDE = { todo: 'WhatsApp y Wallapop', whatsapp: 'WhatsApp', wallapop: 'Wallapop' };
-let donde = 'todo';
-export const nocaPc = (d, titulo) => orden('noca', d, titulo);
+const DONDE = { whatsapp: 'WhatsApp', wallapop: 'Wallapop', anuncios: 'Anuncios', correo: 'Correo' };
+export const nocaPc = async (d, titulo) => { const o = await orden('noca', d, titulo); if (d.que === 'trabajar' || d.que === 'parar') LAP.cambia?.(); return o; };
+// Desde el widget: #control?noca=comenzar o parar
+export const desdeWidget = (q) => (q === 'comenzar' ? nocaPc({ que: 'trabajar', donde: elige.join('+') }, 'Activa en ' + enTxt(elige.join('+'))) : q === 'parar' ? nocaPc({ que: 'parar' }, 'Parar NOCA') : null);
 export const QUE_HA_LLEGADO = (k) => ({ whatsapp: 'Mira WhatsApp y dime', wallapop: 'Mira las cuentas de Wallapop y dime' }[k] || 'Haz la ronda de mensajes (WhatsApp y Wallapop) y dime') + ' qué mensajes han llegado: quién ha escrito, qué quiere y quién espera respuesta. No abras las conversaciones ni propongas respuestas todavía.';
-export const nocaEstado = () => { const n = nc(); return !conectado() ? 'La laptop está desconectada.' : !n ? 'NOCA está apagada; se enciende al pedirle algo.' : n.sola ? `Trabajando sola en ${DONDE[n.donde]}${n.una ? ', hasta acabar lo pendiente' : ''}. ${n.haciendo || ''}` : n.ocupada ? 'Está haciendo lo que le has pedido.' : 'Parada: no contesta a nadie.'; };
+export const nocaEstado = () => { const n = nc(); return !conectado() ? 'La laptop está desconectada.' : !n ? 'NOCA está apagada; se enciende al pedirle algo.' : n.sola ? `Activa en ${enTxt(n.donde)}${n.una ? ', hasta acabar lo pendiente' : ''}. ${n.haciendo || ''}` : n.ocupada ? 'Está haciendo lo que le has pedido.' : 'Parada: no contesta a nadie.'; };
 // Lo que decide Luis: precio, visita, cierre o duda. Lo que va eligiendo se guarda aquí para que no se pierda al repintar.
 const DEC = {}, DT = { precio: 'Pon precio', visita: 'Elige día', cierre: '¿Lo cierro?', duda: '¿Qué le digo?' };
 const preguntas = () => { const n = nc(); return n?.preguntas || (n?.pregunta ? [n.pregunta] : []); };
@@ -78,11 +83,11 @@ function decideHTML(p) {
 // Pregunta pendiente: lo que quiere enviar. Solo sale si Luis toca Enviar.
 export const preguntaHTML = () => preguntas().map((p) => (DT[p.tipo] ? decideHTML(p) : `<div class="accion"><div class="t">¿Lo envío? · ${esc(p.cliente)} (${esc(p.lugar)})</div><div>${esc(p.texto)}</div><div class="row"><button class="ok" data-ctl="nsi:${esc(p.id)}">Enviar</button><button class="no" data-ctl="nno:${esc(p.id)}">No</button></div></div>`)).join('');
 export const nocaClave = () => JSON.stringify([nc()?.contestado?.[0]?.t, preguntas().map((p) => p.id), nc()?.sola, nc()?.haciendo]);
-export const nocaLinea = () => (nc()?.sola ? `<p class="viva-e nolin"><i></i>Contestando ${DONDE[nc().donde]}</p>` : '');
+export const nocaLinea = () => (nc()?.sola ? `<p class="viva-e nolin"><i></i>Activa · ${esc(enTxt(nc().donde))}</p>` : '');
 function nocaHTML() {
   const n = nc(), g = n?.grupo, P = g?.pendientes || [], u = g?.ultimo;
-  return `${K.card('nova', 'NOCA en la laptop', `<div class="caja">${n?.sola ? `<p class="viva-e"><i></i>Activa · ${DONDE[n.donde]}</p>` : `<b class="rango-n">${!conectado() ? 'Sin conexión' : n?.ocupada ? 'Trabajando' : 'Parada'}</b>`}<p class="sub">${esc(n?.sola ? n.haciendo || 'Empiezo' : nocaEstado().replace(/^Parada: n/, 'N'))}</p>
-  ${n?.sola ? '<button class="btn mt" data-ctl="nparar">Parar NOCA</button>' : `<div class="chips sel" aria-label="Dónde">${Object.entries({ todo: 'Todo', whatsapp: 'WhatsApp', wallapop: 'Wallapop' }).map(([k, t]) => `<button data-ctl="ndonde:${k}" aria-pressed="${donde === k}">${t}</button>`).join('')}</div><button class="btn mt" data-ctl="nsiempre">Quedarse activa</button><button class="b2 mt" data-ctl="nuna">Contestar lo pendiente y parar</button>`}</div>
+  return `${K.card('nova', 'NOCA en la laptop', `<div class="caja">${n?.sola ? `<p class="viva-e"><i></i>Activa · ${esc(enTxt(n.donde))}</p>` : `<b class="rango-n">${!conectado() ? 'Sin conexión' : n?.ocupada ? 'Trabajando' : 'Parada'}</b>`}<p class="sub">${esc(n?.sola ? n.haciendo || 'Empiezo' : nocaEstado().replace(/^Parada: n/, 'N'))}</p>
+  ${n?.sola ? '<button class="btn mt" data-ctl="nparar">Parar</button>' : `<div class="chips sel" role="group" aria-label="En qué trabaja">${SITIOS.map((k) => `<button data-ctl="nelige:${k}" aria-pressed="${elige.includes(k)}">${DONDE[k]}</button>`).join('')}</div><button class="btn mt" data-ctl="ncomenzar">Comenzar</button>`}</div>
   <button class="f" data-ctl="nllegado"><span class="t"><b>¿Qué ha llegado?</b><span>Mira los mensajes y te lo cuenta en el chat</span></span></button><button class="f" data-ctl="nprecios"><span class="t"><b>Precios y visitas</b><span>Lo que ha dado y cerrado esta semana</span></span></button><p class="nota-p">Pide los datos y contesta lo corriente sola. Te avisa para el precio, los días de visita, cerrar un trabajo y lo serio.</p>`)}
   ${contestadoHTML()}
   ${K.card('trabajos', 'Grupo Logística', `<div class="f alr"><span class="t"><b>Avisar solo</b><span>Trabajo nuevo, cancelado, 1 día, 2 h y 30 min antes</span></span><button class="intr" role="switch" aria-checked="${!!g?.activo}" aria-label="Avisar solo al grupo Logística" data-ctl="ngrupo"><i></i></button></div>${P.map((x) => `<div class="caja"><b>${esc(x.titulo)}</b><p class="sub pre">${esc(x.texto)}</p><button class="b2 mt" data-ctl="nenvia:${esc(x.clave)}">Enviar al grupo ahora</button></div>`).join('')}${P.length ? '' : K.vacio(g ? (g.error ? 'No he podido leer los trabajos.' : 'No hay ningún aviso que mandar ahora.') : 'Saldrá cuando NOCA esté encendida.')}${u ? `<p class="nota-p">Último: ${esc(u.titulo)}, ${diaDe(u.cuando) === hoy() ? 'hoy' : fechaDM(diaDe(u.cuando))} a las ${hhmm(u.cuando)}. ${u.ok ? 'Enviado.' : esc(u.motivo)}</p>` : ''}`)}`;
@@ -166,8 +171,9 @@ async function accion(s, b) {
       if (p.tipo === 'duda') return d.texto.trim() ? decide(p, d, { si: true, texto: d.texto.trim() }, `Respuesta para ${p.cliente}`) : mal('Escribe qué le digo.');
       return decide(p, d, { si: true }, `Cerrar el trabajo de ${p.cliente}`);
     },
-    ndonde: () => { donde = a; K.pintar(); }, nsiempre: () => nocaPc({ que: 'trabajar', donde }, 'Quedarse activa en ' + DONDE[donde]), nuna: () => nocaPc({ que: 'trabajar', donde, una: true }, 'Contestar lo pendiente en ' + DONDE[donde]), nparar: () => nocaPc({ que: 'parar' }, 'Parar NOCA'),
-    nllegado: () => { location.hash = '#hablar'; LAP.pedir?.(QUE_HA_LLEGADO(donde), '¿Qué ha llegado?'); }, nprecios: () => { location.hash = '#hablar'; LAP.pedir?.('', 'Precios y visitas de esta semana', 'precios'); },
+    nelige: () => { const q = SITIOS.filter((x) => (x === a ? !elige.includes(x) : elige.includes(x))); if (!q.length) return K.X.toast('Deja marcado al menos uno.'); elige = q; localStorage.setItem('noca-donde', JSON.stringify(q)); K.pintar(); },
+    ncomenzar: () => desdeWidget('comenzar'), nparar: () => nocaPc({ que: 'parar' }, 'Parar NOCA'),
+    nllegado: () => { location.hash = '#hablar'; LAP.pedir?.(QUE_HA_LLEGADO('todo'), '¿Qué ha llegado?'); }, nprecios: () => { location.hash = '#hablar'; LAP.pedir?.('', 'Precios y visitas de esta semana', 'precios'); },
     nsi: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: true }, 'Enviar el mensaje'); }, nno: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: false }, 'No enviar el mensaje'); },
     ngrupo: () => { const si = b.getAttribute('aria-checked') !== 'true'; return nocaPc({ que: 'grupo', activo: si }, si ? 'Avisar solo al grupo' : 'Dejar de avisar al grupo'); },
     nenvia: () => { b.disabled = true; return nocaPc({ que: 'grupo_envia', clave: a }, 'Enviar al grupo Logística'); },
