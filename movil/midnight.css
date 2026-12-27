@@ -246,3 +246,15 @@ html.midnight .nuc .rango-f{margin:12px 0 0;font-size:16px;font-weight:700;color
 .midnight .esc-f em{font-style:normal;font-weight:700;text-align:right}.midnight .esc-f em i{display:block;font-style:normal;font-weight:500;font-size:13px;color:var(--mut)}.midnight .esc-f.ya em i{color:var(--m-naranja);font-weight:700}.midnight .esc-f.luego .ins{opacity:.6}
 html.midnight .nuc .rango-l{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:15px}.midnight .rango-l b{color:var(--rc)}
 .midnight :is(.rango-g,.esc-f b,.rango-l b){letter-spacing:-.02em}
+
+/* rangos con tres escalones */
+.midnight .ins .pto{fill:none;stroke:var(--rc);stroke-width:1.5;opacity:.7}.midnight .ins .pto.si{fill:var(--rc);opacity:1}
+html.midnight .nuc .rango-x{display:flex;justify-content:space-between;margin:6px 0 0;font-size:14px;color:var(--mut)}
+.midnight .esc-g+.esc-g{border-top:1px solid var(--m-borde);margin-top:14px;padding-top:14px}.midnight .esc-g .esc-f{padding:0}.midnight .esc-g.luego .ins{opacity:.6}
+.midnight .esc-g .esc-f em{color:var(--m-naranja);font-size:14px}.midnight .esc-g .esc-f em.ok{color:var(--m-verde)}
+.midnight .esc-p{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.midnight .esc-p li{min-width:0;padding:9px 4px;border-radius:14px;background:var(--m-pozo);border:1px solid transparent;text-align:center}
+.midnight .esc-p b{display:block;font-size:14px;letter-spacing:-.02em}.midnight .esc-p span{font-size:13px;color:var(--mut);letter-spacing:-.02em}
+html.midnight .nuc .esc-p li.ok{background:var(--m-pozo);color:var(--tx);border-color:#2d5b52}html.midnight .nuc .esc-g em.ok{background:none;padding:0}.midnight .esc-p li.ok span{color:var(--m-verde)}
+.midnight .esc-p li.ya{background:var(--m-naranja);color:#14213d}.midnight .esc-p li.ya span{color:#14213d;font-weight:600}
+@media(max-width:345px){.midnight .rango-g{font-size:22px}.midnight .esc-p{gap:5px}.midnight .esc-p li{padding:9px 0}.midnight .esc-p b{font-size:13px;letter-spacing:-.04em}}

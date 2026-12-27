@@ -3,7 +3,7 @@ import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNo
 import { textoReal } from '../comun/caja.js';
 import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/topes.js?v=3';
 import { finanzasHTML, historialHTML, iniciarHistorial, guardarCierre } from './historial.js?v=19';
-import { RANGOS, rangoDe, insignia } from './rangos.js?v=1';
+import { RANGOS, rangoDe, insignia } from './rangos.js?v=2';
 import { avisosTrabajo, telefonoWhatsApp } from '../comun/confirmar-trabajo.js?v=1';
 
 const P={inversiones:'M3 17l6-6 4 4 8-8M15 7h6v6',banco:'M3 9l9-5 9 5M4 9h16M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18',inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
@@ -146,12 +146,16 @@ function compromisos(em) {
 function rangoHTML(quien, escala, valor, pie = '') {
   const R = rangoDe(valor, escala), sin = valor === null;
   return caja(`<div class="rango-c">${insignia(R.r)}<div><p class="rango-et">Nivel actual · ${quien}</p><b class="rango-g" style="--rc:${R.r.c}">${R.r.n}</b></div>${sin ? '' : `<em class="num">${R.p} %</em>`}</div>
-    ${sin ? '<p class="rango-f">Sin jornadas apuntadas todavía</p>' : `<p class="rango-f num">${eur(valor)}${R.sig ? ` de ${eur(R.sig.desde)}` : ''}</p>${barra(R.p)}<p class="rango-f">${R.sig ? `Te falta el ${100 - R.p} % para llegar a ${R.sig.n}` : 'Estás en el rango más alto'}</p>`}
-    <p class="sub">${!sin && R.sig ? `Faltan ${eur(R.falta)}` : ''}${!sin && R.sig && pie ? ' · ' : ''}${pie}</p>`, ' rango');
+    ${sin ? '<p class="rango-f">Sin jornadas apuntadas todavía</p>' : `<p class="rango-f num">Llevas ${eur(valor)}</p>${barra(R.p)}${R.sig ? `<p class="rango-x num"><span>${eur(R.r.desde)}</span><span>${eur(R.sig.desde)}</span></p>` : ''}<p class="rango-f">${R.sig ? `Te faltan ${eur(R.falta)} para ${R.sig.n}` : 'Estás en el rango más alto'}</p>`}
+    ${pie ? `<p class="sub">${pie}</p>` : ''}`, ' rango');
 }
 function escaleraHTML(escala, valor) {
-  const R = rangoDe(valor, escala), sin = valor === null;
-  return card('meta', 'Rangos del mes', caja(escala.map((x, i) => `<div class="esc-f${i === R.i ? ' ya' : i > R.i ? ' luego' : ''}">${insignia(x)}<div><b style="--rc:${x.c}">${x.n}</b><span>${x.nota}</span></div><em class="num">${x.desde ? eur(x.desde) : 'Inicio'}${i === R.i ? '<i>Estás aquí</i>' : i < R.i ? '<i>Conseguido</i>' : sin ? '' : `<i>faltan ${eur(r2(x.desde - valor))}</i>`}</em></div>`).join('')));
+  const R = rangoDe(valor, escala), gs = [...new Set(escala.map((x) => x.g))], ga = gs.indexOf(R.r.g);
+  return card('meta', 'Rangos del mes', caja(gs.map((g, k) => {
+    const L = escala.filter((x) => x.g === g);
+    return `<div class="esc-g${k > ga ? ' luego' : ''}"><div class="esc-f">${insignia(L[0], 0)}<div><b style="--rc:${L[0].c}">${g}</b><span>${L[0].nota}</span></div>${k === ga ? '<em>Estás aquí</em>' : k < ga ? '<em class="ok">Conseguido</em>' : ''}</div>
+      <ol class="esc-p">${L.map((x) => { const i = escala.indexOf(x); return `<li class="${i === R.i ? 'ya' : i < R.i ? 'ok' : ''}"${i === R.i ? ' aria-current="step"' : ''}><b>${x.n}</b><span class="num">${x.desde ? eur(x.desde) : 'Inicio'}</span></li>`; }).join('')}</ol></div>`;
+  }).join('')));
 }
 // ---------- ACTIVIDAD: mi empresa y Uber, por separado ----------
 function vActividad() {
@@ -169,7 +173,7 @@ function vEmpresa() {
   const gn = N.expenses.filter((e) => e.expense_date?.startsWith(mes)).length;
   const prox = N.jobs.filter((j) => ['pendiente', 'confirmado', 'en_curso', 'pendiente_revision'].includes(j.status)).sort((a, b) => a.job_date.localeCompare(b.job_date)), ahora = prox.filter((j) => j.job_date.slice(0, 7) <= mes), luego = prox.filter((j) => j.job_date.slice(0, 7) > mes), sumaJ = (L) => eur(L.reduce((a, j) => a + precioJob(j), 0)), fin = N.jobs.filter((j) => j.status === 'finalizado' && j.job_date <= H).slice(0, 5);
   const sol = N.requests.filter((r) => !r.reviewed_at);
-  const negocio = N.error.negocio ? '' : `${rangoHTML('Tramo', RANGOS.empresa, em.ing, obj ? (obj === rangoDe(em.ing, RANGOS.empresa).sig?.desde ? '' : `Meta de ${mesNom(mes)}: ${p} % de ${eur(obj)}`) : 'Sin meta puesta')}
+  const negocio = N.error.negocio ? '' : `${rangoHTML('Tramo', RANGOS.empresa, em.ing, obj ? `Meta de ${mesNom(mes)}: ${p} % de ${eur(obj)}` : 'Sin meta puesta')}
   ${card('dinero', 'Tus números', `<div class="g2">${kpi('Cobrado', eur(em.cobrado), `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`, 'kc-verde')}${kpi('Pendiente', eur(em.falta), 'terminado y sin cobrar', 'kc-ambar')}${kpi('Gastos', eur(em.gasPagado), `${gn} apunte${gn === 1 ? '' : 's'}${em.gas - em.gasPagado > 0.009 ? ` · ${eur(r2(em.gas - em.gasPagado))} con tarjeta` : ''}`, 'kc-granate')}${kpi('Te queda', eur(em.margen), em.tarjeta ? `tras gastos y tarjeta (${eur(em.tarjeta)})` : 'tras gastos', 'kc-petroleo')}</div>`, enl('#dinero?t=empresa', 'Ver finanzas ›'), 'caja')}
   ${escaleraHTML(RANGOS.empresa, em.ing)}
   ${compromisos(em)}
