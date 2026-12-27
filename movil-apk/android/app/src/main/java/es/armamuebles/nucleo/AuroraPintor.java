@@ -25,6 +25,7 @@ final class AuroraPintor {
     // Rangos del mes: los mismos importes y colores que movil/rangos.js (si cambian allí, cambian aquí)
     static final String[] GRADOS = { "Bronce", "Plata", "Oro", "Diamante" };
     static final int[] RC = { 0xFFF0B98A, 0xFFDFE6F3, 0xFFFFD166, 0xFFA9C8FF }, RO = { 0xFF8A5A35, 0xFF66738C, 0xFF8F6A10, 0xFF33558F };
+    static final int[] RV = { 0xFFE0874A, 0xFFB9C6DA, 0xFFFFC02E, 0xFF4F9BFF }; // bronce, plata, oro y diamante, vivos para el escudo
     static final double[] EMPRESA = { 0, 2000, 3500, 5000, 5700, 6400, 7000, 7300, 7600, 8000, 8500, 9000 };
     static final double[] UBER = { 0, 2000, 3500, 5000, 5300, 5600, 6000, 6150, 6300, 6500, 6750, 7000 };
 
@@ -249,9 +250,9 @@ final class AuroraPintor {
         int grado = i / 3, paso = i % 3;
         boolean tope = i + 1 == escala.length;
         double parte = muestra ? .4 : tope ? 1 : (valor - escala[i]) / (escala[i + 1] - escala[i]);
-        float iw = 31 * u * e, x = r.left + 9 * u, der = r.right - 10 * u;
+        float iw = 38 * u * e, x = r.left + 8 * u, der = r.right - 10 * u;
         insignia(x, r.centerY() - iw * 54 / 96, iw, grado, paso + 1);
-        x += iw + 9 * u;
+        x += iw + 7 * u;
         Paint a = texto(11 * e, GRIS, 0), n = numero(13 * e, BLANCO), t = texto(15 * e, RC[grado], 2), f = texto(10.5f * e, GRIS, 0);
         String v = muestra ? "••• €" : sinClave ? "—" : NucleoWidget.euros(valor), rn = GRADOS[grado] + " " + (paso + 1);
         String ft = muestra ? "Lo que falta" : tope ? "Lo más alto" : "Faltan " + NucleoWidget.euros(Math.ceil(escala[i + 1] - valor));
@@ -274,10 +275,12 @@ final class AuroraPintor {
     /** La misma insignia que la app (dibujo de 48 × 54), con un punto por escalón. */
     private void insignia(float x, float y, float w, int grado, int puntos) {
         float k = w / 48;
-        forma("M4 13l8 4v13zM44 13l-8 4v13z", x, y, k, RO[grado], 0);
-        forma("M24 5l13 6v15L24 43 11 26V11z", x, y, k, RO[grado], 0);
-        forma("M24 5l13 6v15L24 43 11 26V11z", x, y, k, RC[grado], 2.4f);
-        forma("M16 15l8 10 8-10M24 25v10", x, y, k, RC[grado], 3);
+        String esc = "M24 3l15 7v15.500L24 44 9 25.500V10z"; // escudo lleno, con el color vivo de su rango
+        forma("M2 12l9 4.500v15zM46 12l-9 4.500v15z", x, y, k, RO[grado], 0);
+        forma(esc, x, y, k, RV[grado], 0);
+        forma("M24 3l15 7v15.500L24 44z", x, y, k, 0x33000000, 0); // media cara en sombra, para dar relieve
+        forma(esc, x, y, k, RC[grado], 2.2f);
+        forma("M16.500 14.500l7.500 9.500 7.500-9.500M24 24v10", x, y, k, TINTA, 3.6f);
         for (int i = 0; i < 3; i++) {
             Paint p = aa();
             p.setColor(i < puntos ? RC[grado] : 0xFF4A4F54);
