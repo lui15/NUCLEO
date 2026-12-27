@@ -443,11 +443,14 @@ function pintarEstado() {
   if (voz) { let v = 0; const paso = () => { const o = $('orbe'); if (o) { v = v * 0.75 + Math.min(1, directora.volumen() * 1.6) * 0.25; o.style.setProperty('--v', v.toFixed(3)); } if (directora.enVoz) DIR.raf = requestAnimationFrame(paso); }; DIR.raf = requestAnimationFrame(paso); }
   if (view === 'hablar') pintarHilo();
 }
+// Lo de WhatsApp, Wallapop, correo y anuncios va directo a la NOCA de la laptop, sin intermediarios.
+const DE_LAPTOP = /wh?a[ts]*[sz]*ap|wallapop|\bmensajes?\b|\bchats?\b|\bcorreos?\b|\banuncios?\b|google ads|search console|\b(?:responde|contesta)(?:le|les|me)?\b|\bdatos del? (?:[uú]ltimo )?cliente|[uú]ltimo cliente/i, DE_AQUI = /^(?:ap[uú]nta|an[oó]ta|recu[eé]rda|pon(?:me)? (?:una )?(?:alarma|nota))/i;
 function enviar(t) {
   t = String(t || '').trim(); if (!t) return;
   const ta = $('txt'); if (ta) { ta.value = ''; ajustar(ta); }
   if (ACC.length && /^(s[ií]|vale|dale|ok|guárdal[oa]|apúntal[oa]|confirm[oa]|adelante)\b/i.test(t)) { DIR.msgs.push({ rol: 'yo', texto: t }); guardarAcciones().then((r) => { DIR.msgs.push({ rol: 'ella', texto: r.every((x) => x.ok) ? 'Hecho, guardado.' : 'No he podido guardarlo todo.' }); pintarHilo(); }); return; }
   DIR.error = ''; DIR.enLaptop = DIR.repite = false; DIR.msgs.push({ rol: 'yo', texto: t }); pintarHilo(); principal();
+  if (DE_LAPTOP.test(t) && !DE_AQUI.test(t) && conectado()) { DIR.enLaptop = true; pedirLaptop(t); return; }
   directora.enviarTexto(t);
 }
 const ajustar = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 150) + 'px'; };
