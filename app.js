@@ -19,6 +19,7 @@ const SOL = { url: 'https://obdetimymgchgqnlxbew.supabase.co', key: 'sb_publisha
 
 // (9-12) La app del móvil abre estos apartados dentro de ella (?enapp=1): misma sesión que la app y sin cabecera ni menú propios
 const EN_APP = new URLSearchParams(location.search).has('enapp') && parent !== window;
+if (EN_APP) import('./comun/letra.js?v=1').then((m) => m.vigilarLetra()).catch(() => {});
 const avisarApp = (o) => { if (EN_APP) parent.postMessage({ nucleo: 1, ...o }, location.origin); };
 const tramo = createClient(TRAMO.url, TRAMO.key, { auth: { storageKey: EN_APP ? 'nucleo-movil' : 'cos-tramo', persistSession: true, autoRefreshToken: true } });
 const sol = createClient(SOL.url, SOL.key, { auth: { storageKey: 'cos-sol', persistSession: true, autoRefreshToken: true } });
