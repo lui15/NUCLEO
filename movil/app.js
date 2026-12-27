@@ -10,8 +10,8 @@ import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, 
 import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
-import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=62';
-import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=2';
+import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=63';
+import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO } from './control.js?v=3';
 import { empezar, terminar, apuntarHecho, activa, descanso, levantarse, TA } from './personal.js?v=1';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
@@ -415,7 +415,7 @@ const I = {
   ondas: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 10v4M9.5 6.5v11M14.5 8.5v7M19 10.5v3"/></svg>',
   enviar: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
 };
-const saludo = () => { const h = new Date().getHours(); return h < 13 ? 'Buenos días, Luis' : h < 21 ? 'Buenas tardes, Luis' : 'Buenas noches, Luis'; };
+const saludo = () => { const h = new Date().getHours(); return h < 13 ? 'Buenos días, Luis' : h < 20 ? 'Buenas tardes, Luis' : 'Buenas noches, Luis'; };
 function hiloHTML() {
   if (!DIR.msgs.length && !ACC.length && !preguntaHTML()) return `<div class="hola"><img src="icono.svg" alt="" width="52" height="52"><h1>${esc(saludo())}.<br><span>¿En qué nos enfocamos?</span></h1><div class="sugs">${SUGS.map((s) => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
   return DIR.msgs.map((m) => m.rol === 'tool' ? `<div class="tool">🔎 ${esc(m.texto)}</div>`
@@ -826,7 +826,7 @@ const URL_PANEL = window.Capacitor?.isNativePlatform?.() || MINI ? 'panel/index.
 let marco = null, panelAl = 0, marcoDia = '', fichaPadre = null, rutaAnterior = 'inicio';
 function panelURL(hash) {
   const u = new URL(URL_PANEL, location.href);
-  u.searchParams.set('ui', '182');
+  u.searchParams.set('ui', '183');
   u.searchParams.set('enapp', '1'); u.hash = hash;
   return u.href;
 }
@@ -873,13 +873,28 @@ addEventListener('message', (e) => {
   }
 });
 const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOCA'], avisos: [vAvisos, 'AGENTES'], notificaciones: [vNotificaciones, 'NOTIFICACIONES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
+// Al volver a pintar la misma pantalla, lo que Luis está mirando se queda en su sitio aunque arriba entre o salga algo.
+let tocado = 0, dedo = null; document.addEventListener('pointerdown', (e) => { tocado = Date.now(); dedo = e.target.closest?.('a[href],button,summary,[data-id]') || null; }, true);
+const seVe = (e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility()), rotulo = (e) => e.tagName + (e.getAttribute('aria-label') || e.textContent).trim();
+const claves = (m) => { const n = new Map(), L = []; for (const e of m.querySelectorAll('a[href],button,summary,h2,[data-id]')) { const k = e.tagName + (e.getAttribute('href') || '') + JSON.stringify({ ...e.dataset }) + (e.tagName === 'H2' || !Object.keys(e.dataset).length ? e.textContent : ''), i = n.get(k) || 0; n.set(k, i + 1); L.push([k + '#' + i, e]); } return L; };
+function anclar(m, caja) {
+  const y = caja.scrollTop; if (y < 4 && Date.now() - tocado > 2500) return null; const r = caja.getBoundingClientRect(), V = new Map(); let mio = '', nom = '';
+  for (const [k, e] of claves(m)) { const b = e.getBoundingClientRect(); if (b.height && b.bottom > r.top && b.top < r.bottom) { V.set(k, b.top); if (e === dedo && Date.now() - tocado < 2500) { mio = k; nom = rotulo(e); } } } return { y, V, mio, nom };
+}
+function volverA(m, caja, a) {
+  caja.scrollTop = a.y; const L = claves(m), t = a.mio && (L.find(([k, e]) => k === a.mio && seVe(e)) || L.find(([, e]) => rotulo(e) === a.nom && seVe(e))); // lo que acaba de tocar manda
+  if (t) { if (t[1].getAttribute('aria-expanded') !== 'true') caja.scrollTop += Math.round(t[1].getBoundingClientRect().top - a.V.get(a.mio)); return; }
+  if (a.y < 4) return; // estaba arriba del todo: ahí se queda, para ver lo que acaba de salir
+  const d = L.filter(([k, e]) => a.V.has(k) && seVe(e)).map(([k, e]) => e.getBoundingClientRect().top - a.V.get(k)).sort((x, z) => x - z);
+  if (d.length) caja.scrollTop += Math.round(d[d.length >> 1]);
+}
 let pintada = '', secc = '', ultima = 'inicio'; // ultima = última pantalla de la barra: a ella vuelve la flecha
 function pintar() {
-  const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view];
+  const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view], ancla = nueva ? null : anclar(m, nuc ? m : m.querySelector('.pag') || m);
   m.className = nuc ? 'nuc' + (nueva ? ' entra' : '') : '';
   m.innerHTML = VISTAS[view][0](); m.scrollTop = nuc && !nueva ? y : 0;
-  const pag = m.querySelector('.pag'); if (pag && !nueva) pag.scrollTop = yPag;
-  if (view === 'avisos') m.querySelector('.ag-chips .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const pag = m.querySelector('.pag'); if (pag && !nueva) pag.scrollTop = yPag; if (ancla) volverA(m, nuc ? m : pag || m, ancla);
+  if (view === 'avisos') { const c = m.querySelector('.ag-chips'), o = c?.querySelector('.on'); if (o) c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; }
   pintada = view;
   document.body.dataset.vista = view;
   m.hidden = view === 'panel'; if (marco) marco.hidden = view !== 'panel'; if (view !== 'panel') document.body.classList.remove('con-ventana');
@@ -1032,7 +1047,7 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'fTxt') return enviar($('txt').value);
   if (e.target.id === 'fNota') {
-    const t = $('tNota').value.trim(); if (!t) return;
+    const t = $('tNota').value.trim(); if (!t) { $('tNota').focus(); return; }
     const av = $('tCuando')?.value;
     const { data, error } = await sb.from('cos_notas').insert({ texto: t.slice(0, 2000), tipo: av ? 'recordatorio' : 'nota', para: 'bandeja', prioridad: 'media', recordar_en: av ? cuando(av) : null }).select('id,texto,tipo,prioridad,fijada,recordar_en,created_at').single();
     if (error) return toast('No se ha guardado: ' + errMsg(error), true);

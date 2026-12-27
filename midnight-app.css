@@ -78,3 +78,5 @@ html.enapp.midnight .tp{--tp-enc:#fca311;--tp-fur:#ffc870;--tp-eq:#8db4ff;--tp-l
 html.enapp.midnight .tp-val{font-size:calc(clamp(18px,5.4vw,26px)/var(--cif))}
 html.enapp.midnight .tp-meta{grid-column:1/-1;display:grid;gap:4px;padding-left:20px;font-size:13px;font-weight:700}
 html.enapp.midnight .tp-mb{display:block;height:8px;border-radius:9px;background:#33405a;overflow:hidden}html.enapp.midnight .tp-mb i{display:block;height:100%;border-radius:9px;background:#fca311}html.enapp.midnight li.si .tp-mb i{background:#66cfae}
+/* botones cómodos para el dedo (27-12) */
+html.enapp.midnight :is(main,#modal) :is(.btn,.btn2,.tabs button,.seg button,.lnk,a.sm):not(#x){min-height:44px}
