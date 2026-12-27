@@ -329,3 +329,5 @@ html.midnight body:has(.oscura) #app{background:#04060a}html.midnight body:has(.
 html.midnight .nuc .ord :is(b,span){color:var(--tx)}html.midnight .nuc .ord em{color:#c3cddd}.midnight .lnk{text-align:center}html.midnight .nuc .chips:has([data-ya]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 html.midnight .nuc .g2>.k:not(.pend,.area)>span{font-size:calc(14px/var(--cif))}
 html.midnight .nuc .g3 .k.tilec{padding:12px 6px}html.midnight .nuc .g3 .k.tilec span{white-space:normal;max-width:100%;margin:0}html.midnight .nuc .dsem button{display:grid;place-items:center;text-align:center}
+/* NOCA de la laptop desde el móvil (27-12) */
+html.midnight .nuc .pre{white-space:pre-line;overflow-wrap:anywhere}html.midnight .nuc .mt{margin-top:10px;width:100%}.midnight .nolin{margin-top:10px}html.midnight .nuc .accion{margin-top:12px;overflow-wrap:anywhere}html.midnight .nuc .f.alr+*,html.midnight .nuc .caja+.f,html.midnight .nuc .f+.caja,html.midnight .nuc .caja+.caja,html.midnight .nuc .f+.f[data-ctl]{margin-top:10px}
