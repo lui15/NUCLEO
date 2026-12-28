@@ -1,4 +1,4 @@
-// Núcleo · herramientas que Gemini puede pedir (las mismas en el panel y en la APK).
+// Núcleo · herramientas que Haiku puede pedir (las mismas en el panel y en la APK).
 const S_ = (description) => ({ type: 'string', description });
 const B_ = (description) => ({ type: 'boolean', description });
 const O_ = (properties, required = []) => ({ type: 'object', properties, required });

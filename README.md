@@ -80,7 +80,7 @@ Cerrar, aprobar o cancelar trabajos se hace en la app de Tramo.
 
 ## Nova (asistente de voz)
 
-- Botón flotante de Nova en el panel y en la app del móvil. Habla en directo con Gemini Live: el navegador pide un token de un solo uso a la función `nucleo-gemini` y la clave nunca llega al navegador.
+- Botón flotante de Nova en el panel y en la app del móvil. Piensa con Claude Haiku a través de la función `nucleo-haiku`; la clave nunca llega al navegador. Al hablar, oye y lee en alto el propio móvil o navegador.
 - Las claves se guardan **solo** como secretos en Supabase (Edge Functions → Secrets). Nunca van en estos archivos.
 - **No crea nada sola.** Si le pides un trabajo, abre el formulario relleno y tú lo confirmas.
 - Las funciones `directora`, `nucleo-voz`, `nucleo-eleven` y `nucleo-push` siguen en `supabase/functions/`, pero ninguna app las llama (pendiente de revisar con Seguridad, R29).

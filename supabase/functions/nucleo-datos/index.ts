@@ -1,7 +1,7 @@
 // Núcleo · datos para Nova en el móvil (APK).
-// Gemini Live corre en el móvil y, cuando necesita un dato, el móvil llama aquí. Se ejecuta con la sesión de
+// Haiku lleva la conversación y, cuando necesita un dato, el móvil llama aquí. Se ejecuta con la sesión de
 // Luis (RLS). Lo que crea cosas (evento, tarea, nota) NO se guarda aquí: vuelve como «acción» y el móvil la
-// guarda solo cuando Luis dice que sí. A Gemini no se le devuelven teléfonos ni correos de clientes.
+// guarda solo cuando Luis dice que sí. A Haiku no se le devuelven teléfonos ni correos de clientes.
 // Los trabajos a los agentes sí se apuntan aquí: el ordenador de Luis los ve en segundos y enciende al agente.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";

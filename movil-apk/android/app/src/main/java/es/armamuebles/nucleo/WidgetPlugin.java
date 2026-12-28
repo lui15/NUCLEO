@@ -20,6 +20,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Puente entre la app (JS) y los widgets / servicio de voz en segundo plano. */
 @CapacitorPlugin(name = "NucleoWidget")
 public class WidgetPlugin extends Plugin {
+    private VozNativa voz;
+    private VozNativa voz() {
+        if (voz == null) voz = new VozNativa(getContext(), js -> { if (getBridge() != null && getBridge().getWebView() != null) getBridge().getWebView().evaluateJavascript(js, null); });
+        return voz;
+    }
+
+    // Hablar con NOCA: oído y voz del propio móvil
+    @PluginMethod public void vozEscuchar(PluginCall call) { voz().escuchar(); call.resolve(); }
+    @PluginMethod public void vozPararEscuchar(PluginCall call) { voz().pararEscuchar(); call.resolve(); }
+    @PluginMethod public void vozDecir(PluginCall call) { voz().decir(call.getString("texto", ""), call.getDouble("ritmo", 1.0)); call.resolve(); }
+    @PluginMethod public void vozCallar(PluginCall call) { voz().callar(); call.resolve(); }
+    @Override protected void handleOnDestroy() { if (voz != null) voz.cerrar(); super.handleOnDestroy(); }
+
     private SharedPreferences prefs() { return getContext().getSharedPreferences(NucleoWidget.PREFS, Context.MODE_PRIVATE); }
 
     @PluginMethod
