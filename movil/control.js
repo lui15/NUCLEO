@@ -6,10 +6,13 @@ import { activa, activaHTML, descanso, acostarse, TA } from './personal.js?v=1';
 
 let K = null;
 const $ = (id) => document.getElementById(id);
-export const SONIDOS = [['lluvia', 'Lluvia'], ['tormenta', 'Tormenta'], ['olas', 'Olas'], ['bosque', 'Bosque'], ['chimenea', 'Chimenea'], ['blanco', 'Blanco'], ['marron', 'Marrón']];
+// Los sonidos de Luis: la lista buena la da la laptop (ahí se añaden). Esta es la de partida, por si no da señal.
+const BASE = [['lago', 'Lago'], ['mar', 'Mar'], ['zinc', 'Zinc'], ['bosque', 'Bosque'], ['malte', 'Malte Marten'], ['flauta', 'Flauta'], ['guitarra', 'Guitarra']];
+const sonidos = () => (pc().sonidos?.length ? pc().sonidos.map((x) => [x.id, x.nombre]) : BASE), nom = (k) => sonidos().find((x) => x[0] === k)?.[1] || 'Vídeo de YouTube';
+const elegido = () => { if (!sonidos().some((x) => x[0] === S.cual)) S.cual = sonidos()[0][0]; return S.cual; };
 const TIEMPOS = [[30, '30 min'], [60, '1 h'], [120, '2 h'], [240, '4 h'], [480, '8 h'], [0, 'Sin parar']];
-const NOM = Object.fromEntries(SONIDOS), tTxt = (m) => TIEMPOS.find((x) => x[0] === m)?.[1] || durTxt(m);
-let S = { cual: 'lluvia', volumen: 20, minutos: 480 }; try { S = { ...S, ...JSON.parse(localStorage.getItem('pc-sonido') || '{}') }; } catch { /* */ }
+const tTxt = (m) => TIEMPOS.find((x) => x[0] === m)?.[1] || durTxt(m);
+let S = { cual: 'lago', volumen: 45, minutos: 480 }; try { S = { ...S, ...JSON.parse(localStorage.getItem('pc-sonido') || '{}') }; } catch { /* */ }
 const O = []; // últimas órdenes de esta sesión, la más nueva primero
 let todo = false, moviendo = false;
 const pc = () => N.pc?.estado || {};
@@ -104,16 +107,16 @@ const mandos = (s) => `<div class="vol"><span class="num" id="volN">${s.volumen}
 const queda = (s) => (s.fin ? `Se apaga en ${durTxt(Math.max(1, Math.round((s.fin - Date.now()) / 60000)))}` : 'Sin parar');
 
 export function vControl() {
-  const p = pr(), a = p && alarmaDe(p), s = suena(), d = descanso(), son = conectado() && pc().sonando, m = s ? { ...S, ...s } : S;
+  const p = pr(), a = p && alarmaDe(p), s = suena(), d = descanso(), son = conectado() && pc().sonando, m = s ? { ...S, ...s } : { ...S, cual: elegido() };
   if (son) return `<section class="oscura"><p>${esc(pc().nombre || 'Alarma')}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>Alarma sonando en la laptop</p><button class="btn" data-ctl="despierto">Me desperté · apagar alarma</button><button class="b2" data-ctl="posponer">10 minutos más</button></section>`;
-  if (d && !todo) return `<section class="oscura"><p>Descansando desde las ${hhmm(d.acostado)}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>${p ? `Alarma: ${cuando(p).toLowerCase()} a las ${hhmm(p)}` : conectado() ? 'Sin alarma puesta' : 'La laptop no da señal'}</p>${s ? `<p>${NOM[s.cual] || 'Sonido'} · ${s.volumen} % · ${queda(s).toLowerCase()}</p>` : ''}<button class="b2 suave" data-per="despertar">Me desperté</button>${s ? '<button class="b2 suave" data-ctl="parar">Parar sonido</button>' : ''}<button class="lnk" data-ctl="todo">Ver todos los mandos</button></section>`;
+  if (d && !todo) return `<section class="oscura"><p>Descansando desde las ${hhmm(d.acostado)}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>${p ? `Alarma: ${cuando(p).toLowerCase()} a las ${hhmm(p)}` : conectado() ? 'Sin alarma puesta' : 'La laptop no da señal'}</p>${s ? `<p>${esc(nom(s.cual))} · ${s.volumen} % · ${queda(s).toLowerCase()}</p>` : ''}<button class="b2 suave" data-per="despertar">Me desperté</button>${s ? '<button class="b2 suave" data-ctl="parar">Parar sonido</button>' : ''}<button class="lnk" data-ctl="todo">Ver todos los mandos</button></section>`;
   const L = [...(pc().alarmas || [])].sort((x, y) => x.hora.localeCompare(y.hora));
   return `${pestNoca('control')}${preguntaHTML()}${chipHTML()}
   ${d ? `<section class="caja viva"><p class="viva-e"><i></i>Descansando</p><b class="crono num" data-crono="${esc(d.acostado)}">${crono(Date.now() - new Date(d.acostado))}</b><button class="btn" data-per="despertar">Me desperté</button></section>` : ''}
   <section class="caja reloj"><div><p class="rango-et">Tu hora</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p class="sub">${cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }))}</p></div><div><p class="rango-et">Próxima alarma</p><b class="hora nar num">${p ? hhmm(p) : '—'}</b><p class="sub">${p ? `${cuando(p)}${a?.nombre ? ' · ' + esc(a.nombre) : ''}` : conectado() ? 'Ninguna puesta' : 'Sin conexión'}</p></div></section>
   ${activaHTML('gimnasio')}${activaHTML('guitarra')}
   ${nocaHTML()}
-  ${K.card('nova', 'Sonido de descanso', `<div class="caja"><div class="rango-c"><div><b class="rango-n">${NOM[m.cual] || 'Lluvia'}</b><p class="sub">${s ? queda(s) : 'Preparado · ' + tTxt(S.minutos)}</p></div><button class="play" data-ctl="${s ? 'parar' : 'poner'}" aria-label="${s ? 'Parar' : 'Poner'} ${NOM[m.cual]}">${K.I(s ? 'pausa' : 'suena')}</button></div>${mandos(m)}<div class="chips sel" aria-label="Sonido">${SONIDOS.map(([k, t]) => `<button data-ctl="cual:${k}" aria-pressed="${m.cual === k}">${t}</button>`).join('')}</div><div class="chips sel" aria-label="Cuánto tiempo">${TIEMPOS.map(([k, t]) => `<button data-ctl="min:${k}" aria-pressed="${m.minutos === k}">${t}</button>`).join('')}</div></div>${d ? '' : `<button class="btn con-ico" data-hj="dormir">${K.I('luna')}<span>Me voy a dormir</span></button>`}`)}
+  ${K.card('nova', 'Sonido de descanso', `<div class="caja"><div class="rango-c"><div><b class="rango-n">${esc(nom(m.cual))}</b><p class="sub">${s ? 'Sonando · ' + queda(s).toLowerCase() : 'Preparado · ' + tTxt(S.minutos)}</p></div><button class="play" data-ctl="${s ? 'parar' : 'poner'}" aria-label="${s ? 'Parar' : 'Poner'} ${esc(nom(m.cual))}">${K.I(s ? 'pausa' : 'suena')}</button></div>${mandos(m)}<div class="chips sel" aria-label="Sonido">${sonidos().map(([k, t]) => `<button data-ctl="cual:${esc(k)}" aria-pressed="${m.cual === k}">${esc(t)}</button>`).join('')}</div><div class="chips sel" aria-label="Cuánto tiempo">${TIEMPOS.map(([k, t]) => `<button data-ctl="min:${k}" aria-pressed="${m.minutos === k}">${t}</button>`).join('')}</div></div>${d ? '' : `<button class="btn con-ico" data-hj="dormir">${K.I('luna')}<span>Me voy a dormir</span></button>`}`)}
   ${K.card('bell', 'Alarmas', L.map((x) => `<div class="f alr${x.activa ? '' : ' no'}"><button class="alr-t" data-hj="alarma:${esc(x.id)}"><b class="num">${x.hora}</b><span>${esc(x.nombre || 'Alarma')} · ${diasTxt(x.dias)}${x.salta ? ` · se salta la del ${fechaDM(diaDe(x.salta))}` : ''}</span></button><button class="intr" role="switch" aria-checked="${!!x.activa}" aria-label="Alarma de las ${x.hora}" data-ctl="act:${esc(x.id)}"><i></i></button></div>`).join('') + (L.length ? '' : K.vacio(N.pc ? 'No hay alarmas puestas.' : 'Saldrán cuando la laptop dé señal.')) + `<button class="b2 con-ico" data-hj="alarma:nueva">${K.I('plus')}<span>Programar alarma</span></button>${L.length ? `<p class="nota-p">${conectado() ? 'Guardadas en la laptop.' : 'Es lo último que se sabe de la laptop.'} Suenan aunque no haya internet, si está encendida.</p>` : ''}`)}
   ${K.card('trabajos', 'Mi laptop', `<div class="g3">${[['abrir', 'Personal Space', 'laptop', !!pc().pantalla], ['dia', 'Modo día', 'sol', pc().vista === 'dia'], ['noche', 'Modo noche', 'luna', pc().vista === 'noche']].map(([k, t, i, on]) => `<button class="k tilec${on && conectado() ? ' si' : ''}" data-ctl="${k}">${K.I(i)}<span>${t}</span></button>`).join('')}</div>`)}
   ${activa('gimnasio') && activa('guitarra') ? '' : K.card('tarea', 'Acciones rápidas', ['gimnasio', 'guitarra'].filter((t) => !activa(t)).map((t) => `<button class="f" data-per="empezar:${t}">${K.ico(TA[t].ico)}<span class="t"><b>${TA[t].entro}</b><span>Empieza a contar ahora</span></span></button>`).join(''), K.enl('#personal', 'Ver Personal ›'))}`;
@@ -124,7 +127,7 @@ export const HOJAS_C = {
   dormir: () => {
     const p = pr(), a = p && alarmaDe(p), c = conectado(), g = gimnasio(2).find((x) => x.dia > hoy());
     return ['Me voy a dormir', `<div class="caja dur"><b class="num">${p ? durTxt(minutos(Date.now(), p)) : 'Sin alarma'}</b><p class="sub">${p ? `Hasta la alarma de las ${hhmm(p)}${a?.nombre ? ' · ' + esc(a.nombre) : ''}` : c ? 'Puedes dormir sin alarma o ponerla antes.' : 'La laptop no da señal: no sé qué alarma hay puesta.'}</p></div>${p ? '' : '<button class="b2" data-hj="alarma:nueva">Poner una alarma</button>'}
-    <label class="c">Sonido<select id="dS"><option value="">Sin sonido</option>${SONIDOS.map(([k, t]) => `<option value="${k}"${S.cual === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="c">Sonido<select id="dS"><option value="">Sin sonido</option>${sonidos().map(([k, t]) => `<option value="${esc(k)}"${elegido() === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <div class="dosc"><label class="c">Volumen<select id="dV">${[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].concat([5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].includes(S.volumen) ? [] : S.volumen).sort((x, y) => x - y).map((v) => `<option value="${v}"${v === S.volumen ? ' selected' : ''}>${v} %</option>`).join('')}</select></label><label class="c">Se apaga en<select id="dM">${TIEMPOS.map(([k, t]) => `<option value="${k}"${S.minutos === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
     <label class="ck"><input type="checkbox" id="dN" checked><span>Pantalla de noche en la laptop</span></label>
     ${g ? `<p class="sub">Mañana: ${esc(g.ev.titulo)}${g.ev.hora_ini ? ' a las ' + hora(g.ev.hora_ini) : ''}.</p>` : ''}${c ? '' : '<p class="ojo">La laptop está desconectada. Tu descanso se guarda igual, pero el sonido y la pantalla no se pondrán.</p>'}
@@ -143,17 +146,17 @@ export function trasDespertar(salta) {
   if (salta && a) orden('alarmas', { saltar: a.id, cuando: p }, `Saltar la alarma de las ${hhmm(p)}`);
   orden('parar_sonido', {}, 'Parar el sonido'); orden('dia', {}, 'Pantalla de día');
 }
-export async function dormir({ sonido = S.cual, volumen = S.volumen, min = S.minutos, noche = true } = {}) {
+export async function dormir({ sonido = elegido(), volumen = S.volumen, min = S.minutos, noche = true } = {}) {
   if (sonido) S.cual = sonido; S.volumen = volumen; S.minutos = min; recuerda(); todo = false;
   const ok = await acostarse(); location.hash = '#control'; if (!ok) return { error: 'No se ha guardado el descanso.' };
-  const r = await Promise.all([sonido && orden('sonido', { cual: sonido, volumen, minutos: min }, `Poner ${NOM[sonido].toLowerCase()}`), noche && orden('noche', {}, 'Pantalla de noche')].filter(Boolean));
+  const r = await Promise.all([sonido && orden('sonido', { cual: sonido, volumen, minutos: min }, `Poner ${nom(sonido)}`), noche && orden('noche', { callado: true }, 'Pantalla de noche')].filter(Boolean));
   return { descanso_guardado: true, ordenador: r.map((o) => ({ que: o.titulo, estado: EST[o.estado][0], motivo: o.motivo })) };
 }
 const recuerda = () => localStorage.setItem('pc-sonido', JSON.stringify(S));
 
 async function accion(s, b) {
   const i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), a = i < 0 ? '' : s.slice(i + 1), A = pc().alarmas || [], x = A.find((y) => y.id === a), err = (t) => { const e = $('errh'); if (e) e.textContent = t; };
-  const poner = () => orden('sonido', { cual: S.cual, volumen: S.volumen, minutos: S.minutos }, `Poner ${NOM[S.cual].toLowerCase()}`);
+  const poner = () => orden('sonido', { cual: elegido(), volumen: S.volumen, minutos: S.minutos }, `Poner ${nom(S.cual)}`);
   const deHoja = async (d, t) => { b.disabled = true; const o = await orden('alarmas', d, t); b.disabled = false; if (o.estado === 'hecha') { if (document.contains(b)) K.cierra(); K.X.toast('Guardado en la laptop'); } else err('No ha llegado a la laptop. Los cambios siguen aquí: vuelve a intentarlo.'); };
   const caja = () => { const j = a.indexOf('|'), id = j < 0 ? a : a.slice(0, j), p = preguntas().find((y) => y.id === id); return { p, d: p && deciDe(p), v: j < 0 ? '' : a.slice(j + 1) }; };
   const repinta = (p) => { const e = document.querySelector(`[data-decide="${p.id}"]`); if (e) e.outerHTML = decideHTML(p); };
@@ -179,7 +182,8 @@ async function accion(s, b) {
     nenvia: () => { b.disabled = true; return nocaPc({ que: 'grupo_envia', clave: a }, 'Enviar al grupo Logística'); },
     comprobar: () => orden('comprobar', {}, 'Comprobar la conexión'), otra: () => { const o = O[+a]; if (o) { O.splice(+a, 1); orden(o.accion, o.datos, o.titulo); } },
     todo: () => { todo = true; K.pintar(); }, poner, parar: () => orden('parar_sonido', {}, 'Parar el sonido'),
-    cual: () => { S.cual = a; recuerda(); if (suena()) poner(); else K.pintar(); }, min: () => { S.minutos = +a; recuerda(); if (suena()) poner(); else K.pintar(); },
+    cual: () => { const s = suena(); S.cual = a; if (s) { S.volumen = s.volumen; S.minutos = s.minutos; } recuerda(); if (s) poner(); else K.pintar(); },
+    min: () => { const s = suena(); S.minutos = +a; recuerda(); if (s) orden('sonido', { cual: s.cual, volumen: s.volumen, minutos: S.minutos }, `${nom(s.cual)}: ${tTxt(S.minutos).toLowerCase()}`); else K.pintar(); },
     abrir: () => orden('abrir', {}, 'Mostrar Personal Space'), dia: () => orden('dia', {}, 'Pantalla de día'), noche: () => orden('noche', {}, 'Pantalla de noche'),
     despierto: () => { if (descanso()) K.hoja('levantar'); else orden('apagar_alarma', {}, 'Apagar la alarma').then((o) => o.estado === 'fallida' && K.X.toast('No he podido apagarla. Apágala en la laptop.', true)); },
     posponer: () => orden('posponer_alarma', { minutos: 10 }, '10 minutos más'),
@@ -193,13 +197,25 @@ async function accion(s, b) {
   return F[k]?.();
 }
 // Lo que puede pedir NOCA hablando: la misma lista cerrada
-export async function desdeNoca({ accion: q, sonido, volumen, minutos: min, hora: h, dias, nombre }) {
-  const v = Number.isFinite(volumen) && volumen > 0 ? Math.min(100, Math.round(volumen)) : S.volumen, c = SONIDOS.find(([k, t]) => [k, t.toLowerCase(), k === 'olas' ? 'mar' : ''].includes(String(sonido || '').toLowerCase()))?.[0];
-  if (q === 'poner_sonido' && sonido && !c) return { error: 'Ese sonido no está.', sonidos: SONIDOS.map((x) => x[1]) };
+export async function desdeNoca({ accion: q, sonido, volumen, minutos: min, hora: h, dias, nombre, alarma, enlace }) {
+  if (q === 'poner_video') { const o = await orden('sonido', { cual: 'youtube', enlace: String(enlace || ''), ...(volumen > 0 ? { volumen: Math.min(100, Math.round(volumen)) } : {}), ...(min >= 0 ? { minutos: Math.min(1440, Math.round(min)) } : {}) }, 'Vídeo de fondo'); return { estado: EST[o.estado][0], motivo: o.motivo || undefined }; }
+  if (q === 'guardar_sonido' || q === 'borrar_sonido') { const si = q === 'guardar_sonido', o = await orden('sonido', si ? { guardar: { nombre: String(nombre || sonido || ''), enlace: String(enlace || '') } } : { borrar: String(sonido || nombre || '-') }, `${si ? 'Guardar' : 'Quitar'} el sonido ${nombre || sonido || ''}`); return { estado: EST[o.estado][0], motivo: o.motivo || undefined }; }
+  if (q === 'ver_sonidos') { const s = suena(); return { sonidos: sonidos().map((x) => x[1]), sonando: s ? `${nom(s.cual)} al ${s.volumen} %, ${queda(s).toLowerCase()}` : conectado() ? 'nada' : 'no se sabe: la laptop no da señal' }; }
+  const verAl = () => ({ alarmas: (pc().alarmas || []).map((a) => ({ hora: a.hora, dias: diasTxt(a.dias), nombre: a.nombre || undefined, puesta: a.activa })), proxima: pr() ? `${cuando(pr())} a las ${hhmm(pr())}` : 'ninguna', sonando: !!pc().sonando, suenan: 'al 100 %, y al apagarlas el volumen vuelve a como estaba' });
+  if (q === 'ver_alarmas') return conectado() ? verAl() : { error: 'La laptop no da señal: no sé qué alarmas hay puestas.' };
+  if (['cambiar_alarma', 'quitar_alarma', 'activar_alarma', 'desactivar_alarma'].includes(q)) {
+    const A = pc().alarmas || [], son = alarma ? A.filter((a) => a.hora === alarma) : A.length === 1 ? A : [], a = son[0];
+    if (son.length !== 1) return { error: son.length ? 'Hay varias a esa hora: que Luis lo haga en Mi control.' : 'Di la hora de la alarma.', ...verAl() };
+    if (h && !/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return { error: 'Esa hora no vale.' };
+    const o = q === 'quitar_alarma' ? await orden('alarmas', { quitar: a.id }, `Quitar la alarma de las ${a.hora}`) : await orden('alarmas', { poner: { ...a, ...(q === 'cambiar_alarma' ? { hora: h || a.hora, dias: Array.isArray(dias) ? dias.filter((x) => x > 0 && x < 8) : a.dias, nombre: String(nombre || a.nombre || '').slice(0, 40) } : {}), activa: q !== 'desactivar_alarma' } }, `Alarma de las ${h || a.hora}`);
+    return { estado: EST[o.estado][0], motivo: o.motivo || undefined };
+  }
+  const v = Number.isFinite(volumen) && volumen > 0 ? Math.min(100, Math.round(volumen)) : S.volumen, llano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(), pide = llano(sonido), c = pide && (sonidos().find(([k, t]) => k === pide || llano(t) === pide) || sonidos().find(([, t]) => pide.includes(llano(t)) || llano(t).includes(pide)))?.[0];
+  if (q === 'poner_sonido' && sonido && !c) return { error: 'Ese sonido no está.', sonidos: sonidos().map((x) => x[1]) };
   if (q === 'poner_alarma' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(h || '')) return { error: 'Dime la hora de la alarma.' };
-  if (q === 'poner_sonido') { S = { cual: c || S.cual, volumen: v, minutos: Number.isFinite(min) ? min : S.minutos }; recuerda(); }
+  if (q === 'poner_sonido') { S = { cual: c || elegido(), volumen: v, minutos: Number.isFinite(min) ? min : S.minutos }; recuerda(); }
   if (q === 'volumen') { S.volumen = v; recuerda(); }
-  const M = { poner_sonido: () => ['sonido', { ...S }, `Poner ${NOM[S.cual].toLowerCase()}`], parar_sonido: () => ['parar_sonido', {}, 'Parar el sonido'], volumen: () => ['volumen', { volumen: v }, `Volumen al ${v} %`], modo_noche: () => ['noche', {}, 'Pantalla de noche'], modo_dia: () => ['dia', {}, 'Pantalla de día'], abrir_personal_space: () => ['abrir', {}, 'Mostrar Personal Space'], poner_alarma: () => ['alarmas', { poner: { id: crypto.randomUUID(), hora: h, dias: (dias || []).filter((x) => x > 0 && x < 8), nombre: String(nombre || '').slice(0, 40), activa: true } }, `Alarma de las ${h}`], apagar_alarma: () => ['apagar_alarma', {}, 'Apagar la alarma'], comprobar: () => ['comprobar', {}, 'Comprobar la conexión'] }[q];
+  const M = { poner_sonido: () => ['sonido', { ...S }, `Poner ${nom(S.cual)}`], parar_sonido: () => ['parar_sonido', {}, 'Parar el sonido'], volumen: () => ['volumen', { volumen: v }, `Volumen al ${v} %`], modo_noche: () => ['noche', {}, 'Pantalla de noche'], modo_dia: () => ['dia', {}, 'Pantalla de día'], abrir_personal_space: () => ['abrir', {}, 'Mostrar Personal Space'], poner_alarma: () => ['alarmas', { poner: { id: crypto.randomUUID(), hora: h, dias: (dias || []).filter((x) => x > 0 && x < 8), nombre: String(nombre || '').slice(0, 40), activa: true } }, `Alarma de las ${h}`], apagar_alarma: () => ['apagar_alarma', {}, 'Apagar la alarma'], comprobar: () => ['comprobar', {}, 'Comprobar la conexión'] }[q];
   if (!M) return { error: 'Eso no lo puedo hacer en el ordenador.' };
   const o = await orden(...M()); return { estado: EST[o.estado][0], motivo: o.motivo || undefined };
 }
