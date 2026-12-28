@@ -4,7 +4,8 @@
 // Los agentes trabajan solo en Claude Code cuando Luis los abre (3-12-2026); aquí se ven sus avisos, informes, propuestas y encargos.
 // (Las copias viejas de este archivo están en «APP DE TRABAJO\ARCHIVO NÚCLEO\respaldo» y en el historial de git.)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { crearDirectora } from './comun/ia-live.js?v=3';
+import { crearDirectora } from './comun/ia-haiku.js?v=1';
+import { crearVoz } from './comun/voz.js?v=1';
 import { crearAccesoSolicitudes } from './comun/solicitudes.js?v=3';
 import { borradorConfirmacion, telefonoWhatsApp, enlaceWhatsApp } from './comun/confirmar-trabajo.js?v=1';
 import { DECL_VOZ } from './comun/declaraciones.js?v=10';
@@ -3036,7 +3037,7 @@ function formEncargo(clave, tema = '', titulo = '') {
   $('encCopiar').onclick = () => guardar(true);
 }
 
-// ----- chat con cada agente (Gemini hace de ese agente; los acuerdos se convierten en encargos) -----
+// ----- chat con cada agente (Haiku hace de ese agente; los acuerdos se convierten en encargos) -----
 const CHAT_AG = { clave: null, msgs: [], dir: null, estado: '', dictando: false };
 function abrirChatAgente(clave) {
   const a = agentes().find((x) => x.clave === clave); if (!a) return;
@@ -3045,8 +3046,7 @@ function abrirChatAgente(clave) {
 }
 function crearChatAgente(a) {
   return crearDirectora({
-    cargarGenAI: () => import('https://esm.sh/@google/genai@3.6.1'),
-    obtenerToken: async () => { const { data, error } = await tramo.functions.invoke('nucleo-gemini', { body: {} }); if (error) throw new Error(error.message); return data; },
+    pedir: pedirHaiku,
     declaraciones: DECL_VOZ.filter((d) => !['proponer_evento', 'proponer_tarea', 'proponer_trabajo', 'guardar_formulario', 'cancelar_formulario'].includes(d.name)),
     ejecutar: async (n2, args) => { if (n2 === 'encargar_a_agente' && !args.agente) args.agente = a.clave; const f = HERR_VOZ[n2]; return f ? sinContacto(await f(args)) : { error: 'Herramienta desconocida' }; },
     sistema: () => `Eres ${a.nombre}, el agente de ${a.especialidad} del equipo de Luis (${a.equipo}). Tu trabajo: ${a.funcion}
@@ -3055,7 +3055,6 @@ ${a.ultimo_resumen ? `Lo último que hiciste: ${a.ultimo_resumen}.` : 'Aún no h
 Tus encargos recientes: ${encargosDe(a.clave).slice(0, 5).map((e) => `«${e.texto}» (${e.estado}${e.respuesta ? ': ' + e.respuesta : ''})`).join('; ') || 'ninguno'}.
 Tus propuestas abiertas: ${oppsDe(a).map((o) => `«${o.titulo}» (${o.estado})`).join('; ') || 'ninguna'}.
 Usa las herramientas para mirar datos reales; nunca inventes cifras. Cuando Luis y tú acordéis algo que hay que hacer, apúntalo con encargar_a_agente (agente: ${a.clave}) con todo el detalle acordado y dile que lo harás en tu próximo turno o al pulsar «Ponte a trabajar». Si es trabajo de otro compañero, encárgaselo a él. No apruebas gastos, publicaciones ni envíos: eso lo decide Luis.`,
-    voz: () => 'Kore', worklet: 'voz-worklet.js',
     alEvento: (e) => {
       if (e.tipo === 'estado') { CHAT_AG.estado = e.estado; pintarChatAgente(); }
       else if (e.tipo === 'texto') { const ult = [...CHAT_AG.msgs].reverse().find((m) => m.rol === e.rol); if (!e.nuevo && ult && CHAT_AG.msgs.indexOf(ult) >= CHAT_AG.msgs.length - 3) ult.texto += e.trozo; else CHAT_AG.msgs.push({ rol: e.rol, texto: e.trozo.trimStart() }); pintarChatAgente(); }
@@ -3191,8 +3190,8 @@ const HERRAMIENTAS = {
 function mdLite(t) {
   return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>').replace(/\n/g, '<br>');
 }
-// ---------- voz en directo: Gemini Live ----------
-// La clave de Gemini vive en Supabase (función nucleo-gemini); aquí solo llega un token efímero.
+// ---------- NOCA con Claude Haiku ----------
+// La clave de Haiku vive en Supabase (función nucleo-haiku) y nunca llega aquí.
 // Las herramientas se ejecutan aquí mismo con los datos ya cargados, por eso responden al instante.
 function contextoDia() {
   const L = [];
@@ -3318,11 +3317,10 @@ const HERR_VOZ = {
     o.estado = decision; return { ok: true, titulo: o.titulo, estado: decision };
   },
 };
-// ----- Gemini Live: el navegador habla directamente con Google con un token efímero (nucleo-gemini) -----
-// Regla de Luis: los teléfonos y correos de clientes no se mandan a Gemini.
+// Regla de Luis: los teléfonos y correos de clientes no se mandan a la IA.
 const sinContacto = (x) => (Array.isArray(x) ? x.map(sinContacto) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => !/^(telefono|email|phone|client_phone|correo)$/i.test(k)).map(([k, v]) => [k, sinContacto(v)])) : x);
 const promptVoz = () => `Eres Nova (antes te llamaban «la Directora»: si Luis te llama así, eres tú), de Tramo, la asistente personal y de negocio de Luis. Hablas con él por voz en directo o por escrito, como una persona de confianza.
-Habla SIEMPRE en español de España, con naturalidad y calidez. Frases cortas: 1 o 2 por turno, 3 como mucho. Nada de listas ni símbolos. Primero la respuesta; si hay mucho, lo importante y pregunta si quiere el detalle. Cifras redondeadas al hablar salvo que pida la exacta. Si te interrumpe, para y escucha. Si algo importante es ambiguo (fecha, hora, persona), pregunta.
+Habla SIEMPRE en español de España, con naturalidad y calidez. Frases cortas: 1 o 2 por turno, 3 como mucho. Nada de listas ni símbolos. Primero la respuesta; si hay mucho, lo importante y pregunta si quiere el detalle. Cifras redondeadas al hablar salvo que pida la exacta. Si algo importante es ambiguo (fecha, hora, persona), pregunta.
 Hoy es ${HOY.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} (${HOYS}) y son las ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.
 
 Lo que ya sabes de hoy (datos reales; úsalo antes de llamar herramientas):
@@ -3340,19 +3338,19 @@ Cómo trabajas:
 - Para análisis largos o cambios en las webs o el código, que se lo pida a Claude Code.
 - Lo que Luis sube con el + ya queda guardado en su Segundo cerebro (carpeta 00 ENTRADA). Si pide «ordénalo» o «guárdalo en su carpeta», usa ordenar_cerebro. Si sube un extracto del banco (Santander o Imagin, PDF o Excel) y pide «actualiza las finanzas» o «apúntalo», usa importar_extracto: se abre la revisión en su pantalla y él pulsa Importar. Nunca digas que no puedes hacer estas dos cosas.`;
 
-// ----- Nova: escribir, dictar o hablar en directo (motor común: comun/ia-live.js) -----
+// ----- Nova: escribir, dictar o hablar en directo (motor común: comun/ia-haiku.js) -----
 const DIR = { msgs: [], estado: 'cerrado', error: '', dictando: false, rec: null, raf: 0, sub: '' };
+async function pedirHaiku(q) {
+  const { data, error } = await tramo.functions.invoke('nucleo-haiku', { body: q });
+  if (error) { let m = error.message; try { const p = await error.context?.json?.(); if (p?.error) m = p.error; } catch { /* */ } throw new Error(m); }
+  return data;
+}
 const directora = crearDirectora({
-  cargarGenAI: () => import('https://esm.sh/@google/genai@3.6.1'),
-  obtenerToken: async () => {
-    const { data, error } = await tramo.functions.invoke('nucleo-gemini', { body: {} });
-    if (error) { let m = error.message; try { const p = await error.context?.json?.(); if (p?.error) m = p.error; } catch { /* */ } throw new Error(m); }
-    return data;
-  },
+  pedir: pedirHaiku,
   declaraciones: DECL_VOZ,
   ejecutar: async (nombre, args) => { const f = HERR_VOZ[nombre]; if (!f) return { error: 'Herramienta desconocida' }; return sinContacto(await f(args)); },
   sistema: promptVoz,
-  voz: () => localStorage.getItem('cos-voz-gemini') || 'Kore',
+  voz: crearVoz(),
   alEvento: eventoDir,
 });
 function eventoDir(e) {

@@ -29,6 +29,7 @@ import java.util.HashMap;
  */
 public class NovaMini extends Activity {
     private WebView w;
+    private VozNativa voz;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -40,12 +41,13 @@ public class NovaMini extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        voz = new VozNativa(this, js -> { if (w != null) w.evaluateJavascript(js, null); });
         w.addJavascriptInterface(new Puente(), "NovaMini");
         w.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (!"localhost".equals(u.getHost())) return null; // internet (Supabase, Gemini) va normal
+                if (!"localhost".equals(u.getHost())) return null; // internet (Supabase) va normal
                 String p = u.getPath();
                 if (p == null || p.equals("/")) p = "/index.html";
                 try {
@@ -94,13 +96,18 @@ public class NovaMini extends Activity {
     protected void onDestroy() {
         servicio(false);
         NovaVozService.mini = false;
-        if (w != null) { w.loadUrl("about:blank"); w.destroy(); }
+        if (voz != null) voz.cerrar();
+        if (w != null) { w.loadUrl("about:blank"); w.destroy(); w = null; }
         super.onDestroy();
     }
 
     private class Puente {
         @JavascriptInterface public void cerrar() { runOnUiThread(NovaMini.this::finish); }
         @JavascriptInterface public void micro(boolean on) { runOnUiThread(() -> servicio(on)); }
+        @JavascriptInterface public void escuchar() { voz.escuchar(); }
+        @JavascriptInterface public void pararEscuchar() { voz.pararEscuchar(); }
+        @JavascriptInterface public void decir(String texto, double ritmo) { voz.decir(texto, ritmo); }
+        @JavascriptInterface public void callar() { voz.callar(); }
         @JavascriptInterface public void abrirApp() {
             runOnUiThread(() -> {
                 startActivity(new Intent(NovaMini.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("ruta", "#notas"));
