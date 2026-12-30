@@ -14,7 +14,7 @@ const r2 = (v) => Math.round(num(v) * 100) / 100;
 export const sinTildeP = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 export const esDebo = (d) => (d && d.sentido ? d.sentido === 'debo' : String(d?.id || '').startsWith('debo-'));
 export const DEVOL = 'Devolución de ';
-// Fecha en que se creó un préstamo apuntado a mano: Nova y Núcleo ponen la hora (en base 36) al final del id
+// Fecha en que se creó un préstamo apuntado a mano: Nova y Tramo ponen la hora (en base 36) al final del id
 export const fechaDeId = (id) => { const t = parseInt(String(id || '').split('-').pop(), 36); return t > 1.6e12 && t < 4.1e12 ? new Date(t).toISOString().slice(0, 10) : null; };
 const ordenH = (a, b) => String(b.fecha).localeCompare(String(a.fecha));
 

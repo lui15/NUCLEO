@@ -1,4 +1,4 @@
-// Las solicitudes usan la sesión de Núcleo. La base externa sigue privada.
+// Las solicitudes usan la sesión de Tramo. La base externa sigue privada.
 const COLUMNAS = 'id,source,name,phone,email,service,description,details,created_at,reviewed_at';
 const errorSol = (mensaje,codigo) => Object.assign(new Error(mensaje),{codigo});
 export function crearAccesoSolicitudes(tramo, sol) {
@@ -15,7 +15,7 @@ export function crearAccesoSolicitudes(tramo, sol) {
     return data;
   }
   async function accesoGuardado() {
-    // Solo reutiliza una sesión anterior si Núcleo comprueba que es el titular.
+    // Solo reutiliza una sesión anterior si Tramo comprueba que es el titular.
     // Nunca se piden, transfieren ni guardan contraseñas nuevas desde aquí.
     const {data:dueno,error} = await tramo.rpc('es_dueno_finanzas');
     if(error||dueno!==true) return false;

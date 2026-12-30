@@ -1,4 +1,4 @@
-// Núcleo · voz en directo con Gemini Live.
+// Tramo · voz en directo con Gemini Live.
 // Devuelve a Luis (y solo a Luis) un token efímero de un solo uso para abrir la conversación desde el navegador.
 // La clave GEMINI_API_KEY vive solo en los secretos de Supabase; el navegador nunca la ve.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";

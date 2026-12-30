@@ -3,7 +3,7 @@
 (() => {
   const request = window.fetch.bind(window);
   const api = /^https:\/\/(?:cheyhtidyfthlgodzrhh|obdetimymgchgqnlxbew)\.supabase\.co$/;
-  const denied = () => Promise.resolve(new Response(JSON.stringify({message:'Vista de solo lectura: abre Núcleo actual para guardar.'}),{status:403,headers:{'Content-Type':'application/json'}}));
+  const denied = () => Promise.resolve(new Response(JSON.stringify({message:'Vista de solo lectura: abre Tramo actual para guardar.'}),{status:403,headers:{'Content-Type':'application/json'}}));
   window.fetch = async (input, init={}) => {
     const target=new URL(typeof input==='string'||input instanceof URL?String(input):input.url, location.href);
     const method=String(init.method||(input instanceof Request?input.method:'GET')).toUpperCase();

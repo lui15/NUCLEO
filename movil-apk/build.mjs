@@ -27,7 +27,7 @@ for (const f of ['estilo.css', 'moderno.css', 'midnight-app.css', 'logo.svg']) c
 writeFileSync(`${out}/panel/index.html`, readFileSync('../index.html', 'utf8').replace(/\?v=\d+/g, ''));
 for (const f of ['estilo.css', 'nucleo.css', 'midnight.css', 'icono.svg', 'icono-192.png', 'icono-512.png']) cpSync(`${src}/${f}`, `${out}/${f}`);
 let html = readFileSync(`${src}/index.html`, 'utf8')
-  .replace('<head>', `<head><script>${MARCA}</script>`).replace('<title>Núcleo</title>', '<title>TRAMO</title>').replace('<h1>Núcleo</h1>', '<h1>TRAMO</h1>')
+  .replace('<head>', `<head><script>${MARCA}</script>`).replace('<title>Tramo</title>', '<title>TRAMO</title>').replace('<h1>Tramo</h1>', '<h1>TRAMO</h1>')
   .replace(/<link rel="manifest"[^>]*>\n?/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '')
   .replace(/app\.js\?v=\d+/, 'app.js').replace(/(estilo|nucleo|midnight)\.css\?v=\d+/g, '$1.css');
 writeFileSync(`${out}/index.html`, html);

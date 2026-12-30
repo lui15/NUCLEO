@@ -14,7 +14,7 @@ import androidx.core.graphics.PathParser;
 import org.json.JSONObject;
 
 /**
- * Dibuja los widgets de Núcleo con el mismo diseño que la app (casi negro, tarjetas gris oscuro y un solo verde lima).
+ * Dibuja los widgets de Tramo con el mismo diseño que la app (casi negro, tarjetas gris oscuro y un solo verde lima).
  * Las medidas van en dp (u = píxeles por dp) y el reparto vertical en % del alto,
  * igual que las zonas táctiles de los layouts (widget_*.xml).
  */

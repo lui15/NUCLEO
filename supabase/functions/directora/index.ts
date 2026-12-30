@@ -1,4 +1,4 @@
-// Núcleo · Directora (Claude Haiku)
+// Tramo · Directora (Claude Haiku)
 // Pasarela entre la app y Claude. La clave de Anthropic vive solo aquí (secreto ANTHROPIC_API_KEY).
 // Las herramientas NO se ejecutan en el servidor: Claude las pide, la app las ejecuta con la sesión
 // del usuario (respetando RLS) y devuelve el resultado. Nada se crea sin que el usuario lo confirme.
@@ -10,7 +10,7 @@ const ORIGENES = ["https://nucleopro.netlify.app", "http://127.0.0.1:8770", "htt
 const MAX_BODY = 600_000; // bytes
 const MAX_MENSAJES = 80;
 
-const SYSTEM = `Eres la Directora de Núcleo, la asistente personal y de negocio de Luis.
+const SYSTEM = `Eres la Directora de Tramo, la asistente personal y de negocio de Luis.
 Luis tiene una empresa de mudanzas, reformas y montaje de muebles en Madrid (app Tramo), tres webs
 (Mudanzas360, ObraLocal Madrid, ArmaMuebles) que recogen solicitudes de presupuesto, y lleva sus
 finanzas personales en la misma app.

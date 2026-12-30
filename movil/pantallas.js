@@ -1,4 +1,4 @@
-// Núcleo en el móvil · pantallas nuevas (diseño aprobado por Luis el 8-12-2026): Inicio, Negocio, Mi dinero y Más, y las hojas del «+».
+// Tramo en el móvil · pantallas nuevas (diseño aprobado por Luis el 8-12-2026): Inicio, Negocio, Mi dinero y Más, y las hojas del «+».
 import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNom, shiftMes, dAdd, fechaDM, hora, cap, cargar, gimnasio, TIPO, COL_TIPO, ESTADO, WEB, nombre, lugar, sinEncargado, equipoDe, precioJob, empresaMes, facturadoAntes, agendaDe, eventosAviso, personalMes, casaMes, adelantos, pagosMes, presupuestos, cuentas, saldosAhora, movimientos, guardarMes, nuevoMov, cambiarMov, nuevaNota, nuevoEvento, guardarMeta } from './datos.js';
 import { textoReal } from '../comun/caja.js';
 import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/topes.js?v=3';

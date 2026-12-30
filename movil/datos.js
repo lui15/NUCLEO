@@ -1,4 +1,4 @@
-// Núcleo en el móvil · datos y cuentas. Las fórmulas son las mismas que en el panel (../app.js): si cambia una allí, cámbiala aquí.
+// Tramo en el móvil · datos y cuentas. Las fórmulas son las mismas que en el panel (../app.js): si cambia una allí, cámbiala aquí.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { calcPrestamos, esDebo } from '../comun/prestamos.js';
 import { calcCaja, seisSaldos, filasCaja, realMes } from '../comun/caja.js';

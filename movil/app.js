@@ -1,4 +1,4 @@
-// Núcleo en el móvil — NOCA (Claude Haiku) como pantalla principal: escribir, dictar, «+» al cerebro y hablar.
+// Tramo en el móvil — NOCA (Claude Haiku) como pantalla principal: escribir, dictar, «+» al cerebro y hablar.
 // Avisos (aprobar/rechazar) y notas en el menú. La clave de Supabase es la "publishable" (pública por diseño):
 // los datos los protege tu sesión y el RLS. La de Haiku nunca llega al móvil: vive en Supabase.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -835,7 +835,7 @@ function vAjustes() {
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     </section>`;
 }
-// Apartados completos de Núcleo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
+// Apartados completos de Tramo dentro de la app (9-12): los pinta el panel en un marco, con la misma sesión
 const SECC = { calendario: 'CALENDARIO', trabajos: 'TRABAJOS', solicitudes: 'SOLICITUDES', equipo: 'EQUIPO', 'empresa-dinero': 'EMPRESA', banco: 'CUENTAS', inversiones: 'INVERSIONES', webs: 'WEBS', anuncios: 'ANUNCIOS', proyectos: 'PROYECTOS', informe: 'INFORME', cerebro: 'SEGUNDO CEREBRO' };
 const DE_PANEL = { inicio: '#inicio', directora: '#hablar', clientes: '#solicitudes', 'informe-diario': '#informe' };
 const UNIDA = window.TRAMO_UNIDA === true; // app TRAMO: la entrada (usuario o huella) es la de las pantallas del equipo
@@ -1143,7 +1143,7 @@ async function prepararWidget() {
 }
 arrancar();
 
-// (9-12) Avisos push: este móvil se apunta para recibir los avisos de Núcleo (solicitudes, trabajos, agentes…)
+// (9-12) Avisos push: este móvil se apunta para recibir los avisos de Tramo (solicitudes, trabajos, agentes…)
 async function apuntarPush() {
   if (!WIDGET?.pushToken) return;
   try {

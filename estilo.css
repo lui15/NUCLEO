@@ -603,7 +603,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0
   main{grid-column:1;padding:4px 0 96px}
 }
 
-/* --- logo Núcleo (1-12-2026) --- */
+/* --- logo Tramo (1-12-2026) --- */
 .logo{border-radius:var(--r-s);font-size:0}
 .logo svg{width:24px;height:24px;color:#fff}
 .login .logo{width:44px;height:44px;border-radius:var(--r-s)}
@@ -1939,11 +1939,11 @@ details.plegado .card{box-shadow:none;border:1px solid var(--line)}
 @media(max-width:900px){.an-top{grid-template-columns:1fr}.an-kpis4{grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr))}.an-kpi{flex-direction:column;align-items:flex-start;gap:8px}}
 @media(max-width:640px){.an-webs{grid-template-columns:1fr}.an-kpis4{grid-template-columns:1fr}.an-kpi{flex-direction:row;align-items:center}.an-hero>b{font-size:34px}}
 
-/* Aprobar trabajo desde Núcleo */
+/* Aprobar trabajo desde Tramo */
 .rev-job{border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
 .rev-cobro{display:flex;flex-direction:column;gap:4px;margin:12px 0 6px;font-size:13px;font-weight:600;max-width:220px}
 
-/* Cerrar trabajo desde Núcleo */
+/* Cerrar trabajo desde Tramo */
 .cie-form{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cie-p{gap:8px;align-items:center}.cie-p .chkrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cie-h{width:74px;height:34px;padding:0 8px}

@@ -1,5 +1,5 @@
 // =====================================================================
-// solicitudes — Núcleo lee las «Solicitudes de clientes» de las webs SIN un segundo login.
+// solicitudes — Tramo lee las «Solicitudes de clientes» de las webs SIN un segundo login.
 //
 // Por qué: las solicitudes viven en otro proyecto de Supabase (GESTION-TRABAJO, obdetimymgchgqnlxbew)
 // con su propio usuario. La sesión de Luis en Tramo no vale allí. Esta función hace de puente:

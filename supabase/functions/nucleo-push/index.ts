@@ -1,4 +1,4 @@
-// Núcleo · avisos al móvil (Web Push).
+// Tramo · avisos al móvil (Web Push).
 // - La base de datos la llama (con un secreto del vault) cuando llega un informe, una propuesta o una tarea hecha.
 // - El móvil la llama con la sesión de Luis para pedir la clave pública o mandarse un aviso de prueba.
 // Las claves VAPID se generan aquí la primera vez y se guardan en el vault de Supabase.
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   const sec = req.headers.get("x-nucleo-secreto");
   if (sec) {
     if (sec !== k.secreto) return json(req, 401, { error: "No autorizado" });
-    return json(req, 200, await enviar(k, { titulo: String(body.titulo || "Núcleo").slice(0, 120), cuerpo: String(body.cuerpo || "").slice(0, 300), url: URL_APP + String(body.url || "/"), etiqueta: String(body.etiqueta || "nucleo").slice(0, 60) }));
+    return json(req, 200, await enviar(k, { titulo: String(body.titulo || "Tramo").slice(0, 120), cuerpo: String(body.cuerpo || "").slice(0, 300), url: URL_APP + String(body.url || "/"), etiqueta: String(body.etiqueta || "nucleo").slice(0, 60) }));
   }
 
   // 2) Llamada desde el móvil de Luis
@@ -63,6 +63,6 @@ Deno.serve(async (req) => {
   const { data: esDueno } = await sb.rpc("es_dueno_finanzas");
   if (!esDueno) return json(req, 403, { error: "Solo Luis" });
   if (body.accion === "clave") return json(req, 200, { publica: k.publica });
-  if (body.accion === "prueba") return json(req, 200, await enviar(k, { titulo: "🔔 Núcleo", cuerpo: "Los avisos del móvil funcionan.", url: URL_APP + "/#avisos", etiqueta: "prueba" }));
+  if (body.accion === "prueba") return json(req, 200, await enviar(k, { titulo: "🔔 Tramo", cuerpo: "Los avisos del móvil funcionan.", url: URL_APP + "/#avisos", etiqueta: "prueba" }));
   return json(req, 400, { error: "Acción no válida" });
 });

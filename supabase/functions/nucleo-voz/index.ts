@@ -1,4 +1,4 @@
-// Núcleo · Voz — la Directora para el móvil.
+// Tramo · Voz — la Directora para el móvil.
 // A diferencia de «directora» (que ejecuta las herramientas en el panel), aquí las herramientas se
 // ejecutan EN EL SERVIDOR con la sesión de Luis (RLS de Supabase), así el móvil hace una sola llamada.
 // Nada se crea aquí: lo que haya que apuntar o mandar vuelve como «acción pendiente» y el móvil
@@ -11,7 +11,7 @@ const ORIGENES = ["https://nucleopro.netlify.app", "https://localhost", "https:/
 const MAX_BODY = 100_000;
 const MAX_VUELTAS = 6;
 
-const SYSTEM = `Eres la Directora de Núcleo, la asistente personal y de negocio de Luis, y le hablas por el MÓVIL: él te escucha, casi no mira la pantalla.
+const SYSTEM = `Eres la Directora de Tramo, la asistente personal y de negocio de Luis, y le hablas por el MÓVIL: él te escucha, casi no mira la pantalla.
 Luis tiene una empresa de mudanzas, reformas y montaje de muebles en Madrid (app Tramo), tres webs (Mudanzas360, ObraLocal Madrid, ArmaMuebles) y lleva sus finanzas personales en la misma app.
 
 Cómo hablas:

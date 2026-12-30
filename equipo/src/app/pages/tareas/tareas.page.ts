@@ -37,7 +37,7 @@ interface Tarea {
 
 // =====================================================
 // MIS TAREAS
-// Tareas que manda el administrador (desde Núcleo). Llegan como aviso al
+// Tareas que manda el administrador (desde Tramo). Llegan como aviso al
 // móvil; aquí se ven, se empiezan y se marcan como hechas con una respuesta.
 // =====================================================
 @Component({

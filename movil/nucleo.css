@@ -1,4 +1,4 @@
-/* Núcleo en el móvil · diseño nuevo (maqueta de Diseño aprobada por Luis, 8-12-2026).
+/* Tramo en el móvil · diseño nuevo (maqueta de Diseño aprobada por Luis, 8-12-2026).
    Todo va dentro de .nuc (pantallas nuevas y hojas), para no tocar Nova, Avisos, Notas ni Ajustes. */
 :root{--ink:#141517;--acct:#c2410c;--btnt:#fff;--ok:#15803d;--okb:#dcfce7;--av:#92580a;--avb:#fef3c7;--mal:#b91c1c;--malb:#fee2e2;--lima:#c6f135;--e:cubic-bezier(.23,1,.32,1);--caj:cubic-bezier(.32,.72,0,1);--bg:#f4f5f7;--soft:#f4f5f7;--line:#e7e8ec;--mut:#5f6270}
 html.dark{--ink:#f3f3f6;--acct:#ff8a5c;--btnt:#141517;--ok:#7ee2a2;--okb:#13321f;--av:#ffcf7a;--avb:#3a2a0c;--mal:#ffaaaa;--malb:#3a1717;--bg:#0c0c0f;--soft:#222229;--line:#2c2c35;--mut:#a9abb6}

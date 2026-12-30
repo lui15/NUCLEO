@@ -1,4 +1,4 @@
-// Núcleo Voz · service worker: guarda la app para abrir rápido y muestra los avisos.
+// Tramo Voz · service worker: guarda la app para abrir rápido y muestra los avisos.
 const CACHE = 'nucleo-v1';
 const APP = ['./', 'index.html', 'estilo.css?v=1', 'app.js?v=1', 'icono.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP)).then(() => self.skipWaiting())); });

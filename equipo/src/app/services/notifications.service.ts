@@ -64,7 +64,7 @@ export class NotificationsService {
     await this.refreshCount();
     this.subscribeRealtime(user.id);
 
-    // El admin (Luis) recibe avisos en Núcleo, no por push de Tramo.
+    // El admin (Luis) recibe avisos en el panel, no por push de la app del equipo.
     const profile = await this.supabase.getMyProfile().catch(() => null);
     if (profile?.role === "admin") {
       // En la app unida el panel usa el mismo registro: borrarlo lo dejaría sin avisos.

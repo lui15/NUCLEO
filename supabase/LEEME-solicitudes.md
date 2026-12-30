@@ -2,12 +2,12 @@
 
 ## Para Luis (lo que tienes que hacer tú)
 
-Hoy Núcleo te pide un segundo correo y contraseña para ver las solicitudes, porque están guardadas
-en otra base de datos (la de GESTION-TRABAJO). Lo que está preparado es un «puente»: Núcleo le pregunta
+Hoy Tramo te pide un segundo correo y contraseña para ver las solicitudes, porque están guardadas
+en otra base de datos (la de GESTION-TRABAJO). Lo que está preparado es un «puente»: Tramo le pregunta
 a Tramo, Tramo comprueba que eres tú, y Tramo va a buscar las solicitudes con una llave que solo
 guarda él. Tú no vuelves a ver la pantalla de «Conectar las solicitudes».
 
-Todo está preparado pero **apagado**: hasta que hagas estos pasos, Núcleo funciona exactamente igual que ahora.
+Todo está preparado pero **apagado**: hasta que hagas estos pasos, Tramo funciona exactamente igual que ahora.
 
 **Paso 1 · Copiar la llave de la base de solicitudes** (2 minutos)
 1. Entra en supabase.com y abre el proyecto de **GESTION-TRABAJO** (el de las solicitudes).
@@ -25,12 +25,12 @@ Todo está preparado pero **apagado**: hasta que hagas estos pasos, Núcleo func
 
 **Paso 3 · Encender el puente**
 Dile a Desarrollo «despliega la función de solicitudes y aplica el parche». Desarrollo publicará la
-función en Tramo y meterá el pequeño cambio en Núcleo (panel y móvil). Hace falta tu «sí» expreso.
+función en la base de datos y meterá el pequeño cambio en Tramo (panel y móvil). Hace falta tu «sí» expreso.
 
 **Qué verás distinto:** en *Solicitudes* salen directamente las de las tres webs, sin pantalla de
 correo y contraseña, en el ordenador y en el móvil. Desaparece el botón «Desconectar».
 
-**Cómo se deshace:** basta con borrar el secreto `SOL_SERVICE_KEY` en Tramo. Núcleo vuelve solo al
+**Cómo se deshace:** basta con borrar el secreto `SOL_SERVICE_KEY` en Supabase. Tramo vuelve solo al
 login de antes (no se pierde nada). La clave secreta da acceso total a esa base: si algún día crees
 que alguien la ha visto, en GESTION-TRABAJO pulsa «regenerar» y vuelve a hacer el paso 2.
 

@@ -1,13 +1,13 @@
-# Núcleo
+# Tramo
 
 Panel de control de Luis con sus datos reales, leídos en directo de Supabase. No guarda copias.
-(Antes se llamaba «CENTRAL OS»; algunos nombres internos siguen así.)
+(Antes se llamó «CENTRAL OS» y después «Núcleo»; algunos nombres internos siguen así.)
 
 ## Cómo abrirlo
 
 Doble clic en `iniciar.bat`: se abre el navegador en http://127.0.0.1:8770.
 Deja abierta la ventana negra mientras lo uses.
-Si Núcleo ya está abierto, `iniciar.bat` solo abre el navegador. El servidor pide el puerto 8770 en exclusiva y nunca arranca un segundo.
+Si Tramo ya está abierto, `iniciar.bat` solo abre el navegador. El servidor pide el puerto 8770 en exclusiva y nunca arranca un segundo.
 
 Entra con tu **usuario y contraseña de Tramo** (solo funciona con la cuenta de administrador).
 Las solicitudes de las webs se conectan una vez desde la sección **Solicitudes**, con el correo y la contraseña del panel de solicitudes.
@@ -30,7 +30,7 @@ Las solicitudes de las webs se conectan una vez desde la sección **Solicitudes*
 
 Las tablas `fin_*` y `cos_*` solo las puede leer el usuario de `fin_duenos`.
 
-**Agentes (desde el 3-12-2026):** hay 14 agentes y solo trabajan cuando Luis los abre en Claude Code. Núcleo no los pone en marcha. Ellos dejan en Núcleo sus avisos, informes y propuestas, y Luis les deja encargos (`cos_encargos`) que hacen al abrir su chat. La Torre, los turnos y el chat con agentes ya no se usan.
+**Agentes (desde el 3-12-2026):** hay 14 agentes y solo trabajan cuando Luis los abre en Claude Code. Tramo no los pone en marcha. Ellos dejan en Tramo sus avisos, informes y propuestas, y Luis les deja encargos (`cos_encargos`) que hacen al abrir su chat. La Torre, los turnos y el chat con agentes ya no se usan.
 
 ## Segundo cerebro y avisos
 

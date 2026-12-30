@@ -1,6 +1,6 @@
 @echo off
-REM Abre Núcleo en tu navegador. Deja esta ventana abierta mientras lo uses.
-REM Si Núcleo ya está abierto, solo abre el navegador: nunca arranca un segundo servidor.
+REM Abre Tramo en tu navegador. Deja esta ventana abierta mientras lo uses.
+REM Si Tramo ya está abierto, solo abre el navegador: nunca arranca un segundo servidor.
 cd /d "%~dp0"
 netstat -ano | findstr /R /C:"127.0.0.1:8770 .*LISTENING" >nul
 if %errorlevel%==0 (

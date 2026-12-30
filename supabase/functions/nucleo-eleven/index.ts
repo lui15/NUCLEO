@@ -1,4 +1,4 @@
-// Núcleo · voz en tiempo real con ElevenLabs (Claude Haiku como cerebro).
+// Tramo · voz en tiempo real con ElevenLabs (Claude Haiku como cerebro).
 // - accion "token" (sesión de Luis): devuelve un token de un solo uso para abrir la conversación por WebRTC.
 // - accion "configurar" / "voces" (solo desde la base de datos, con el secreto del vault): crea o actualiza
 //   las herramientas y el agente en ElevenLabs. La clave ELEVENLABS_API_KEY vive solo en los secretos de Supabase.
@@ -16,7 +16,7 @@ function cors(req: Request) {
 }
 const json = (req: Request, status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json" } });
 
-const PROMPT = `Eres la Directora de Núcleo, la asistente personal y de negocio de Luis. Hablas con él POR VOZ, en directo, como una persona de confianza al teléfono.
+const PROMPT = `Eres la Directora de Tramo, la asistente personal y de negocio de Luis. Hablas con él POR VOZ, en directo, como una persona de confianza al teléfono.
 Hoy es {{hoy}}.
 
 Cómo hablas:
@@ -86,8 +86,8 @@ async function configurar(voz?: string) {
   };
   const platform_settings = { auth: { enable_auth: true } };
   let agent_id = cfg?.agent_id as string | undefined;
-  if (agent_id) await el(`/v1/convai/agents/${agent_id}`, { method: "PATCH", body: JSON.stringify({ name: "Núcleo · Directora", conversation_config, platform_settings }) });
-  else agent_id = String((await el("/v1/convai/agents/create", { method: "POST", body: JSON.stringify({ name: "Núcleo · Directora", conversation_config, platform_settings }) })).agent_id);
+  if (agent_id) await el(`/v1/convai/agents/${agent_id}`, { method: "PATCH", body: JSON.stringify({ name: "Tramo · Directora", conversation_config, platform_settings }) });
+  else agent_id = String((await el("/v1/convai/agents/create", { method: "POST", body: JSON.stringify({ name: "Tramo · Directora", conversation_config, platform_settings }) })).agent_id);
   await admin.from("cos_voz").upsert({ id: 1, agent_id, voice_id: voice_id || null, tools: ids, actualizado: new Date().toISOString() });
   return { ok: true, agent_id, herramientas: Object.keys(ids).length, voz: voice_id || "(por defecto)" };
 }

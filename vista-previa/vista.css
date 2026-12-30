@@ -16,7 +16,7 @@ dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);b
 @media(max-width:355px){.grid,.grid.two,.device .grid{grid-template-columns:minmax(0,1fr)}.hero{padding:15px}.card{padding:13px}}
 
 @media(min-width:661px){.device .frame{min-height:0}.device .work{height:min(880px,calc(100dvh - 42px));display:flex;flex-direction:column}.device .main{flex:1;overflow-y:auto;overscroll-behavior:contain}.device .bottom{position:static;flex:none}.device .topbar{flex:none}.device .topbar .logo small{display:none}}
-/* Paleta de Núcleo: moderno.css y el icono móvil original. */
+/* Paleta de Tramo: moderno.css y el icono móvil original. */
 :root{--bg:#e6eef6;--surface:#fff;--soft:#f1f4f8;--ink:#10172a;--text:#34415a;--muted:#566072;--line:#d3d9e2;--accent:#a32c06;--accent2:#fff0e8;--negative:#a52431;--warning:#725015;--warn-bg:#fff2cf;--sidebar:#14213d;--sidebar-text:#dbe4f3;--shadow:0 12px 32px #14213d13;font-family:"Plus Jakarta Sans","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 :root.dark{--bg:#07080c;--surface:#12151e;--soft:#1d212d;--ink:#f5f6fa;--text:#e3e7f2;--muted:#a8aebf;--line:#373c4c;--accent:#ff8a5c;--accent2:#392118;--negative:#ffaaaa;--warning:#ffdf91;--warn-bg:#3a2a0c;--sidebar:#0d152b;--sidebar-text:#dbe4f3}
 body{background:linear-gradient(160deg,#d3e9f6,#eef1f4 45%,#f8e9d0) fixed}html.dark body{background:linear-gradient(160deg,#0d1226,#07080c 60%) fixed}

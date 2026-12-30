@@ -27,9 +27,9 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * Notificaciones nativas de Android para Núcleo.
+ * Notificaciones nativas de Android para Tramo.
  * Usa el canal `nucleo_avisos` (IMPORTANCE_HIGH) y deduplica por ID en SharedPreferences
- * para no repetir avisos ya mostrados. Al pulsar abre Núcleo en `#avisos` o `#negocio`.
+ * para no repetir avisos ya mostrados. Al pulsar abre Tramo en `#avisos` o `#negocio`.
  */
 final class NucleoNotifHelper {
     static final String CANAL_ID = "nucleo_avisos";
@@ -71,7 +71,7 @@ final class NucleoNotifHelper {
         String anon = widgetPrefs.getString("anon", null);
         String token = widgetPrefs.getString("token", null);
 
-        // 1) Tabla `notifications` (avisos en tiempo real de Tramo/Núcleo)
+        // 1) Tabla `notifications` (avisos en tiempo real de Tramo)
         if (url != null && anon != null && token != null && !token.isEmpty()) {
             JSONArray notifs = getJsonArray(
                     url + "/rest/v1/notifications?read_at=is.null&select=id,type,title,body,data,created_at&order=created_at.desc&limit=10",

@@ -4,7 +4,7 @@ import {conectar,cargar,N} from '../movil/datos.js';
 import {TRAMO} from './config.js';
 const sb=createClient(TRAMO.url,TRAMO.key,{auth:{storageKey:'cos-tramo',persistSession:true,autoRefreshToken:true}});
 export const session=async()=>{const {data,error}=await sb.auth.getSession();if(error)throw error;return Boolean(data.session)};
-const verify=async()=>{const {data,error}=await sb.rpc('es_dueno_finanzas');if(error||!data)throw Error('Esta vista requiere una sesión de propietario de Núcleo.');};
+const verify=async()=>{const {data,error}=await sb.rpc('es_dueno_finanzas');if(error||!data)throw Error('Esta vista requiere una sesión de propietario de Tramo.');};
 export async function login(username,password){const {data,error}=await sb.functions.invoke('login',{body:{username:username.trim().toLowerCase(),password}});if(error||!data?.session)throw Error('No se pudo iniciar sesión con esos datos.');const r=await sb.auth.setSession(data.session);if(r.error)throw r.error;await verify();}
 const query=async(q)=>{try {const {data,error}=await q;if(error)return {rows:[],error:true};return {rows:data||[],error:false};}catch{return {rows:[],error:true};}};
 export async function fetchOwner(month){

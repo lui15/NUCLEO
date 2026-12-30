@@ -1,4 +1,4 @@
-// Núcleo · datos para Nova en el móvil (APK).
+// Tramo · datos para Nova en el móvil (APK).
 // Haiku lleva la conversación y, cuando necesita un dato, el móvil llama aquí. Se ejecuta con la sesión de
 // Luis (RLS). Lo que crea cosas (evento, tarea, nota) NO se guarda aquí: vuelve como «acción» y el móvil la
 // guarda solo cuando Luis dice que sí. A Haiku no se le devuelven teléfonos ni correos de clientes.

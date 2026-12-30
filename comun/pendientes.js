@@ -2,7 +2,7 @@
 // Una sola cuenta: pendientes = cosas nuevas (sin abrir) + propuestas sin decidir.
 // Estados iguales para todo: nuevo (sin abrir) → visto (al abrirlo) → hecho (botón «Hecho»/decidir).
 
-// Los 15 agentes de Núcleo, en el orden de la maqueta (foto, color y qué hacen en una línea).
+// Los 15 agentes de Tramo, en el orden de la maqueta (foto, color y qué hacen en una línea).
 export const AGENTES15 = [
   ['director', 'Director', '👔', '#7c5cff', 'Reparte el trabajo y te resume todo'],
   ['seo', 'SEO', '🔎', '#f59e0b', 'Cómo salen tus webs en Google'],

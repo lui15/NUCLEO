@@ -25,7 +25,7 @@ import java.util.HashMap;
 
 /**
  * Ventanita de Nova encima de la pantalla de inicio (la abre el widget del micrófono).
- * Carga la misma app (https://localhost, misma sesión) en modo ?mini=1, sin abrir Núcleo.
+ * Carga la misma app (https://localhost, misma sesión) en modo ?mini=1, sin abrir Tramo.
  */
 public class NovaMini extends Activity {
     private WebView w;

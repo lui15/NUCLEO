@@ -56,7 +56,7 @@ public class WidgetPlugin extends Plugin {
         call.resolve();
     }
 
-    // (9-12) Token de Firebase para los avisos push de Núcleo
+    // (9-12) Token de Firebase para los avisos push de Tramo
     @PluginMethod
     public void pushToken(PluginCall call) {
         try {

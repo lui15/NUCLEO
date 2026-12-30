@@ -32,7 +32,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * Widgets de Núcleo (grande, mediano y pequeño).
+ * Widgets de Tramo (grande, mediano y pequeño).
  * Leen el resumen con la clave propia del widget (cos_widget_resumen); nunca usan la sesión de Luis.
  * Se actualizan cada 30 minutos, al tocar ↻ y cuando se abre la app.
  */

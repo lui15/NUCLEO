@@ -1,6 +1,6 @@
 ---
 name: segundo-cerebro
-description: Documentos del Segundo cerebro de Núcleo (extractos del banco, facturas, seguros, contratos, ITV, nóminas…) en la carpeta local «NÚCLEO - CEREBRO» del escritorio. Úsala cuando Luis diga «ordena el cerebro», «mira lo que he subido», en el orden semanal programado, o cuando pregunte por datos de sus documentos («¿cuánto pagué de seguro?», «¿qué me cobró el banco en octubre?»).
+description: Documentos del Segundo cerebro de Tramo (extractos del banco, facturas, seguros, contratos, ITV, nóminas…) en la carpeta local «NÚCLEO - CEREBRO» del escritorio. Úsala cuando Luis diga «ordena el cerebro», «mira lo que he subido», en el orden semanal programado, o cuando pregunte por datos de sus documentos («¿cuánto pagué de seguro?», «¿qué me cobró el banco en octubre?»).
 ---
 
 # Segundo cerebro · documentos

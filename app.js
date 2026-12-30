@@ -1,4 +1,4 @@
-// Núcleo — datos reales en directo desde Supabase (Tramo + datos de Google de las webs + Solicitudes + Finanzas + Agentes).
+// Tramo — datos reales en directo desde Supabase (Tramo + datos de Google de las webs + Solicitudes + Finanzas + Agentes).
 // Las claves de abajo son las "publishable" de cada proyecto: son públicas por diseño;
 // lo que protege los datos es tu sesión y las reglas RLS de cada tabla.
 // Los agentes trabajan solo en Claude Code cuando Luis los abre (3-12-2026); aquí se ven sus avisos, informes, propuestas y encargos.
@@ -202,7 +202,7 @@ async function cargarAnuncios() {
   if (D.anun.ok) setTimeout(anunciosAlDia, 1500);
 }
 // (11-12) Los anuncios no se traían solos: solo con «↻ Actualizar» (no hay tarea programada en Supabase), y se quedaron en el 7-12.
-// Ahora, si la última vez que se trajeron fue hace más de 6 h, Núcleo los pide solo en segundo plano (solo lectura, máx. cada 6 h por aparato).
+// Ahora, si la última vez que se trajeron fue hace más de 6 h, Tramo los pide solo en segundo plano (solo lectura, máx. cada 6 h por aparato).
 const AN_CADA = 6 * 3600e3;
 async function anunciosAlDia() {
   const ult = D.anun?.cuentas?.map((c) => c.ultima_sync).filter(Boolean).sort().pop();
@@ -229,7 +229,7 @@ async function cargarTodo() {
   vistaPintada = null; render();
   guardarWidget();
 }
-// (4-12) Widget del móvil: Núcleo deja el resumen de dinero y solicitudes en cos_widget (el widget lo lee con su clave)
+// (4-12) Widget del móvil: Tramo deja el resumen de dinero y solicitudes en cos_widget (el widget lo lee con su clave)
 function guardarWidget() {
   try {
     if (!D.fin?.ok) return;
@@ -1845,7 +1845,7 @@ const CTA = { Santander: ['san', 'i-tarjeta'], Imagin: ['ima', 'i-tarjeta'], BBV
 // Insignia de cuenta: esquinas de 6 px e icono (las píldoras de estado son redondas, así no se confunden)
 const cuentaChip = (b) => { const k = bkDe(b); if (k === 'Otro') return `<span class="cuenta sin">${esc(b || 'Sin cuenta')}</span>`; return `<span class="cuenta ${CTA[k][0]}">${SVGI(CTA[k][1])}${k}</span>`; };
 const bkChip = cuentaChip;
-// Entra / sale, igual en todo Núcleo: flecha, color y signo
+// Entra / sale, igual en todo Tramo: flecha, color y signo
 const SG_IN = `<span class="sg in" title="Entra">${SVGI('i-entra')}</span>`, SG_OUT = `<span class="sg out" title="Sale">${SVGI('i-sale')}</span>`;
 const impIn = (v) => `<span class="imp-in num">+${eur(Math.abs(v))}</span>`, impOut = (v) => `<span class="imp-out num">−${eur(Math.abs(v))}</span>`;
 let bancoFiltro = 'todos';
@@ -4568,7 +4568,7 @@ document.addEventListener('change', (e) => {
     [...CIE.box.querySelectorAll('[data-ciesel]')].find((x) => x.dataset.ciesel === id)?.focus();
   }
 });
-// Revisar y aprobar un trabajo «En revisión» desde Núcleo (misma función del servidor que Tramo: aprobar_trabajo)
+// Revisar y aprobar un trabajo «En revisión» desde Tramo (misma función del servidor que la app del equipo: aprobar_trabajo)
 let REV = null;
 async function cargarRevision(j) {
   const box = $('revJob');

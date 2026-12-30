@@ -1,4 +1,4 @@
-"""Núcleo · Segundo cerebro: herramientas locales (sin IA, sin internet).
+"""Tramo · Segundo cerebro: herramientas locales (sin IA, sin internet).
 
 Uso:
   python cerebro.py estado              -> qué hay en 00 ENTRADA y qué archivos no tienen texto extraído

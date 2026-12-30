@@ -1,4 +1,4 @@
-"""Servidor local de Núcleo: sirve el panel y, solo en este ordenador (127.0.0.1), la carpeta NÚCLEO - CEREBRO.
+"""Servidor local de Tramo: sirve el panel y, solo en este ordenador (127.0.0.1), la carpeta NÚCLEO - CEREBRO.
 
   /                 -> archivos del panel (central-os)
   /api/cerebro      -> lista en vivo de tus documentos (JSON)
@@ -151,7 +151,7 @@ class Nucleo(SimpleHTTPRequestHandler):
 
 
 class ServidorUnico(ThreadingHTTPServer):
-    """Un solo Núcleo por puerto. En Windows, SO_REUSEADDR deja que dos servidores
+    """Un solo Tramo por puerto. En Windows, SO_REUSEADDR deja que dos servidores
     escuchen a la vez en el mismo puerto (pasó el 3-12-2026); aquí se pide el puerto en exclusiva."""
     allow_reuse_address = False
 
@@ -166,7 +166,7 @@ if __name__ == '__main__':
     try:
         servidor = ServidorUnico(('127.0.0.1', PUERTO), partial(Nucleo, directory=str(PANEL)))
     except OSError:
-        print(f'Núcleo ya está abierto en http://127.0.0.1:{PUERTO}/ : no abro otro.')
+        print(f'Tramo ya está abierto en http://127.0.0.1:{PUERTO}/ : no abro otro.')
         sys.exit(0)
-    print(f'Núcleo en http://127.0.0.1:{PUERTO}/  (deja esta ventana abierta)')
+    print(f'Tramo en http://127.0.0.1:{PUERTO}/  (deja esta ventana abierta)')
     servidor.serve_forever()

@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.Locale;
 
 /**
- * (9-12) Avisos push de Núcleo por Firebase. Llegan como mensajes de datos (send-push, plataforma "nucleo")
+ * (9-12) Avisos push de Tramo por Firebase. Llegan como mensajes de datos (send-push, plataforma "nucleo")
  * y aquí se pintan a medida: color e icono según el tipo o la web, texto con los datos útiles y botones
  * WhatsApp / Llamar / Ver. Al tocar se abre justo esa cosa (ruta).
  */
