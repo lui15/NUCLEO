@@ -11,7 +11,7 @@ import { conectar, cargar, N, cuentas, nuevoMov, lugar, nombre, eur, hoy, TIPO, 
 import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
-import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=69';
+import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=70';
 import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, contestadoHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO, desdeWidget } from './control.js?v=8';
 import { empezar, terminar, apuntarHecho, activa, descanso, levantarse, TA } from './personal.js?v=1';
 

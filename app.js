@@ -1,3 +1,4 @@
+import {resumenCasa, ajusteImagin, guardarVivienda, fijosConCasa, cuotaDeCasa, editarCasa, tarjetaCasa} from "./comun/vivienda.js";
 // Núcleo — datos reales en directo desde Supabase (Tramo + datos de Google de las webs + Solicitudes + Finanzas + Agentes).
 // Las claves de abajo son las "publishable" de cada proyecto: son públicas por diseño;
 // lo que protege los datos es tu sesión y las reglas RLS de cada tabla.
@@ -277,7 +278,7 @@ function empresaMes(m) {
 // Fijos que cuentan en un mes: los mensuales siempre; los anuales solo el mes de su cobro (o si se pagaron ese mes)
 // Temporales: solo entre su mes de inicio y su mes final
 const enRango = (f, m) => (!f.desde || f.desde.slice(0, 7) <= m) && (!f.hasta || f.hasta.slice(0, 7) >= m);
-const fijosMes = (m, pag = {}) => D.fin.fijos.filter((f) => typeof pag[f.id] === 'number' || (enRango(f, m) && (f.periodicidad !== 'anual' || (f.proxima_fecha || '').slice(0, 7) === m)));
+const fijosMes = (m, pag = {}) => fijosConCasa(D.fin.fijos.filter((f) => typeof pag[f.id] === 'number' || (enRango(f, m) && (f.periodicidad !== 'anual' || (f.proxima_fecha || '').slice(0, 7) === m))), pag);
 const ingFijosMes = (m, pag = {}) => (D.fin.ingFijos || []).filter((f) => typeof pag[f.id] === 'number' || (enRango(f, m) && (f.periodicidad !== 'anual' || (f.proxima_fecha || '').slice(0, 7) === m)));
 // «cuota 4 de 12» de un temporal
 const cuotaDe = (f, m) => { if (!f.hasta) return ''; const ms = (a) => Number(a.slice(0, 4)) * 12 + Number(a.slice(5, 7)); const ini = f.desde || f.hasta; return `cuota ${ms(m) - ms(ini) + 1} de ${ms(f.hasta) - ms(ini) + 1}`; };
@@ -285,7 +286,7 @@ const fijosAnuales = () => D.fin.fijos.filter((f) => f.periodicidad === 'anual')
 function personalMes(m) {
   const F = D.fin; if (!F.ok) return null;
   const md = F.meses[m] || { pagados: {} };
-  const pag = md.pagados || {};
+  const pag = cuotaDeCasa(md.pagados);
   const nomina = md.nomina === null || md.nomina === undefined ? null : n(md.nomina);
   const mv = F.movs.filter((x) => x.mes === m);
   const vars = mv.filter((x) => x.tipo === 'variable'), ext = mv.filter((x) => x.tipo === 'extra');
@@ -1851,6 +1852,7 @@ const impIn = (v) => `<span class="imp-in num">+${eur(Math.abs(v))}</span>`, imp
 let bancoFiltro = 'todos';
 // Casa compartida: total del mes, lo que pasan tus hermanos y tu parte
 function casaMes(m = MES_ACT) {
+  const vivienda=D.fin?.meses?.[m]?.pagados?._vivienda; if(vivienda) return resumenCasa(vivienda);
   const total = n(D.fin.config?.casa_total), parte = n(D.fin.fijos.find((f) => f.id === 'casa')?.monto);
   if (!total) return null;
   // lo que llega a final de mes (día 25 o después) cuenta para el mes siguiente, como la nómina
@@ -1962,7 +1964,7 @@ function pagosMesCard(m = MES_ACT) {
 function personasHTML(m = MES_ACT) {
   const L = [], c = casaMes(m), pm = personalMes(m);
   const tres = (a) => `<div class="tres">${a.map(([l, v, col, sub, cls]) => `<div><small>${col ? `<i style="background:${col}"></i>` : ''}${l}</small><b class="num${cls ? ' ' + cls : ''}">${eur(v)}</b>${sub ? `<small>${sub}</small>` : ''}</div>`).join('')}</div>`;
-  if (c) {
+  if (c && !c.detalle) {
     const tu = c.real ?? c.parte, base = tu + c.herm + c.faltan || 1, w = (v) => `${(v / base) * 100}%`;
     const ult = (D.banco?.movs || []).filter((x) => x.destino === 'casa' && n(x.importe) > 0).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
     L.push(`<section class="card persona"><div class="cab"><span class="ico" style="background:#fef9c3" aria-hidden="true">🏠</span><div><h3>Casa</h3><div class="que">${eur(c.total)} al mes${c.internet ? ` + internet ${eur(c.internet)}` : ''}. Tú pagas el recibo y tus hermanos te pasan su parte.</div></div></div>
@@ -2244,7 +2246,7 @@ function cuentasDatos() {
     const dias = u ? Math.floor((Date.now() - new Date(u.created_at)) / 864e5) : null;
     // lo enlazado a un movimiento del extracto ya está en su saldo, aunque se apunte después: no se suma otra vez
     const ya = new Set((B.movs || []).flatMap((m) => [m.apuntado?.fin_mov, ...(m.apuntado?.fin_movs || [])]).filter(Boolean).map(String));
-    const tras = r2((D.fin?.movs || []).filter((x) => !(u && ya.has(String(x.id))) && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === b && (u ? String(x.creado || '') > u.created_at : b === 'BBVA')).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0) + K.banco(b, u?.created_at));
+    const tras = r2((D.fin?.movs || []).filter((x) => !(u && ya.has(String(x.id))) && x.hecho !== false && ['extra', 'variable', 'cobro'].includes(x.tipo) && bkDe(x.banco) === b && (u ? String(x.creado || '') > u.created_at : b === 'BBVA')).reduce((a, x) => a + (x.tipo === 'extra' ? -1 : 1) * n(x.monto), 0) + K.banco(b, u?.created_at) + (b === "Imagin" ? ajusteImagin(D.fin?.meses,u) : 0));
     return { k: b, saldo: u && u.saldo_final !== null && u.saldo_final !== undefined ? r2(n(u.saldo_final) + tras) : b === 'BBVA' && (D.fin?.movs || []).some((x) => bkDe(x.banco) === b) ? tras : null, desde: u ? u.created_at.slice(0, 10) : null, viejo: dias !== null && dias >= diasExt, dias,
       ent: r2(Mb.filter((m) => m.importe > 0).reduce((a, m) => a + n(m.importe), 0)), sal: r2(Mb.filter((m) => m.importe < 0).reduce((a, m) => a - n(m.importe), 0)) }; });
   // Efectivo: lo apuntado en Mi dinero con cuenta «Efectivo» (cobros, ingresos y gastos) y los fijos que se pagan en efectivo
@@ -2775,6 +2777,10 @@ function historialHTML() {
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-histf]'); if (b) { histFiltro = b.dataset.histf; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'histQ') { histBusca = e.target.value; const pos = e.target.selectionStart; render(); const q = $('histQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+document.addEventListener('click',e=>{
+  const btn=e.target.closest?.('[data-vivienda]');
+  if(btn && D.fin?.ok) editarCasa(btn.dataset.vivienda,D.fin.meses,(...args)=>guardarVivienda(tramo,...args),async()=>{await cargarFinanzas();render()});
+});
 function vFinanzas() {
   const mesNav = `<div class="row"><button class="btn2" data-mes="-1" aria-label="Mes anterior">‹</button><b style="min-width:9.5em;text-align:center">${esc(mesLabel(mesFin))}</b><button class="btn2" data-mes="1" aria-label="Mes siguiente">›</button></div>`;
   const h = head('Mi mes', '', mesNav);
@@ -2801,6 +2807,7 @@ function vFinanzas() {
   const ingD = lista([['nómina', p.nomina || 0], ['otros', otrosI]]), gasD = lista([['recibos', recibos], ['comida', com], ['ocio', oci], ['otros', otrosG]]);
   const nf = faltan.length;
   return `${srcErr('finanzas')}${h}
+  ${tarjetaCasa(mesFin,p.pag._vivienda)}
   <div class="md-kpis">
     ${kpi('Tienes en total', C.hay ? eur(C.total) : '—', 'Lo que hay ahora en Santander, Imagin, BBVA, en mano y en ahorro', ' dest')}
     ${kpi('Gastos fijos que faltan', eur(tFal), nf ? `${nf} ${nf === 1 ? 'recibo' : 'recibos'} por pagar este mes${C.hay ? ` · después te quedan ${eur(r2(C.total - tFal))}` : ''}` : 'Todo pagado este mes', ' amar')}

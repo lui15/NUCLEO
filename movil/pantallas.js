@@ -1,3 +1,5 @@
+import {editarCasa, tarjetaCasa} from "../comun/vivienda.js";
+import {guardarCasa} from "./datos.js";
 // Núcleo en el móvil · pantallas nuevas (diseño aprobado por Luis el 8-12-2026): Inicio, Negocio, Mi dinero y Más, y las hojas del «+».
 import { revisarSol, borrarSol, N, esc, n, r2, eur, hoy, mesAct, mesLabel, mesNom, shiftMes, dAdd, fechaDM, hora, cap, cargar, gimnasio, TIPO, COL_TIPO, ESTADO, WEB, nombre, lugar, sinEncargado, equipoDe, precioJob, empresaMes, facturadoAntes, agendaDe, eventosAviso, personalMes, casaMes, adelantos, pagosMes, presupuestos, cuentas, saldosAhora, movimientos, guardarMes, nuevoMov, cambiarMov, nuevaNota, nuevoEvento, guardarMeta } from './datos.js';
 import { textoReal } from '../comun/caja.js';
@@ -237,13 +239,14 @@ function vDineroLegado() {
   const m = E.mes, esHoy = m === mesAct(), { pm, sale, entra } = pagosMes(m), C = cuentas(), fp = sale.filter((x) => !x.ok), fc = entra.filter((x) => !x.ok);
   const meses = [0, -1, -2, -3].map((k) => personalMes(shiftMes(m, k))).filter((x) => x.rec || x.gas);
   const casa = casaMes(m), ade = adelantos().filter((a) => a.debe > 0.009), deu = pm.deudas.filter((d) => d.pend > 0);
-  const personas = (casa ? fila({ ini: av('C'), t: 'Casa', s: `Tú pones ${eur(casa.parte)} · te han pasado ${eur(casa.herm)} de ${eur(casa.deben)}`, pb: casa.deben > 0 ? (casa.herm / casa.deben) * 100 : 0, r: casa.faltan ? `Faltan ${eur(casa.faltan)}` : '<span class="p ok">Completa</span>' }) : '')
+  const personas = (casa && !casa.detalle ? fila({ ini: av('C'), t: 'Casa', s: `Tú pones ${eur(casa.parte)} · te han pasado ${eur(casa.herm)} de ${eur(casa.deben)}`, pb: casa.deben > 0 ? (casa.herm / casa.deben) * 100 : 0, r: casa.faltan ? `Faltan ${eur(casa.faltan)}` : '<span class="p ok">Completa</span>' }) : '')
     + ade.map((a) => fila({ ini: av(a.quien[0]), t: a.quien, s: `Cobrado ${eur(a.devuelto)} de ${eur(a.pagado)}`, pb: a.pagado > 0 ? (a.devuelto / a.pagado) * 100 : 0, r: eur(a.debe) })).join('')
     + deu.map((d) => fila({ ini: av(d.nombre[0]), t: d.nombre, s: `Cobrado ${eur(d.cob)} de ${eur(d.total)}`, pb: Number(d.total) > 0 ? (d.cob / Number(d.total)) * 100 : 0, r: eur(d.pend), hj: 'cobro:' + d.id })).join('');
   const dt = (a, v) => (v ? `<div class="dt"><span>${a}</span><b class="num">${signo(v)}</b></div>` : '');
   return `${fallo('dinero')}
   <div class="par"><button style="--c:#b45309" data-ir="pagas"><span>Gastos pagados</span><b class="num">${sale.length - fp.length} de ${sale.length}</b><em>${fp.length ? `${eur(suma(fp))} te faltan` : 'Todo pagado'}</em>${tic(sale)}</button><button style="--c:#047857" data-ir="cobras"><span>Ingresos cobrados</span><b class="num">${entra.length - fc.length} de ${entra.length}</b><em>${fc.length ? `${eur(suma(fc))} te faltan` : 'Todo cobrado'}</em>${tic(entra)}</button></div>
-  <div class="mesn"><button class="ico" data-mesd="-1" aria-label="Mes anterior">${I('atras')}</button><b>${mesLabel(m)}</b><button class="ico der" data-mesd="1" aria-label="Mes siguiente"${esHoy ? ' disabled' : ''}>${I('atras')}</button></div>
+  <div class="mesn"><button class="ico" data-mesd="-1" aria-label="Mes anterior">${I('atras')}</button><b>${mesLabel(m)}</b><button class="ico der" data-mesd="1" aria-label="Mes siguiente"${m >= shiftMes(mesAct(),1) ? ' disabled' : ''}>${I('atras')}</button></div>
+  ${tarjetaCasa(m,pm.pag._vivienda)}
   <div class="g2">${kpi('Ingresos personales apuntados', eur(pm.rec), 'nómina y otros cobros registrados', 'ver kc-verde')}${kpi('Gastos personales apuntados', eur(pm.gas), 'pagos fijos y gastos anotados', 'kc-granate')}</div>
   <div class="ch suelto" id="tarjetas"><h2>Mis tarjetas</h2><button data-cart="${E.cart === null ? 0 : 'x'}">${E.cart === null ? 'Deslizar' : 'Apilar'}</button></div><p class="fin-nota-tarjetas">Las tarjetas muestran el saldo estimado de cada cuenta. Si una cuenta se usa para la empresa y para ti, su saldo no es solo personal.</p>${cartera(C.L)}
 
@@ -392,6 +395,10 @@ export function irParte(ir, k = 0) {
   $(PARTE[ir]).scrollIntoView();
 }
 export const abrirMenu = () => hoja('menu');
+document.addEventListener('click',e=>{
+  const btn=e.target.closest?.('[data-vivienda]');
+  if(btn && N.fin) editarCasa(btn.dataset.vivienda,N.fin.meses,guardarCasa,async()=>{await cargar(['dinero']);X.pintar()});
+});
 export function iniciar(prestado) {
   X = prestado;
   const kit = { I, card, fila, ico, dia, vacio, enl, fallo, cargando, hoja, cierra, D, X, pintar: () => X.pintar(), despertarExtra, trasDespertar };
@@ -418,7 +425,7 @@ export function iniciar(prestado) {
     else if (x.cx) { const [l, k, ...id] = x.cx.split('|'); marcar(l, k, id.join('|')); }
     else if (x.tab) { const [g, z] = x.tab.split(':'); E[g] = z; arriba(); X.pintar(); document.querySelector(`[data-tab="${x.tab}"]`)?.focus({ preventScroll: true }); }
     else if (x.cart) { if (arrastre) arrastre = false; else aCart(x.cart === 'x' ? null : Number(x.cart)); }
-    else if (x.mesd) { const s = shiftMes(E.mes, Number(x.mesd)); if (s <= mesAct()) { E.mes = s; X.pintar(); } }
+    else if (x.mesd) { const s = shiftMes(E.mes, Number(x.mesd)); if (s <= shiftMes(mesAct(),1)) { E.mes = s; X.pintar(); } }
     else if (x.movPersonal) { $('hz-personal')?.scrollIntoView({behavior: quieto ? 'auto' : 'smooth'}); }
     else if (x.ir) $(x.ir)?.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth' });
     else if (x.abre) { if (!E.abierto.delete(x.abre)) E.abierto.add(x.abre); X.pintar(); }
