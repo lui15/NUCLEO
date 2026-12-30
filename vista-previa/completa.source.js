@@ -2644,7 +2644,7 @@ function torreHTML() {
   const trabajando = agentes().filter((a) => estadoAg(a) === 'trabajando').length;
   return `<div class="edificio">
     <div class="cielo"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="tejado"><span class="antena${trabajando ? ' on' : ''}"></span><div class="letrero"><img src="logo.svg" alt="" width="20" height="20"> NÚCLEO</div></div>
+    <div class="tejado"><span class="antena${trabajando ? ' on' : ''}"></span><div class="letrero"><img src="logo.svg" alt="" width="20" height="20"> TRAMO</div></div>
     ${pls.map((pl) => { const ags = agentes().filter((a) => a.planta_id === pl.id).sort((a, b) => a.orden - b.orden);
       return `<div class="planta${pl.id === plantaSel ? ' sel' : ''}" data-planta="${esc(pl.id)}" style="--pc:${esc(pl.color || '#888')}" role="button" tabindex="0" aria-label="${esc(pl.area)}">
         <div class="planta-cab"><span class="planta-n">${esc(pl.nombre)}</span><b>${esc(pl.area)}</b></div>
