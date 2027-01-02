@@ -1,5 +1,5 @@
 import {header,controls,inbox,navAction} from './noca-ui.js';
-// NOCA · Mi control (Midnight, 27-12-2026): sonidos, alarmas y pantalla del ordenador de Luis, y el paso a dormir y a despertar.
+// Compay · Mi control (Midnight, 27-12-2026): sonidos, alarmas y pantalla del ordenador de Luis, y el paso a dormir y a despertar.
 // Cada toque es una orden de una lista cerrada. El ordenador la recoge, la hace y contesta; sin respuesta en un minuto se cancela.
 import { N, esc, hoy, fechaDM, cap, gimnasio, hora, ordenPc } from './datos.js';
 import { hhmm, diaDe, minutos, durTxt, crono, sumaDias } from './tiempos.js?v=1';
@@ -16,7 +16,10 @@ const tTxt = (m) => TIEMPOS.find((x) => x[0] === m)?.[1] || durTxt(m);
 let S = { cual: 'lago', volumen: 45, minutos: 480 }; try { S = { ...S, ...JSON.parse(localStorage.getItem('pc-sonido') || '{}') }; } catch { /* */ }
 const O = []; // últimas órdenes de esta sesión, la más nueva primero
 let todo = false, moviendo = false;
-const pc = () => N.pc?.estado || {};
+// Lo que Luis acaba de tocar se ve cambiado al momento. Si la laptop no lo hace, vuelve solo a como estaba.
+const YA = [];
+const pc = () => YA.reduce((e, f) => f(e), N.pc?.estado || {});
+async function alMomento(cambio, pide) { if (!conectado()) return pide(); YA.push(cambio); K.pintar(); try { return await pide(); } finally { YA.splice(YA.indexOf(cambio), 1); pinta(); } }
 // El ordenador da señal cada minuto. Dos y medio sin señal = desconectado.
 export const conectado = () => !!N.pc && Date.now() - new Date(N.pc.visto_at) < 150000;
 const suena = () => (conectado() && pc().sonido?.suena ? pc().sonido : null);
@@ -26,16 +29,17 @@ const EST = { esperando: ['Esperando a tu laptop', 'esp'], enviada: ['Orden envi
 export async function orden(accion, datos = {}, titulo = 'Orden') {
   const o = { titulo, accion, datos, estado: 'esperando', motivo: '' }; O.unshift(o); O.length = Math.min(O.length, 4); pinta();
   await ordenPc(accion, datos, (estado, motivo = '', respuesta = '') => { o.respuesta = respuesta; if (o.estado !== estado || o.motivo !== motivo) { o.estado = estado; o.motivo = motivo; pinta(); } });
-  if (o.estado === 'hecha') setTimeout(() => { const i = O.indexOf(o); if (i >= 0) { O.splice(i, 1); pinta(); } }, 6000);
+  const quita = () => { const i = O.indexOf(o); if (i >= 0) { O.splice(i, 1); pinta(); } }; if (o.estado === 'hecha') quita(); else setTimeout(quita, 15000);
   return o;
 }
-const ordenesHTML = () => O.map((o, i) => `<div class="ord ${EST[o.estado][1]}"><i></i><span><b>${esc(o.titulo)}</b><em>${o.accion === 'noca' && o.estado === 'recibida' ? 'NOCA está en ello' : EST[o.estado][0]}${o.motivo ? ': ' + esc(o.motivo) : ''}</em></span>${o.estado === 'fallida' ? `<button data-ctl="otra:${i}">Volver a intentar</button>` : ''}</div>`).join('');
+// Solo se enseña lo que ha fallado: lo que sale bien ya se ve en el propio botón.
+const ordenesHTML = () => O.map((o, i) => o.estado !== 'fallida' ? '' : `<div class="ord ${EST[o.estado][1]}"><i></i><span><b>${esc(o.titulo)}</b><em>${o.accion === 'noca' && o.estado === 'recibida' ? 'Compay está en ello' : EST[o.estado][0]}${o.motivo ? ': ' + esc(o.motivo) : ''}</em></span>${o.estado === 'fallida' ? `<button data-ctl="otra:${i}">Volver a intentar</button>` : ''}</div>`).join('');
 const escribiendo = () => !!document.activeElement?.matches?.('.decide input,.decide textarea,#nxMonth,#nxSearch,#nxMin');
 const pinta = () => { if (moviendo || escribiendo()) return; if (['mensajes','control'].includes(document.body.dataset.vista) && !K.D().open) K.pintar(); flota(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
 // Lo que se ha mandado a la laptop va flotando encima de la barra: así ningún botón mueve la pantalla.
 function flota() { let f = $('ordFlota'); if (!f) { f = document.createElement('div'); f.id = 'ordFlota'; f.className = 'nuc'; f.setAttribute('role', 'status'); $('app')?.append(f); } const h = ordenesHTML(); if (f.innerHTML !== h) f.innerHTML = h; }
 
-// ---------- NOCA de la laptop: la misma que contesta WhatsApp y Wallapop ----------
+// ---------- Compay de la laptop: la misma que contesta WhatsApp y Wallapop ----------
 export const LAP = { pedir: null }; // app.js pone aquí cómo se pregunta desde el chat
 // En qué se queda activa: uno o varios a la vez. Se recuerda para el botón del widget.
 const SITIOS = ['whatsapp', 'wallapop', 'anuncios'];
@@ -45,9 +49,9 @@ const nc = () => (conectado() ? pc().noca : null);
 const DONDE = { whatsapp: 'WhatsApp', wallapop: 'Wallapop', anuncios: 'Anuncios', correo: 'Correo' };
 export const nocaPc = async (d, titulo) => { const o = await orden('noca', d, titulo); if (d.que === 'trabajar' || d.que === 'parar') LAP.cambia?.(); return o; };
 // Desde el widget: #control?noca=comenzar o parar
-export const desdeWidget = (q) => (q === 'comenzar' ? nocaPc({ que: 'trabajar', donde: elige.join('+') }, 'Activa en ' + enTxt(elige.join('+'))) : q === 'parar' ? nocaPc({ que: 'parar' }, 'Parar NOCA') : null);
+export const desdeWidget = (q) => (q === 'comenzar' ? nocaPc({ que: 'trabajar', donde: elige.join('+') }, 'Activo en ' + enTxt(elige.join('+'))) : q === 'parar' ? nocaPc({ que: 'parar' }, 'Parar Compay') : null);
 export const QUE_HA_LLEGADO = (k) => ({ whatsapp: 'Mira WhatsApp y dime', wallapop: 'Mira las cuentas de Wallapop y dime' }[k] || 'Haz la ronda de mensajes (WhatsApp y Wallapop) y dime') + ' qué mensajes han llegado: quién ha escrito, qué quiere y quién espera respuesta. No abras las conversaciones ni propongas respuestas todavía.';
-export const nocaEstado = () => { const n = nc(); return !conectado() ? 'La laptop está desconectada.' : !n ? 'NOCA está apagada; se enciende al pedirle algo.' : n.sola ? `Activa en ${enTxt(n.donde)}${n.una ? ', hasta acabar lo pendiente' : ''}. ${n.haciendo || ''}` : n.ocupada ? 'Está haciendo lo que le has pedido.' : 'Parada: no contesta a nadie.'; };
+export const nocaEstado = () => { const n = nc(); return !conectado() ? 'La laptop está desconectada.' : !n ? 'Compay está apagado; se enciende al pedirle algo.' : n.sola ? `Activo en ${enTxt(n.donde)}${n.una ? ', hasta acabar lo pendiente' : ''}. ${n.haciendo || ''}` : n.ocupada ? 'Está haciendo lo que le has pedido.' : 'Parado: no contesta a nadie.'; };
 // Lo que decide Luis: precio, visita, cierre o duda. Lo que va eligiendo se guarda aquí para que no se pierda al repintar.
 const DEC = {}, DT = { precio: 'Pon precio', visita: 'Elige día', cierre: '¿Lo cierro?', duda: '¿Qué le digo?' };
 const preguntas = () => { const n = nc(); return n?.preguntas || (n?.pregunta ? [n.pregunta] : []); };
@@ -58,7 +62,7 @@ const deciDe = (p) => (DEC[p.id] ||= { alto: p.recomendada ?? '', bajo: p.bajo ?
 const huecoTxt = (x) => { const [f, h] = x.split('|'); return `${cap(new Date(f + 'T12:00').toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''))} · ${h}`; };
 const visto = (l) => esc(DONDE[l] || l);
 const cabD = (p) => `<div class="d-cab"><span class="d-ic">${IC[p.tipo]}</span><div><b>${esc(p.cliente)}</b><em>${visto(p.lugar)}</em></div><span class="d-et">${DT[p.tipo]}</span></div>${p.resumen ? `<p class="d-que">${esc(p.resumen)}</p>` : ''}${p.datos?.length ? `<ul class="d-datos">${p.datos.map(([k, v]) => `<li>${IC[k] || ''}<span>${esc(v)}</span></li>`).join('')}</ul>` : ''}`;
-// Calendario de la visita: punto = hueco libre que ha visto NOCA; primero el día y luego la hora.
+// Calendario de la visita: punto = hueco libre que ha visto Compay; primero el día y luego la hora.
 function calVisita(p, d) {
   const id = esc(p.id), H = hoy(), libres = new Set((p.opciones || []).map((x) => x.split('|')[0])), puestos = new Set(d.dias.map((x) => x.split('|')[0])); d.mes ||= (d.dia || H).slice(0, 7);
   const [a, m] = d.mes.split('-').map(Number), ini = (new Date(a, m - 1, 1).getDay() + 6) % 7, fin = new Date(a, m, 0).getDate(), hd = d.dia ? [...new Set([...HORAS, ...(p.opciones || []).concat(d.dias).filter((x) => x.startsWith(d.dia + '|')).map((x) => x.split('|')[1])])].sort() : [];
@@ -67,7 +71,7 @@ function calVisita(p, d) {
   ${d.dia ? `<p class="d-sub">${cap(new Date(d.dia + 'T12:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}</p><div class="d-horas">${hd.map((h) => { const x = d.dia + '|' + h; return `<button data-ctl="dhue:${id}|${x}" class="${(p.opciones || []).includes(x) ? 'libre' : ''}" aria-pressed="${d.dias.includes(x)}"${+new Date(x.replace('|', 'T')) <= Date.now() ? ' disabled' : ''}>${h}</button>`; }).join('')}</div>` : ''}
   <p class="nota-p"><i class="pt"></i>Con punto: hueco libre en tu agenda</p>${d.dias.length ? `<p class="d-sub">Le ofrecerá</p><div class="d-elegidos">${[...d.dias].sort().map((x) => `<button data-ctl="dhue:${id}|${esc(x)}" aria-label="Quitar ${huecoTxt(x)}">${huecoTxt(x)}<span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}`;
 }
-// Lo que NOCA ha mandado de verdad a los clientes, lo más nuevo primero.
+// Lo que Compay ha mandado de verdad a los clientes, lo más nuevo primero.
 export function contestadoHTML(cerrado = false) {
   const L = nc()?.contestado || []; if (!L.length) return '';
   const h = (x) => `${diaDe(x.t) === hoy() ? '' : fechaDM(diaDe(x.t)) + ' · '}${hhmm(x.t)}`, uno = (x) => `<details class="cont"><summary><span class="d-ic">${IC.duda}</span><span class="cont-t"><b>${esc(x.cliente)}</b><em>${visto(x.lugar)} · ${h(x)}</em><span>${esc(x.texto)}</span></span></summary><div class="cont-m">${x.dice ? `<p class="el">${esc(x.dice)}</p>` : ''}<p class="ella">${esc(x.texto)}</p></div></details>`;
@@ -87,14 +91,14 @@ function decideHTML(p) {
 // Pregunta pendiente: lo que quiere enviar. Solo sale si Luis toca Enviar.
 export const preguntaHTML = (items=preguntas()) => items.map((p) => (DT[p.tipo] ? decideHTML(p) : `<div class="accion"><div class="t">¿Lo envío? · ${esc(p.cliente)} (${esc(p.lugar)})</div><div>${esc(p.texto)}</div><div class="row"><button class="ok" data-ctl="nsi:${esc(p.id)}">Enviar</button><button class="no" data-ctl="nno:${esc(p.id)}">No</button></div></div>`)).join('');
 export const nocaClave = () => JSON.stringify([nc()?.contestado?.[0]?.t, preguntas().map((p) => p.id), nc()?.sola, nc()?.haciendo]);
-export const nocaLinea = () => (nc()?.sola ? `<p class="viva-e nolin"><i></i>Activa · ${esc(enTxt(nc().donde))}</p>` : '');
+export const nocaLinea = () => (nc()?.sola ? `<p class="viva-e nolin"><i></i>Activo · ${esc(enTxt(nc().donde))}</p>` : '');
 function nocaHTML() {
   const n = nc(), g = n?.grupo, P = g?.pendientes || [], u = g?.ultimo;
-  return `${K.card('nova', 'NOCA en la laptop', `<div class="caja">${n?.sola ? `<p class="viva-e"><i></i>Activa · ${esc(enTxt(n.donde))}</p>` : `<b class="rango-n">${!conectado() ? 'Sin conexión' : n?.ocupada ? 'Trabajando' : 'Parada'}</b>`}<p class="sub">${esc(n?.sola ? n.haciendo || 'Empiezo' : nocaEstado().replace(/^Parada: n/, 'N'))}</p>
+  return `${K.card('nova', 'Compay en la laptop', `<div class="caja">${n?.sola ? `<p class="viva-e"><i></i>Activo · ${esc(enTxt(n.donde))}</p>` : `<b class="rango-n">${!conectado() ? 'Sin conexión' : n?.ocupada ? 'Trabajando' : 'Parado'}</b>`}<p class="sub">${esc(n?.sola ? n.haciendo || 'Empiezo' : nocaEstado().replace(/^Parada: n/, 'N'))}</p>
   ${n?.sola ? '<button class="btn mt" data-ctl="nparar">Parar</button>' : `<div class="chips sel" role="group" aria-label="En qué trabaja">${SITIOS.map((k) => `<button data-ctl="nelige:${k}" aria-pressed="${elige.includes(k)}">${DONDE[k]}</button>`).join('')}</div><button class="btn mt" data-ctl="ncomenzar">Comenzar</button>`}</div>
   <p class="nota-p">Pide los datos y contesta lo corriente sola. Te avisa para el precio, los días de visita, cerrar un trabajo y lo serio.</p>`)}
 
-  ${K.card('trabajos', 'Grupo Logística', `<div class="f alr"><span class="t"><b>Avisar solo</b><span>Trabajo nuevo, cancelado, 1 día, 2 h y 30 min antes</span></span><button class="intr" role="switch" aria-checked="${!!g?.activo}" aria-label="Avisar solo al grupo Logística" data-ctl="ngrupo"><i></i></button></div>${P.map((x) => `<div class="caja"><b>${esc(x.titulo)}</b><p class="sub pre">${esc(x.texto)}</p><button class="b2 mt" data-ctl="nenvia:${esc(x.clave)}">Enviar al grupo ahora</button></div>`).join('')}${P.length ? '' : K.vacio(g ? (g.error ? 'No he podido leer los trabajos.' : 'No hay ningún aviso que mandar ahora.') : 'Saldrá cuando NOCA esté encendida.')}${u ? `<p class="nota-p">Último: ${esc(u.titulo)}, ${diaDe(u.cuando) === hoy() ? 'hoy' : fechaDM(diaDe(u.cuando))} a las ${hhmm(u.cuando)}. ${u.ok ? 'Enviado.' : esc(u.motivo)}</p>` : ''}`)}`;
+  ${K.card('trabajos', 'Grupo Logística', `<div class="f alr"><span class="t"><b>Avisar solo</b><span>Trabajo nuevo, cancelado, 1 día, 2 h y 30 min antes</span></span><button class="intr" role="switch" aria-checked="${!!g?.activo}" aria-label="Avisar solo al grupo Logística" data-ctl="ngrupo"><i></i></button></div>${P.map((x) => `<div class="caja"><b>${esc(x.titulo)}</b><p class="sub pre">${esc(x.texto)}</p><button class="b2 mt" data-ctl="nenvia:${esc(x.clave)}">Enviar al grupo ahora</button></div>`).join('')}${P.length ? '' : K.vacio(g ? (g.error ? 'No he podido leer los trabajos.' : 'No hay ningún aviso que mandar ahora.') : 'Saldrá cuando Compay esté encendido.')}${u ? `<p class="nota-p">Último: ${esc(u.titulo)}, ${diaDe(u.cuando) === hoy() ? 'hoy' : fechaDM(diaDe(u.cuando))} a las ${hhmm(u.cuando)}. ${u.ok ? 'Enviado.' : esc(u.motivo)}</p>` : ''}`)}`;
 }
 
 // ---------- piezas ----------
@@ -117,10 +121,9 @@ export function vControl() {
   return `${pestNoca('control')}
   ${controls({p,alarm:p?cuando(p)+(a?.nombre?' · '+esc(a.nombre):''):'Sin alarma',m,playing:!!s,sounds:sonidos(),times:TIEMPOS,online:conectado(),n:nc(),selected:elige,mode:pc().vista,rest:d})}
   ${d?'<button class="btn" data-per="despertar">Me desperté</button>':''}
-  <details id="nxAlarms"><summary>Alarmas</summary>
-  ${K.card('bell', 'Alarmas', L.map((x) => `<div class="f alr${x.activa ? '' : ' no'}"><button class="alr-t" data-hj="alarma:${esc(x.id)}"><b class="num">${x.hora}</b><span>${esc(x.nombre || 'Alarma')} · ${diasTxt(x.dias)}${x.salta ? ` · se salta la del ${fechaDM(diaDe(x.salta))}` : ''}</span></button><button class="intr" role="switch" aria-checked="${!!x.activa}" aria-label="Alarma de las ${x.hora}" data-ctl="act:${esc(x.id)}"><i></i></button></div>`).join('') + (L.length ? '' : K.vacio(N.pc ? 'No hay alarmas puestas.' : 'Saldrán cuando la laptop dé señal.')) + `<button class="b2 con-ico" data-hj="alarma:nueva">${K.I('plus')}<span>Programar alarma</span></button>${L.length ? `<p class="nota-p">${conectado() ? 'Guardadas en la laptop.' : 'Es lo último que se sabe de la laptop.'} Suenan aunque no haya internet, si está encendida.</p>` : ''}`)}
-  </details><details id="nxMore"><summary>Logística, anuncios y más</summary>${chipHTML()}${nocaHTML()}${activaHTML('gimnasio')}${activaHTML('guitarra')}
-  ${K.card('trabajos', 'Mi laptop', `<div class="g3">${[['abrir', 'Personal Space', 'laptop', !!pc().pantalla], ['dia', 'Modo día', 'sol', pc().vista === 'dia'], ['noche', 'Modo noche', 'luna', pc().vista === 'noche']].map(([k, t, i, on]) => `<button class="k tilec${on && conectado() ? ' si' : ''}" data-ctl="${k}">${K.I(i)}<span>${t}</span></button>`).join('')}</div>`)}
+  <div id="nxAlarms">${K.card('bell', 'Alarmas', L.map((x) => `<div class="f alr${x.activa ? '' : ' no'}"><button class="alr-t" data-hj="alarma:${esc(x.id)}"><b class="num">${x.hora}</b><span>${esc(x.nombre || 'Alarma')} · ${diasTxt(x.dias)}${x.salta ? ` · se salta la del ${fechaDM(diaDe(x.salta))}` : ''}</span></button><button class="intr" role="switch" aria-checked="${!!x.activa}" aria-label="Alarma de las ${x.hora}" data-ctl="act:${esc(x.id)}"><i></i></button></div>`).join('') + (L.length ? '' : K.vacio(N.pc ? 'No hay alarmas puestas.' : 'Saldrán cuando la laptop dé señal.')) + `<button class="b2 con-ico" data-hj="alarma:nueva">${K.I('plus')}<span>Programar alarma</span></button>${L.length ? `<p class="nota-p">${conectado() ? 'Guardadas en la laptop.' : 'Es lo último que se sabe de la laptop.'} Suenan aunque no haya internet, si está encendida.</p>` : ''}`)}
+  </div><details id="nxMore"><summary>Logística, anuncios y más</summary>${chipHTML()}${nocaHTML()}${activaHTML('gimnasio')}${activaHTML('guitarra')}
+  ${K.card('trabajos', 'Mi laptop', `<div class="g3">${[['abrir', 'Personal Space', 'laptop', !!pc().pantalla], ['dia', 'Modo activo', 'sol', pc().vista === 'dia'], ['noche', 'Modo descanso', 'luna', pc().vista === 'noche']].map(([k, t, i, on]) => `<button class="k tilec${on && conectado() ? ' si' : ''}" data-ctl="${k}">${K.I(i)}<span>${t}</span></button>`).join('')}</div>`)}
   ${activa('gimnasio') && activa('guitarra') ? '' : K.card('tarea', 'Acciones rápidas', ['gimnasio', 'guitarra'].filter((t) => !activa(t)).map((t) => `<button class="f" data-per="empezar:${t}">${K.ico(TA[t].ico)}<span class="t"><b>${TA[t].entro}</b><span>Empieza a contar ahora</span></span></button>`).join(''), K.enl('#personal', 'Ver Personal ›'))}</details>`;
 }
 
@@ -131,7 +134,7 @@ export const HOJAS_C = {
     return ['Me voy a dormir', `<div class="caja dur"><b class="num">${p ? durTxt(minutos(Date.now(), p)) : 'Sin alarma'}</b><p class="sub">${p ? `Hasta la alarma de las ${hhmm(p)}${a?.nombre ? ' · ' + esc(a.nombre) : ''}` : c ? 'Puedes dormir sin alarma o ponerla antes.' : 'La laptop no da señal: no sé qué alarma hay puesta.'}</p></div>${p ? '' : '<button class="b2" data-hj="alarma:nueva">Poner una alarma</button>'}
     <label class="c">Sonido<select id="dS"><option value="">Sin sonido</option>${sonidos().map(([k, t]) => `<option value="${esc(k)}"${elegido() === k ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <div class="dosc"><label class="c">Volumen<select id="dV">${[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].concat([5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].includes(S.volumen) ? [] : S.volumen).sort((x, y) => x - y).map((v) => `<option value="${v}"${v === S.volumen ? ' selected' : ''}>${v} %</option>`).join('')}</select></label><label class="c">Se apaga en<select id="dM">${TIEMPOS.map(([k, t]) => `<option value="${k}"${S.minutos === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
-    <label class="ck"><input type="checkbox" id="dN" checked><span>Pantalla de noche en la laptop</span></label>
+    <label class="ck"><input type="checkbox" id="dN" checked><span>Modo descanso en la laptop</span></label>
     ${g ? `<p class="sub">Mañana: ${esc(g.ev.titulo)}${g.ev.hora_ini ? ' a las ' + hora(g.ev.hora_ini) : ''}.</p>` : ''}${c ? '' : '<p class="ojo">La laptop está desconectada. Tu descanso se guarda igual, pero el sonido y la pantalla no se pondrán.</p>'}
     <button class="btn" data-ctl="noches">Buenas noches</button><button class="b2 mt" data-x>Todavía no</button>`];
   },
@@ -146,23 +149,23 @@ export function trasDespertar(salta) {
   todo = false; const p = pr(), a = p && alarmaDe(p); location.hash = '#control';
   if (pc().sonando) orden('apagar_alarma', {}, 'Apagar la alarma');
   if (salta && a) orden('alarmas', { saltar: a.id, cuando: p }, `Saltar la alarma de las ${hhmm(p)}`);
-  orden('parar_sonido', {}, 'Parar el sonido'); orden('dia', {}, 'Pantalla de día');
+  orden('parar_sonido', {}, 'Parar el sonido'); orden('dia', {}, 'Modo activo');
 }
 export async function dormir({ sonido = elegido(), volumen = S.volumen, min = S.minutos, noche = true } = {}) {
   if (sonido) S.cual = sonido; S.volumen = volumen; S.minutos = min; recuerda(); todo = false;
   const ok = await acostarse(); location.hash = '#control'; if (!ok) return { error: 'No se ha guardado el descanso.' };
-  const r = await Promise.all([sonido && orden('sonido', { cual: sonido, volumen, minutos: min }, `Poner ${nom(sonido)}`), noche && orden('noche', { callado: true }, 'Pantalla de noche')].filter(Boolean));
+  const r = await Promise.all([sonido && orden('sonido', { cual: sonido, volumen, minutos: min }, `Poner ${nom(sonido)}`), noche && orden('noche', { callado: true }, 'Modo descanso')].filter(Boolean));
   return { descanso_guardado: true, ordenador: r.map((o) => ({ que: o.titulo, estado: EST[o.estado][0], motivo: o.motivo })) };
 }
 const recuerda = () => localStorage.setItem('pc-sonido', JSON.stringify(S));
 
 async function accion(s, b) {
   const i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), a = i < 0 ? '' : s.slice(i + 1), A = pc().alarmas || [], x = A.find((y) => y.id === a), err = (t) => { const e = $('errh'); if (e) e.textContent = t; };
-  const poner = () => orden('sonido', { cual: elegido(), volumen: S.volumen, minutos: S.minutos }, `Poner ${nom(S.cual)}`);
-  const deHoja = async (d, t) => { b.disabled = true; const o = await orden('alarmas', d, t); b.disabled = false; if (o.estado === 'hecha') { if (document.contains(b)) K.cierra(); K.X.toast('Guardado en la laptop'); } else err('No ha llegado a la laptop. Los cambios siguen aquí: vuelve a intentarlo.'); };
+  const poner = () => { const d = { cual: elegido(), volumen: S.volumen, minutos: S.minutos }, fin = d.minutos ? Date.now() + d.minutos * 60000 : null; return alMomento((e) => ({ ...e, sonido: { ...d, suena: true, fin } }), () => orden('sonido', d, `Poner ${nom(d.cual)}`)); };
+  const deHoja = async (d, t) => { b.disabled = true; const o = await orden('alarmas', d, t); b.disabled = false; if (o.estado === 'hecha') { if (document.contains(b)) K.cierra(); } else err('No ha llegado a la laptop. Los cambios siguen aquí: vuelve a intentarlo.'); };
   const caja = () => { const j = a.indexOf('|'), id = j < 0 ? a : a.slice(0, j), p = preguntas().find((y) => y.id === id); return { p, d: p && deciDe(p), v: j < 0 ? '' : a.slice(j + 1) }; };
   const repinta = (p) => { const e = document.querySelector(`[data-decide="${p.id}"]`); if (e) e.outerHTML = decideHTML(p); };
-  const decide = async (p, d, datos, titulo) => { d.error = ''; d.hecho = true; repinta(p); const o = await nocaPc({ que: 'decide', id: p.id, ...datos }, titulo); if (o.estado === 'fallida') { d.hecho = false; d.error = 'No ha llegado: ' + (o.motivo || 'vuelve a intentarlo'); } pinta(); K.X.repintaChat?.(); if (o.estado !== 'fallida') K.X.toast(datos.si ? 'NOCA sigue con ' + p.cliente : 'Se lo dejas a mano: ' + p.cliente); };
+  const decide = async (p, d, datos, titulo) => { d.error = ''; d.hecho = true; repinta(p); const o = await nocaPc({ que: 'decide', id: p.id, ...datos }, titulo); if (o.estado === 'fallida') { d.hecho = false; d.error = 'No ha llegado: ' + (o.motivo || 'vuelve a intentarlo'); } pinta(); K.X.repintaChat?.(); if (o.estado !== 'fallida') K.X.toast(datos.si ? 'Compay sigue con ' + p.cliente : 'Se lo dejas a mano: ' + p.cliente); };
   const F = {
     dpre: () => { const { p, d, v } = caja(); if (!p) return; d.alto = +v; if (d.bajo === '' || +d.bajo > +v) d.bajo = +v; repinta(p); },
     ddia: () => { const { p, d, v } = caja(); if (!p) return; d.dia = v; d.error = ''; repinta(p); },
@@ -177,20 +180,20 @@ async function accion(s, b) {
       return decide(p, d, { si: true }, `Cerrar el trabajo de ${p.cliente}`);
     },
     nelige: () => { const q = SITIOS.filter((x) => (x === a ? !elige.includes(x) : elige.includes(x))); if (!q.length) return K.X.toast('Deja marcado al menos uno.'); elige = q; localStorage.setItem('noca-donde', JSON.stringify(q)); K.pintar(); },
-    ncomenzar: () => confirm('¿Iniciar NOCA en '+enTxt(elige.join('+'))+'? Puede responder automáticamente.') && desdeWidget('comenzar'), nparar: () => nocaPc({ que: 'parar' }, 'Parar NOCA'),
+    ncomenzar: () => { const donde = elige.join('+'); return alMomento((e) => ({ ...e, noca: { ...e.noca, sola: true, donde } }), () => desdeWidget('comenzar')); }, nparar: () => alMomento((e) => ({ ...e, noca: { ...e.noca, sola: false } }), () => nocaPc({ que: 'parar' }, 'Parar Compay')),
     nllegado: () => { location.hash = '#hablar'; LAP.pedir?.(QUE_HA_LLEGADO('todo'), '¿Qué ha llegado?'); }, nprecios: () => { location.hash = '#hablar'; LAP.pedir?.('', 'Precios y visitas de esta semana', 'precios'); },
     nsi: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: true }, 'Enviar el mensaje'); }, nno: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: false }, 'No enviar el mensaje'); },
-    ngrupo: () => { const si = b.getAttribute('aria-checked') !== 'true'; return nocaPc({ que: 'grupo', activo: si }, si ? 'Avisar solo al grupo' : 'Dejar de avisar al grupo'); },
+    ngrupo: () => { const si = b.getAttribute('aria-checked') !== 'true'; return alMomento((e) => ({ ...e, noca: { ...e.noca, grupo: { ...e.noca?.grupo, activo: si } } }), () => nocaPc({ que: 'grupo', activo: si }, si ? 'Avisar solo al grupo' : 'Dejar de avisar al grupo')); },
     nenvia: () => { b.disabled = true; return nocaPc({ que: 'grupo_envia', clave: a }, 'Enviar al grupo Logística'); },
     comprobar: () => orden('comprobar', {}, 'Comprobar la conexión'), otra: () => { const o = O[+a]; if (o) { O.splice(+a, 1); orden(o.accion, o.datos, o.titulo); } },
-    todo: () => { todo = true; K.pintar(); }, poner, parar: () => orden('parar_sonido', {}, 'Parar el sonido'),
+    todo: () => { todo = true; K.pintar(); }, poner, parar: () => alMomento((e) => ({ ...e, sonido: null }), () => orden('parar_sonido', {}, 'Parar el sonido')),
     cual: () => { const s = suena(); S.cual = a; if (s) { S.volumen = s.volumen; S.minutos = s.minutos; } recuerda(); if (s) poner(); else K.pintar(); },
     min: () => { const s = suena(); S.minutos = +a; recuerda(); if (s) orden('sonido', { cual: s.cual, volumen: s.volumen, minutos: S.minutos }, `${nom(s.cual)}: ${tTxt(S.minutos).toLowerCase()}`); else K.pintar(); },
-    abrir: () => orden('abrir', {}, 'Mostrar Personal Space'), dia: () => orden('dia', {}, 'Pantalla de día'), noche: () => orden('noche', {}, 'Pantalla de noche'),
+    abrir: () => orden('abrir', {}, 'Mostrar Personal Space'), dia: () => alMomento((e) => ({ ...e, vista: 'dia', pantalla: true, sonido: null }), () => orden('dia', {}, 'Modo activo')), noche: () => alMomento((e) => ({ ...e, vista: 'noche', pantalla: true }), () => orden('noche', {}, 'Modo descanso')),
     despierto: () => { if (descanso()) K.hoja('levantar'); else orden('apagar_alarma', {}, 'Apagar la alarma').then((o) => o.estado === 'fallida' && K.X.toast('No he podido apagarla. Apágala en la laptop.', true)); },
     posponer: () => orden('posponer_alarma', { minutos: 10 }, '10 minutos más'),
     noches: () => { const v = { sonido: $('dS').value, volumen: +$('dV').value, min: +$('dM').value, noche: $('dN').checked }; K.cierra(); dormir(v); },
-    act: () => x && orden('alarmas', { poner: { ...x, activa: !x.activa } }, `${x.activa ? 'Quitar' : 'Poner'} la alarma de las ${x.hora}`),
+    act: () => x && alMomento((e) => ({ ...e, alarmas: (e.alarmas || []).map((y) => (y.id === a ? { ...y, activa: !x.activa } : y)) }), () => orden('alarmas', { poner: { ...x, activa: !x.activa } }, `${x.activa ? 'Quitar' : 'Poner'} la alarma de las ${x.hora}`)),
     diaA: () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'),
     guardaA: () => { const h = $('aH').value, dias = [...$('aD').children].filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => +e.dataset.n); if (!/^\d\d:\d\d/.test(h)) return err('Pon la hora.'); if (A.some((y) => y.id !== a && y.hora === h.slice(0, 5) && String(y.dias) === String(dias))) return err('Ya tienes una alarma igual.'); return deHoja({ poner: { id: a || crypto.randomUUID(), hora: h.slice(0, 5), dias, nombre: $('aN').value.trim(), activa: true } }, `Alarma de las ${h.slice(0, 5)}`); },
     saltaA: () => deHoja({ saltar: a, cuando: pr() }, 'Saltar la próxima'),
@@ -198,7 +201,7 @@ async function accion(s, b) {
   };
   return F[k]?.();
 }
-// Lo que puede pedir NOCA hablando: la misma lista cerrada
+// Lo que puede pedir Compay hablando: la misma lista cerrada
 export async function desdeNoca({ accion: q, sonido, volumen, minutos: min, hora: h, dias, nombre, alarma, enlace }) {
   if (q === 'poner_video') { const o = await orden('sonido', { cual: 'youtube', enlace: String(enlace || ''), ...(volumen > 0 ? { volumen: Math.min(100, Math.round(volumen)) } : {}), ...(min >= 0 ? { minutos: Math.min(1440, Math.round(min)) } : {}) }, 'Vídeo de fondo'); return { estado: EST[o.estado][0], motivo: o.motivo || undefined }; }
   if (q === 'guardar_sonido' || q === 'borrar_sonido') { const si = q === 'guardar_sonido', o = await orden('sonido', si ? { guardar: { nombre: String(nombre || sonido || ''), enlace: String(enlace || '') } } : { borrar: String(sonido || nombre || '-') }, `${si ? 'Guardar' : 'Quitar'} el sonido ${nombre || sonido || ''}`); return { estado: EST[o.estado][0], motivo: o.motivo || undefined }; }
@@ -217,7 +220,7 @@ export async function desdeNoca({ accion: q, sonido, volumen, minutos: min, hora
   if (q === 'poner_alarma' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(h || '')) return { error: 'Dime la hora de la alarma.' };
   if (q === 'poner_sonido') { S = { cual: c || elegido(), volumen: v, minutos: Number.isFinite(min) ? min : S.minutos }; recuerda(); }
   if (q === 'volumen') { S.volumen = v; recuerda(); }
-  const M = { poner_sonido: () => ['sonido', { ...S }, `Poner ${nom(S.cual)}`], parar_sonido: () => ['parar_sonido', {}, 'Parar el sonido'], volumen: () => ['volumen', { volumen: v }, `Volumen al ${v} %`], modo_noche: () => ['noche', {}, 'Pantalla de noche'], modo_dia: () => ['dia', {}, 'Pantalla de día'], abrir_personal_space: () => ['abrir', {}, 'Mostrar Personal Space'], poner_alarma: () => ['alarmas', { poner: { id: crypto.randomUUID(), hora: h, dias: (dias || []).filter((x) => x > 0 && x < 8), nombre: String(nombre || '').slice(0, 40), activa: true } }, `Alarma de las ${h}`], apagar_alarma: () => ['apagar_alarma', {}, 'Apagar la alarma'], comprobar: () => ['comprobar', {}, 'Comprobar la conexión'] }[q];
+  const M = { poner_sonido: () => ['sonido', { ...S }, `Poner ${nom(S.cual)}`], parar_sonido: () => ['parar_sonido', {}, 'Parar el sonido'], volumen: () => ['volumen', { volumen: v }, `Volumen al ${v} %`], modo_noche: () => ['noche', {}, 'Modo descanso'], modo_dia: () => ['dia', {}, 'Modo activo'], abrir_personal_space: () => ['abrir', {}, 'Mostrar Personal Space'], poner_alarma: () => ['alarmas', { poner: { id: crypto.randomUUID(), hora: h, dias: (dias || []).filter((x) => x > 0 && x < 8), nombre: String(nombre || '').slice(0, 40), activa: true } }, `Alarma de las ${h}`], apagar_alarma: () => ['apagar_alarma', {}, 'Apagar la alarma'], comprobar: () => ['comprobar', {}, 'Comprobar la conexión'] }[q];
   if (!M) return { error: 'Eso no lo puedo hacer en el ordenador.' };
   const o = await orden(...M()); return { estado: EST[o.estado][0], motivo: o.motivo || undefined };
 }
@@ -227,16 +230,15 @@ export function iniciarControl(k) {
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-nx]'); if(!b)return;
     const key=b.dataset.nx;
-    if(key==='alarms'){const panel=$('nxAlarms');panel.open=true;panel.scrollIntoView({block:'center'});return}
+    if(key==='alarms'){$('nxAlarms').scrollIntoView({block:'center',behavior:'smooth'});return}
     if(key==='switch'){
       const channel=b.dataset.channel,n=nc();
       if(!n?.sola)return accion('nelige:'+channel,b);
       const old=n.donde==='todo'?SITIOS:n.donde.split('+');
       const next=SITIOS.filter(x=>x===channel?!old.includes(x):old.includes(x));
-      if(!next.length)return desdeWidget('parar');
-      if(!confirm('Reiniciar las revisiones en '+enTxt(next.join('+'))+'?'))return;
+      if(!next.length)return accion('nparar',b);
       elige=next;localStorage.setItem('noca-donde',JSON.stringify(next));
-      return desdeWidget('comenzar');
+      return accion('ncomenzar',b);
     }
     navAction(key,b);K.pintar();if(key==='search')$('nxSearch')?.focus()
   });

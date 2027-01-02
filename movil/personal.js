@@ -125,7 +125,7 @@ export async function empezar(t) {
   const x = { id: crypto.randomUUID(), tipo: t, inicio: new Date().toISOString(), fin: null, nota: null, datos: {} };
   return { ok: await guarda('cos_actividades', x, t === 'gimnasio' ? 'Apuntado. ¡A entrenar!' : 'Apuntado. ¡A practicar!') };
 }
-// Lo usan los botones y NOCA. hace = minutos desde que terminó de verdad.
+// Lo usan los botones y Compay. hace = minutos desde que terminó de verdad.
 export async function terminar(t, hace = 0, nota = '') {
   const x = activa(t); if (!x) return { error: 'No hay nada en marcha.' };
   const fin = new Date(Date.now() - hace * 60000).toISOString(); if (minutos(x.inicio, fin) < 1) return { error: 'Tiene que durar al menos un minuto.' };

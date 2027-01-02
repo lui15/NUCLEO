@@ -55,7 +55,7 @@ final class AuroraPintor {
     final String cuenta, falta, ingresos, gastos, balance, proximo;
     final int avisos, pendientes, hoy, propuestas;
     final Integer solicitudes, webbyClics, realizados;
-    // Mediano (27-12-2026): lo que espera NOCA, lo facturado y «faltan tantos de tantos»
+    // Mediano (27-12-2026): lo que espera Compay, lo facturado y «faltan tantos de tantos»
     final double facturado, uber;
     final String gastado, pagarN, pagarDe, cobrarN, cobrarDe, nocaTitulo, nocaDetalle, nocaEstado;
     final int nocaN;
@@ -140,8 +140,8 @@ final class AuroraPintor {
         cobrarDe = cb == null ? "" : " de " + cb.optInt("de");
         nocaN = nc == null || muestra ? 0 : nc.optInt("n");
         String tipo = nc == null || nc.isNull("tipo") ? "" : nc.optString("tipo");
-        nocaTitulo = "precio".equals(tipo) ? "NOCA: confirma un precio" : "visita".equals(tipo) ? "NOCA: elige día de visita"
-                : "cierre".equals(tipo) ? "NOCA: ¿cierro el trabajo?" : "duda".equals(tipo) ? "NOCA tiene una duda" : "NOCA: ¿lo envío?";
+        nocaTitulo = "precio".equals(tipo) ? "Compay: confirma un precio" : "visita".equals(tipo) ? "Compay: elige día de visita"
+                : "cierre".equals(tipo) ? "Compay: ¿cierro el trabajo?" : "duda".equals(tipo) ? "Compay tiene una duda" : "Compay: ¿lo envío?";
         String cli = nc == null || nc.isNull("cliente") ? "" : nc.optString("cliente").trim(), rt = nc == null || nc.isNull("ruta") ? "" : nc.optString("ruta").trim();
         nocaDetalle = cli + (cli.isEmpty() || rt.isEmpty() ? "" : " · ") + rt;
         nocaCon = nc != null && nc.optBoolean("conectada");
@@ -178,7 +178,7 @@ final class AuroraPintor {
         return bmp;
     }
 
-    /** Mediano: aviso de NOCA (o el próximo trabajo), los dos rangos y cuatro cuentas. Reparto: 10 / 42 / 7 / 66 / 7 / 44 / 10 = 186 (igual que widget_mediano.xml). */
+    /** Mediano: aviso de Compay (o el próximo trabajo), los dos rangos y cuatro cuentas. Reparto: 10 / 42 / 7 / 66 / 7 / 44 / 10 = 186 (igual que widget_mediano.xml). */
     Bitmap mediano() {
         fondo();
         // e = dp a la escala del widget: el diseño está hecho a 360 × 186
@@ -204,7 +204,7 @@ final class AuroraPintor {
         return bmp;
     }
 
-    /** Verde si NOCA necesita a Luis; si no, el próximo trabajo y cómo está NOCA. */
+    /** Verde si Compay necesita a Luis; si no, el próximo trabajo y cómo está Compay. */
     private void aviso(RectF r, float e) {
         boolean pide = nocaN > 0;
         tarjeta(r, pide ? LIMA : TARJETA, 18 * u);
@@ -360,7 +360,7 @@ final class AuroraPintor {
         c.drawRoundRect(r, rad, rad, p);
     }
 
-    /** Logo y nombre a la izquierda; propuestas, avisos y NOCA a la derecha. */
+    /** Logo y nombre a la izquierda; propuestas, avisos y Compay a la derecha. */
     private void cabecera(RectF r, boolean ancha) {
         float h = r.height(), cy = r.centerY(), lg = Math.min(32 * u, h);
         RectF l = new RectF(r.left, cy - lg / 2, r.left + lg, cy + lg / 2);
@@ -479,12 +479,12 @@ final class AuroraPintor {
     private void botonNova(RectF r) {
         tarjeta(r, LIMA, r.height() / 2);
         Paint t = texto(Math.min(14, r.height() / u * .44f), TINTA, 2);
-        float oh = r.height() * .48f, ow = oh * 1.15f, w = ow + 9 * u + t.measureText("NOCA"), x = r.centerX() - w / 2;
+        float oh = r.height() * .48f, ow = oh * 1.15f, w = ow + 9 * u + t.measureText("Compay"), x = r.centerX() - w / 2;
         onda(x + ow / 2, r.centerY(), oh, TINTA);
-        dibujarCentro("NOCA", x + ow + 9 * u, r.centerY(), t);
+        dibujarCentro("Compay", x + ow + 9 * u, r.centerY(), t);
     }
 
-    /** Las cinco barras de voz de NOCA. */
+    /** Las cinco barras de voz de Compay. */
     private void onda(float cx, float cy, float h, int color) {
         float[] k = { .45f, 1f, .65f, .9f, .4f };
         float an = h * .14f, paso = h * .25f;

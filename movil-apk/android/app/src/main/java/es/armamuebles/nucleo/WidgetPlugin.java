@@ -26,7 +26,7 @@ public class WidgetPlugin extends Plugin {
         return voz;
     }
 
-    // Hablar con NOCA: oído y voz del propio móvil
+    // Hablar con Compay: oído y voz del propio móvil
     @PluginMethod public void vozEscuchar(PluginCall call) { voz().escuchar(); call.resolve(); }
     @PluginMethod public void vozPararEscuchar(PluginCall call) { voz().pararEscuchar(); call.resolve(); }
     @PluginMethod public void vozDecir(PluginCall call) { voz().decir(call.getString("texto", ""), call.getDouble("ritmo", 1.0)); call.resolve(); }
@@ -75,6 +75,20 @@ public class WidgetPlugin extends Plugin {
         if (token == null || token.isEmpty()) ed.remove("token");
         else ed.putString("token", token);
         ed.apply();
+        call.resolve();
+    }
+
+    /** Lo que Luis ya ha leído dentro de la app deja de estar arriba y de contar en el icono. */
+    @PluginMethod
+    public void avisosLeidos(PluginCall call) {
+        com.getcapacitor.JSArray ids = call.getArray("ids");
+        androidx.core.app.NotificationManagerCompat nm = androidx.core.app.NotificationManagerCompat.from(getContext());
+        if (ids != null) for (int i = 0; i < ids.length(); i++) {
+            String id = ids.optString(i, "");
+            if (id.isEmpty()) continue;
+            nm.cancel(id.hashCode()); nm.cancel(("aviso:" + id).hashCode());
+        }
+        WidgetIcono.pintar(getContext(), 500);
         call.resolve();
     }
 

@@ -21,7 +21,7 @@ ${['whatsapp','wallapop','anuncios'].filter(k=>k!=='anuncios'||where.includes(k)
 <div class="sounds">${sounds.map(([k,t])=>`<button data-ctl="cual:${esc(k)}" aria-pressed="${m.cual===k}">${I(({lago:'lake',mar:'sea',bosque:'tree',lluvia:'rain',fuego:'fire',viento:'wind',zinc:'wave',handpan:'sun'})[k]||'note')}${esc(t)}</button>`).join('')}</div>
 <label class="line duration">Duración<select id="nxMin">${times.map(([v,t])=>`<option value="${v}" ${v===m.minutos?'selected':''}>${t}</option>`).join('')}</select></label>
 ${rest?'':'<button class="wide green" data-hj="dormir">'+I('moon')+'Descansar</button>'}</section>
-<div class="nx modes"><nav>${['dia','noche'].map((k,i)=>`<button data-ctl="${k}" aria-pressed="${online&&mode===k}">${I(i?'moon':'sun')}Modo ${i?'noche':'día'}</button>`).join('')}</nav></div>`;
+<div class="nx modes"><nav>${['dia','noche'].map((k,i)=>`<button data-ctl="${k}" aria-pressed="${online&&mode===k}">${I(i?'moon':'sun')}Modo ${i?'descanso':'activo'}</button>`).join('')}</nav></div>`;
 }
 export const chatHead=`<div class="nx line assistant"><img width="44" height="44" src="agente.png" alt=""><button data-manus aria-label="Abrir conversación con Manus">Manus ↗</button><button class="push" data-history aria-label="Historial de esta sesión">${I('follow')}</button><button data-act="nueva" aria-label="Nuevo chat">${I('edit')}</button></div>`;
 export const hello=`<div class="nx hello"><button data-a="vivo" aria-label="Hablar en directo"><img src="agente.png" alt=""><i>${I("wave")}</i></button><strong>Hola, Luis</strong><small>Toca para hablar o escribe abajo.</small></div>`;
@@ -45,7 +45,7 @@ function group(title,rows){
  return !rows.length?'':`<h3>${title}</h3>`+rows.map(r=>{
  const x=r.replies[0],p=r.asks[0],wp=r.channel.toLowerCase().includes('wallapop'),tag=p?({precio:'Precio',visita:'Horario',cierre:'Cierre'}[p.tipo]||'Revisar'):['Confirmado','Presupuesto','Seguimiento','Cancelado'][r.status]||'Respondido';
  return `<button class="line client" data-nx="open" data-key="${esc(r.key)}" aria-expanded="${opened===r.key}"><i>${esc(r.name.split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())}<i aria-label="${esc(r.channel)}" class="${wp?'wp':'wa'}">${I(wp?'wp':'wa')}</i></i><span>${esc(r.name)}<small>${esc(p?.resumen||p?.texto||x?.dice||x?.texto||'')}</small></span><aside><small>${x?hhmm(x.t):''}</small><em class="c${p?2:r.status}">${tag}</em></aside></button>`+
- (opened===r.key?`<div class="detail"><small>${esc(r.channel)}</small>${r.replies.slice().reverse().map(v=>`<p>${esc(v.dice||'')}</p><p>NOCA · ${esc(v.texto)}</p>`).join('')}${r.asks.map(decision).join('')}</div>`:'')
+ (opened===r.key?`<div class="detail"><small>${esc(r.channel)}</small>${r.replies.slice().reverse().map(v=>`<p>${esc(v.dice||'')}</p><p>Compay · ${esc(v.texto)}</p>`).join('')}${r.asks.map(decision).join('')}</div>`:'')
  }).join('');
 }
 return `<section class="nx box inbox"><div class="line"><strong>Mensajes</strong><input aria-label="Mes" type="month" max="${now}" value="${month}" id="nxMonth"><button data-nx="search" aria-label="Buscar">${I('search')}</button></div>
@@ -53,9 +53,9 @@ ${showSearch?`<input id="nxSearch" type="search" aria-label="Buscar conversació
 <div class="stats">${labels.map((t,i)=>`<button class="c${i}" data-nx="${i}" aria-pressed="${filter===i}"><span>${I(['check','send','follow','x'][i])}${all.filter(r=>r.status===i).length}</span>${t}</button>`).join('')}</div>
 <nav><button data-nx="-1" aria-pressed="${filter===-1}">Todos · ${live.length}</button><button data-nx="4" aria-pressed="${filter===4}">${I('bell')}Pendientes · ${pending.length}</button></nav>
 ${group('Necesitan tu decisión',list.filter(r=>r.asks.length))}${group('Resto de conversaciones',list.filter(r=>!r.asks.length))}
-${list.length?'':'<p>'+(n?'Sin resultados en esta vista.':'Sin conexión con NOCA.')+'</p>'}
-<small>Solo respuestas recientes y decisiones disponibles. Los contadores incluyen los estados que comunica NOCA.</small>
-<div class="line foot"><button data-nx="3">Archivados · ${all.filter(r=>r.status===3).length}</button><button class="green push" data-ctl="nllegado" aria-label="Pedir a NOCA que revise mensajes">${I('plus')}</button></div></section>`;
+${list.length?'':'<p>'+(n?'Sin resultados en esta vista.':'Sin conexión con Compay.')+'</p>'}
+<small>Solo respuestas recientes y decisiones disponibles. Los contadores incluyen los estados que comunica Compay.</small>
+<div class="line foot"><button data-nx="3">Archivados · ${all.filter(r=>r.status===3).length}</button><button class="green push" data-ctl="nllegado" aria-label="Pedir a Compay que revise mensajes">${I('plus')}</button></div></section>`;
 }
 export function navAction(key,b){
  if(key==='search'){showSearch=!showSearch;search=''}

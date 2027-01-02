@@ -491,3 +491,13 @@ html.midnight #pie nav .gl{top:0;right:4px}
 html.midnight #app .uber-btn,html.midnight .uber-dialog .uber-btn{display:grid;place-items:center;align-content:center;text-align:center;padding:11px 8px;line-height:1.2}
 html.midnight #app .uber-btn.principal,html.midnight .uber-dialog .uber-btn.principal{background:var(--m-naranja);color:#14171a!important}
 html.midnight #app .uber-btn.secundario,html.midnight .uber-dialog .uber-btn.secundario{color:var(--tx)!important}
+
+/* Uber: el nivel lo primero (Luis, 2-1-2027) */
+.u-nivel{border-radius:28px;padding:18px 18px 16px;text-align:center;min-width:0;background:radial-gradient(120% 62% at 50% 22%,color-mix(in srgb,var(--ro) 55%,#1c2023),#1c2023 75%);border:1px solid color-mix(in srgb,var(--rc) 32%,#1c2023)}
+.u-cab{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut);font-weight:600}.u-cab b{color:var(--rc);font-size:16px}
+.u-med{display:grid;place-items:center;margin:8px 0 6px}.midnight .u-med .ins{width:124px;height:124px;background:none}.midnight .u-med .ins svg{width:116px;height:116px}
+.u-nom{display:block;font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.03em;text-transform:uppercase;color:var(--rc)}
+.uber-screen .u-fal{margin:8px 0 14px;font-size:16px;color:var(--tx)}.u-bar{height:12px;border-radius:12px;background:#0006;overflow:hidden}.u-bar i{display:block;height:100%;border-radius:12px;background:var(--rc)}
+.u-ext{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:8px;font-size:13px;color:var(--mut)}.u-ext b{font-size:19px;color:var(--tx)}.u-ext b:only-child{margin:auto}
+.u-pas{list-style:none;margin:16px 0 0;padding:14px 0 0;border-top:1px solid #ffffff14;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.u-pas li{display:grid;justify-items:center;gap:2px;opacity:.6}.u-pas li.ya{opacity:1}
+.midnight .u-pas .ins{width:42px;height:42px;background:none}.midnight .u-pas .ins svg{width:36px;height:36px}.u-pas b{font-size:13px}.u-pas small{font-size:12px;color:var(--mut)}

@@ -107,12 +107,12 @@ export async function cargarPc() {
 }
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function ordenPc(accion, datos, di) {
-  const id = crypto.randomUUID(), T = () => sb.from('cos_pc_ordenes'), t0 = Date.now(); let recibida = false; // a NOCA se le espera más: tiene que mirar la pantalla
+  const id = crypto.randomUUID(), T = () => sb.from('cos_pc_ordenes'), t0 = Date.now(); let recibida = false; // a Compay se le espera más: tiene que mirar la pantalla
   const { error } = await T().insert({ id, accion, datos }); if (error) return di('fallida', sinRed(error) ? 'no hay internet en el móvil, no se ha enviado' : error.message);
   di('enviada'); const fin = async (e, m, r) => { if (r) T().update({ respuesta: null }).eq('id', id).then(() => {}, () => {}); await cargarPc().catch(() => {}); di(e, m, r); };
   const mira = async () => { const { data } = await T().select('estado,motivo,respuesta').eq('id', id).maybeSingle(); return data; };
   while (Date.now() - t0 < (accion === 'noca' && recibida ? 13 * 60000 : 61000)) {
-    await espera(Date.now() - t0 < 10000 ? 700 : 1500); const o = await mira().catch(() => null); if (!o) continue;
+    await espera(Date.now() - t0 < 4000 ? 350 : Date.now() - t0 < 10000 ? 700 : 1500); const o = await mira().catch(() => null); if (!o) continue;
     if (o.estado === 'recibida') { recibida = true; di('recibida'); } else if (o.estado !== 'pendiente') return fin(o.estado === 'hecha' ? 'hecha' : 'fallida', o.motivo || '', o.respuesta);
   }
   // un minuto sin respuesta: se cancela para que no se haga después

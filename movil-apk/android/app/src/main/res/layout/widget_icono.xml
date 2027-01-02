@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El icono de Tramo con el número en verde (Luis, 2-1-2027) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_icono" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:contentDescription="Tramo">
+    <FrameLayout android:layout_width="70dp" android:layout_height="66dp">
+        <ImageView android:layout_width="58dp" android:layout_height="58dp" android:layout_gravity="bottom|center_horizontal" android:src="@mipmap/ic_launcher" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+        <TextView android:id="@+id/w_icono_n" android:layout_width="wrap_content" android:layout_height="22dp" android:minWidth="22dp" android:layout_gravity="top|end" android:background="@drawable/w_icono_globo" android:gravity="center" android:paddingStart="5dp" android:paddingEnd="5dp" android:text="3" android:textColor="#FF06210F" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+    </FrameLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="TRAMO" android:textColor="#FFFFFFFF" android:textSize="12sp" android:shadowColor="#80000000" android:shadowRadius="3" android:shadowDy="1" android:maxLines="1"/>
+</LinearLayout>

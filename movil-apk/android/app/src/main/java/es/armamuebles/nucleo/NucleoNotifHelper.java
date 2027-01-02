@@ -50,6 +50,7 @@ final class NucleoNotifHelper {
         );
         ch.setDescription("Avisos de agentes, solicitudes web y trabajos");
         ch.enableVibration(true);
+        ch.setShowBadge(true);
         nm.createNotificationChannel(ch);
     }
 

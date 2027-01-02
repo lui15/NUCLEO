@@ -43,6 +43,8 @@ public class NucleoFcm extends FirebaseMessagingService {
         String titulo = val(d, "titulo", m.getNotification() != null ? m.getNotification().getTitle() : "Núcleo");
         String cuerpo = val(d, "cuerpo", m.getNotification() != null ? m.getNotification().getBody() : "");
         String id = val(d, "notification_id", String.valueOf(System.currentTimeMillis()));
+        // Sin permiso no se da por enseñado: si Luis lo activa luego, el respaldo lo recupera
+        if (!NucleoNotifHelper.tienePermiso(this)) return;
         if (!NucleoNotifHelper.marcarVisto(this, "notif:" + id)) return; // ya se enseñó (por el aviso de respaldo)
         mostrar(this, id, titulo, cuerpo, d);
     }
@@ -91,6 +93,7 @@ public class NucleoFcm extends FirebaseMessagingService {
             if ("n_agente_decision".equals(x[0])) ch.setVibrationPattern(new long[]{0,180,120,240});
             ch.enableVibration(true);
             ch.enableLights(true);
+            ch.setShowBadge(true); // cuenta en el número del icono
             nm.createNotificationChannel(ch);
         }
     }
@@ -164,6 +167,8 @@ public class NucleoFcm extends FirebaseMessagingService {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setAutoCancel(true)
+                .setNumber(1)
+                .setDeleteIntent(WidgetIcono.contar(ctx))
                 .setContentIntent(abrir(ctx, nid, ruta));
         String tel = val(d, "tel", "").replaceAll("[^0-9+]", "");
         if (!tel.isEmpty()) {
@@ -183,6 +188,7 @@ public class NucleoFcm extends FirebaseMessagingService {
         b.addAction(0, abrirTexto, abrir(ctx, nid + 3, ruta));
         try {
             NotificationManagerCompat.from(ctx).notify(nid, b.build());
+            WidgetIcono.pintar(ctx, 1500);
         } catch (SecurityException ignored) {
         }
     }

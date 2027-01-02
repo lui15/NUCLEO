@@ -75,6 +75,12 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_micro_info" />
         </receiver>
+        <receiver android:name=".WidgetIcono" android:exported="false" android:label="@string/w_icono">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_icono_info" />
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

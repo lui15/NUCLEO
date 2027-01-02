@@ -1,4 +1,4 @@
-import {renderUber, iniciarUber, resumenUberInicio, valorRangoUber} from './uber.js';
+import {renderUber, iniciarUber, resumenUberInicio, valorRangoUber,mesUber} from './uber.js?v=2';
 import {solicitudDatos,solicitudMensaje,solicitudCanales} from '../comun/solicitud-contacto.js';
 import {editarCasa, tarjetaCasa} from "../comun/vivienda.js";
 import {guardarCasa} from "./datos.js";
@@ -9,7 +9,7 @@ import { calcTopes, topesHTML, pendienteEquipo, furgonetaDe } from '../comun/top
 import { finanzasHTML, historialHTML, iniciarHistorial, guardarCierre } from './historial.js?v=20';
 import { RANGOS, rangoDe, insignia } from './rangos.js?v=2';
 import { iniciarPersonal, vPersonal, vArea, vSueno, vPeso, HOJAS, alAbrir } from './personal.js?v=1';
-import { iniciarControl, vControl, vMensajes, HOJAS_C, despertarExtra, trasDespertar } from './control.js?v=9';
+import { iniciarControl, vControl, vMensajes, HOJAS_C, despertarExtra, trasDespertar } from './control.js?v=11';
 import { avisosTrabajo, telefonoWhatsApp } from '../comun/confirmar-trabajo.js?v=1';
 
 const P={inversiones:'M3 17l6-6 4 4 8-8M15 7h6v6',banco:'M3 9l9-5 9 5M4 9h16M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18',inicio:'M3 11 12 4l9 7v9H3zM9 20v-6h6v6',negocio:'M3 8h18v12H3zM8 8V5h8v3M3 13h18',dinero:'M3 6h18v13H3zM3 10h18M15 15h3',mas:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',atras:'M15 5l-7 7 7 7',bell:'M6 9a6 6 0 1 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4',nova:'M12 3v18M7 8v8M17 8v8M3 11v2M21 11v2',x:'M6 6l12 12M18 6L6 18',agentes:'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M17 14a6 6 0 0 1 5 6',webs:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',anuncios:'M4 10v4h3l9 5V5L7 10zM20 10v4',proyectos:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',informe:'M5 20V10M12 20V4M19 20v-7',cerebro:'M4 5h6l2 2h8v12H4z',ajustes:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4',wid:'M7 3h10v18H7zM10 7h4v4h-4z',trabajos:'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4',solicitudes:'M3 5h18v14H3zM3 7l9 7 9-7',calendario:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',equipo:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0',empresa:'M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18',meta:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',captura:'M7 3H4v4M17 3h3v4M7 21H4v-4M17 21h3v-4M8 9h8M8 13h8M8 17h4',galeria:'M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 9h.01',camara:'M3 7h4l2-3h6l2 3h4v13H3zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',visita:'M12 21s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12M12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4',evento:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 14s1 3 4 3 4-3 4-3M9 9h.01M15 9h.01',nota:'M5 4h14v16H5zM9 9h6M9 13h6',tarea:'M4 12l5 5L20 6',ahorro:'M12 3v12M7 10l5 5 5-5M4 20h16',busca:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
@@ -168,7 +168,17 @@ function vActividad() {
   if (!N.ok) return cargando();
   return `${pestanas('act', [['empresa', 'Mi empresa'], ['uber', 'Uber y Cabify']])}${E.act === 'uber' ? vUber() : vEmpresa()}`;
 }
-function vUber() { const v=valorRangoUber();return renderUber()+rangoHTML('Uber y Cabify',RANGOS.uber,v,'Facturación de jornadas registradas.')+escaleraHTML(RANGOS.uber,v); }
+function nivelUber(v) {
+  const R = rangoDe(v, RANGOS.uber), sin = v === null;
+  return `<section class="u-nivel" style="--rc:${R.r.c};--ro:${R.r.o}">
+    <div class="u-cab"><span>Tu nivel de ${mesUber()}</span>${sin ? '' : `<b class="num">${R.p} %</b>`}</div>
+    <div class="u-med">${insignia(R.r)}</div><strong class="u-nom">${R.r.n}</strong>
+    <p class="u-fal num">${sin ? 'Sin jornadas apuntadas todavía' : R.sig ? `Te faltan <b>${eur(R.falta)}</b> para ${R.sig.n}` : 'Estás en el rango más alto'}</p>
+    <div class="u-bar"><i style="width:${sin ? 0 : R.p}%"></i></div>
+    ${R.sig ? `<div class="u-ext num"><span>${eur(R.r.desde)}</span><b>${sin ? '' : eur(v)}</b><span>${eur(R.sig.desde)}</span></div>` : `<div class="u-ext num"><b>${eur(v)}</b></div>`}
+    <ol class="u-pas">${RANGOS.uber.filter((x) => x.d === 1).map((x) => `<li${x.g === R.r.g ? ' class="ya" aria-current="step"' : ''}>${insignia(x, 0)}<b style="color:${x.c}">${x.g}</b><small class="num">${x.desde ? eur(x.desde) : 'Inicio'}</small></li>`).join('')}</ol></section>`;
+}
+function vUber() { const v = valorRangoUber(); return N.error.personal ? renderUber() : renderUber(nivelUber(v)) + escaleraHTML(RANGOS.uber, v); }
 function vEmpresa() {
   const mes = mesAct(), H = hoy(), em = empresaMes(mes), obj = N.error.central ? 0 : n(N.metas[mes]?.objetivo), p = obj ? Math.round((em.ing / obj) * 100) : 0;
   const gn = N.expenses.filter((e) => e.expense_date?.startsWith(mes)).length;
@@ -262,8 +272,8 @@ const subt = () => cap(new Date().toLocaleDateString('es-ES', { weekday: 'long',
 export const PANTALLAS = { inicio: [conCierre(vInicio), 'Hola, Luis', subt], actividad: [vActividad, 'Actividad', () => mesLabel(mesAct())], dinero: [conCierre(vDinero), 'Mi dinero', () => mesLabel(E.mes)], personal: [vPersonal, 'Personal', subt], gimnasio: [vArea('gimnasio'), 'Mi gimnasio', subt], guitarra: [vArea('guitarra'), 'Mi guitarra', subt], sueno: [vSueno, 'Mi sueño', subt], peso: [vPeso, 'Mis mediciones', subt], control: [vControl, 'Mi control', () => 'Mando remoto'], prioridades: [vPrioridades, 'Prioridades', subt] };
 export const PRINCIPALES = ['inicio', 'actividad', 'dinero', 'personal'];
 export const TITULO_MENU = 'Todos tus accesos';
-const MENU = () => [['Organización', [['#calendario', 'Calendario', 'calendario'], ['#prioridades', 'Prioridades', 'prioridad'], ['#notas', 'Notas', 'nota'], ['#notas?f=rec', 'Recordatorios', 'alarma']]],
-  ['Empresa', [['#trabajos', 'Trabajos', 'trabajos'], ['#solicitudes', 'Solicitudes', 'solicitudes', nuevas()], ['#equipo', 'Equipo', 'agentes'], ['#webs', 'Webs', 'webs']]],
+const MENU = () => [['Organización', [['#notas', 'Notas', 'nota'], ['#prioridades', 'Prioridades', 'prioridad'], ['#calendario', 'Calendario', 'calendario'], ['#notas?f=rec', 'Recordatorios', 'alarma']]],
+  ['Empresa', [['#trabajos', 'Trabajos', 'trabajos'], ['#solicitudes', 'Solicitudes', 'solicitudes', X.sinVer()], ['#equipo', 'Equipo', 'agentes'], ['#webs', 'Webs', 'webs']]],
   ['Dinero', [['#banco', 'Cuentas', 'banco'], ['#dinero?ir=efectivo', 'Efectivo', 'efectivo'], ['#inversiones', 'Inversiones', 'inversiones'], ['#dinero?ir=ahorro', 'Ahorros', 'ahorro']]],
   ['Herramientas', [['#proyectos', 'Proyectos', 'cerebro'], ['#cerebro', 'Cerebro', 'libro'], ['#avisos', 'Agentes', 'robot', X.agentes().length], ['#informe', 'Informe', 'informe']]]];
 const menuHTML = () => `<p class="menu-sub">Entra directamente, sin buscar entre pantallas.</p>${MENU().map(([t, l], i) => `<h3 class="menu-g">${t}</h3><div class="menu${i ? '' : ' nar'}">${l.map(([h, n2, ic, g]) => `<a href="${h}">${I(ic)}<span>${n2}</span>${g ? `<em class="gl">${g > 99 ? '99+' : g}</em>` : ''}</a>`).join('')}</div>`).join('')}<div class="menu fil">${[['#anuncios', 'Anuncios', 'anuncios'], ['#empresa-dinero', 'Caja', 'empresa'], ['#ajustes', 'Ajustes', 'ajustes']].map(([h, t, ic]) => `<a href="${h}">${I(ic)}<span>${t}</span></a>`).join('')}</div><button class="btn cta-menu" data-hj="mas">${I('plus')}Añadir registro</button>`;

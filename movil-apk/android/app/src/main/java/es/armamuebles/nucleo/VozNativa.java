@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 /**
- * Oído y voz de NOCA con lo que trae Android: pasa a texto lo que dice Luis y lee en alto la respuesta de Haiku.
+ * Oído y voz de Compay con lo que trae Android: pasa a texto lo que dice Luis y lee en alto la respuesta de Haiku.
  * La usan la app (WidgetPlugin) y la ventanita del micrófono (NovaMini). Avisa a la página con window.nocaVoz({ e: … }).
  */
 class VozNativa implements RecognitionListener {
@@ -80,7 +80,7 @@ class VozNativa implements RecognitionListener {
     @Override public void onError(int c) {
         if (!oyendo) return;
         suelta();
-        if (c == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) di("error", "m", "Permite el micrófono para hablar con NOCA.");
+        if (c == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) di("error", "m", "Permite el micrófono para hablar con Compay.");
         else if (c == SpeechRecognizer.ERROR_NETWORK || c == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) di("error", "m", "No puedo escucharte: falla internet.");
         else if (c == 12 || c == 13) di("error", "m", "Falta el español en el reconocimiento de voz del móvil.");
         else di("nada", null, null); // nadie ha hablado o no se ha entendido: la página vuelve a escuchar

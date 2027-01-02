@@ -34,6 +34,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        WidgetIcono.pintar(this, 800);
+    }
+
+    @Override
     public void onPause() {
         super.onPause();
         if (NovaVozService.activa && getBridge() != null && getBridge().getWebView() != null) {

@@ -1,7 +1,7 @@
 // Núcleo Voz · service worker: guarda la app para abrir rápido y muestra los avisos.
 importScripts('./clase-aviso.js');
-const CACHE = 'nucleo-v48';
-const APP = ['./', 'index.html', 'estilo.css?v=5','nucleo.css?v=45','midnight.css?v=9','noca-ui.css?v=47','agente.png','icono-192.png','app.js?v=93', 'icono.svg', 'manifest.webmanifest'];
+const CACHE = 'nucleo-v52';
+const APP = ['./', 'index.html', 'estilo.css?v=5','nucleo.css?v=45','midnight.css?v=10','noca-ui.css?v=47','agente.png','icono-192.png','app.js?v=97', 'icono.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
