@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Núcleo</string>
-    <string name="title_activity_main">Núcleo</string>
-    <string name="package_name">es.armamuebles.nucleo</string>
-    <string name="custom_url_scheme">es.armamuebles.nucleo</string>
+    <string name="app_name">TRAMO</string>
+    <string name="title_activity_main">TRAMO</string>
+    <string name="package_name">com.tramo.app</string>
+    <string name="custom_url_scheme">com.tramo.app</string>
 </resources>

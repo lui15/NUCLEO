@@ -73,7 +73,7 @@ public class NovaMini extends Activity {
         else { Toast.makeText(this, "Permite el micrófono para hablar con Nova", Toast.LENGTH_LONG).show(); finish(); }
     }
 
-    private void cargar() { w.loadUrl("https://localhost/index.html?mini=1"); }
+    private void cargar() { w.loadUrl("https://localhost/nucleo/index.html?mini=1"); }
 
     private static String tipo(String p) {
         if (p.endsWith(".js") || p.endsWith(".mjs")) return "application/javascript";

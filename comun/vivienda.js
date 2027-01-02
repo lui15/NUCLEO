@@ -1,7 +1,7 @@
 // Todos los cálculos se hacen en céntimos. La cuota fija es la sexta persona.
 const euros = n => (n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
 const esc = s => String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-const lista = ['Yo','Persona 2','Persona 3','Persona 4','Persona 5','Aportación fija'];
+const lista = ['Luis','Hermana','Persona 3','Persona 4','Persona 5','Aportación fija'];
 const claves = ['total','fija','alquiler','internet','otros'];
 export function reparto(d) {
   const {total,fija,alquiler,internet,otros,personas}=d;

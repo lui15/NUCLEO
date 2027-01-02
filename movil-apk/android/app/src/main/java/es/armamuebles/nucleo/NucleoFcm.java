@@ -56,6 +56,13 @@ public class NucleoFcm extends FirebaseMessagingService {
     static String[] estilo(Map<String, String> d) {
         String tipo = val(d, "type", "").toLowerCase(Locale.ROOT);
         String web = val(d, "web", val(d, "source", "")).toLowerCase(Locale.ROOT);
+        String flags = (tipo + " " + val(d,"tabla","") + " " + val(d,"ruta","")).toLowerCase(Locale.ROOT);
+        boolean decision = flags.matches(".*(propuesta|decides|por-mejorar|(agente|noca)[_-](decision|pregunta)).*");
+        if (decision || !val(d,"agente","").isEmpty() || flags.matches(".*(agente|noca|observaciones|te-informan|cos_avisos).*")) {
+            if (decision || val(d,"requiere_respuesta","").matches("(?i:true|1)") || val(d,"requires_response","").matches("(?i:true|1)"))
+                return new String[]{"n_agente_decision","#FFC155","!","Agente · Necesita tu respuesta"};
+            return new String[]{"n_agente_mensaje","#68DEDC","·","Agente · Mensaje"};
+        }
         if (tipo.contains("resumen") || tipo.contains("agenda_diaria")) return new String[]{"n_resumen", "#0F6A99", "📅", "Agenda de hoy"};
         if (tipo.contains("solicitud") || tipo.contains("request") || tipo.contains("lead")) {
             switch (web) {
@@ -71,18 +78,17 @@ public class NucleoFcm extends FirebaseMessagingService {
             return new String[]{"n_dinero", "#047857", "💶", "Finanzas"};
         if (tipo.contains("evento") || tipo.contains("agenda")) return new String[]{"n_agenda", "#0F6A99", "🗓️", "Calendario"};
         if (tipo.contains("nota") || tipo.contains("recordatorio")) return new String[]{"n_notas", "#A16207", "📝", "Notas"};
-        if (tipo.contains("agente") || tipo.contains("informe") || tipo.contains("tarea") || tipo.contains("propuesta"))
-            return new String[]{"n_agentes", "#C2410C", "✨", "Agentes"};
-        return new String[]{"nucleo_avisos", "#475569", "🔔", "Núcleo"};
+        return new String[]{"nucleo_avisos", "#475569", "🔔", "Tramo"};
     }
 
     static void canales(Context ctx) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        String[][] c = {{"n_solicitudes", "Solicitudes nuevas"}, {"n_trabajos", "Trabajos"}, {"n_agentes", "Agentes"}, {"n_dinero", "Dinero"}, {"n_agenda", "Calendario"}, {"n_notas", "Notas"}, {"n_resumen", "Agenda de hoy"}, {"nucleo_avisos", "Avisos de Núcleo"}};
+        String[][] c = {{"n_solicitudes", "Solicitudes nuevas"}, {"n_trabajos", "Trabajos"}, {"n_agente_decision","Agente · Decisiones"}, {"n_agente_mensaje","Agente · Mensajes"}, {"n_dinero", "Dinero"}, {"n_agenda", "Calendario"}, {"n_notas", "Notas"}, {"n_resumen", "Agenda de hoy"}, {"nucleo_avisos", "Avisos de Núcleo"}};
         for (String[] x : c) {
-            NotificationChannel ch = new NotificationChannel(x[0], x[1], NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel ch = new NotificationChannel(x[0], x[1], "n_agente_mensaje".equals(x[0]) ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_HIGH);
+            if ("n_agente_decision".equals(x[0])) ch.setVibrationPattern(new long[]{0,180,120,240});
             ch.enableVibration(true);
             ch.enableLights(true);
             nm.createNotificationChannel(ch);
@@ -131,27 +137,30 @@ public class NucleoFcm extends FirebaseMessagingService {
             case "n_dinero": destino = "#finanzas"; break;
             case "n_agenda": case "n_resumen": destino = "#calendario"; break;
             case "n_notas": destino = "#notas"; break;
-            case "n_agentes": destino = "#avisos"; break;
+            case "n_agente_decision": destino = "#propuestas"; break;
+            case "n_agente_mensaje": destino = "#avisos"; break;
             default: destino = "#avisos";
         }
         String ruta = val(d, "ruta", destino);
         if (!ruta.matches("#[a-z]+(\\?[a-z0-9_=&-]+)?")) ruta = destino;
         String texto = cuerpo == null || cuerpo.trim().isEmpty() ? "Toca para ver el detalle" : cuerpo.trim();
-        String origen = e[3];
-        String autor = "n_agentes".equals(e[0]) ? val(d, "agente", "") : "";
+        String origen = e[0].startsWith("n_agente_") || "Tramo".equals(e[3]) ? e[3] : "Tramo · " + e[3];
+        boolean agente = e[0].startsWith("n_agente_");
+        boolean pide = "n_agente_decision".equals(e[0]);
+        String autor = agente ? val(d, "agente", "") : "";
         if (!autor.isEmpty() && autor.length() <= 32) origen += " · " + autor;
         SpannableString encabezado = new SpannableString(titulo);
         encabezado.setSpan(new StyleSpan(Typeface.BOLD), 0, encabezado.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, e[0])
-                .setSmallIcon(R.drawable.ic_aviso)
+                .setSmallIcon(pide ? R.drawable.ic_decision : agente ? R.drawable.ic_agente : R.drawable.ic_aviso)
                 .setColor(Color.parseColor(e[1]))
                 .setColorized(false)
-                .setLargeIcon(icono(e[1], e[2]))
+                .setLargeIcon(android.graphics.BitmapFactory.decodeResource(ctx.getResources(), agente ? R.drawable.agente : R.drawable.tramo_logo))
                 .setSubText(origen)
                 .setContentTitle(encabezado)
                 .setContentText(texto)
                 .setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(encabezado).bigText(texto))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(agente && !pide ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_HIGH)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setAutoCancel(true)
@@ -170,7 +179,7 @@ public class NucleoFcm extends FirebaseMessagingService {
                 "n_solicitudes".equals(e[0]) ? "Ver solicitud" :
                 "n_dinero".equals(e[0]) ? "Ver finanzas" :
                 "n_notas".equals(e[0]) ? "Ver notas" :
-                ("n_agenda".equals(e[0]) || "n_resumen".equals(e[0])) ? "Ver agenda" : "Abrir en Núcleo";
+                ("n_agenda".equals(e[0]) || "n_resumen".equals(e[0])) ? "Ver agenda" : pide ? "Revisar" : agente ? "Ver mensaje" : "Abrir en Tramo";
         b.addAction(0, abrirTexto, abrir(ctx, nid + 3, ruta));
         try {
             NotificationManagerCompat.from(ctx).notify(nid, b.build());

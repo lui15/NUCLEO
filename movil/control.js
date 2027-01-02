@@ -1,3 +1,4 @@
+import {header,controls,inbox,navAction} from './noca-ui.js';
 // NOCA · Mi control (Midnight, 27-12-2026): sonidos, alarmas y pantalla del ordenador de Luis, y el paso a dormir y a despertar.
 // Cada toque es una orden de una lista cerrada. El ordenador la recoge, la hace y contesta; sin respuesta en un minuto se cancela.
 import { N, esc, hoy, fechaDM, cap, gimnasio, hora, ordenPc } from './datos.js';
@@ -29,8 +30,8 @@ export async function orden(accion, datos = {}, titulo = 'Orden') {
   return o;
 }
 const ordenesHTML = () => O.map((o, i) => `<div class="ord ${EST[o.estado][1]}"><i></i><span><b>${esc(o.titulo)}</b><em>${o.accion === 'noca' && o.estado === 'recibida' ? 'NOCA está en ello' : EST[o.estado][0]}${o.motivo ? ': ' + esc(o.motivo) : ''}</em></span>${o.estado === 'fallida' ? `<button data-ctl="otra:${i}">Volver a intentar</button>` : ''}</div>`).join('');
-const escribiendo = () => !!document.activeElement?.matches?.('.decide input,.decide textarea');
-const pinta = () => { if (moviendo || escribiendo()) return; if (document.body.dataset.vista === 'control' && !K.D().open) K.pintar(); flota(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
+const escribiendo = () => !!document.activeElement?.matches?.('.decide input,.decide textarea,#nxMonth,#nxSearch,#nxMin');
+const pinta = () => { if (moviendo || escribiendo()) return; if (['mensajes','control'].includes(document.body.dataset.vista) && !K.D().open) K.pintar(); flota(); const e = $('ordHoja'); if (e) e.innerHTML = ordenesHTML(); };
 // Lo que se ha mandado a la laptop va flotando encima de la barra: así ningún botón mueve la pantalla.
 function flota() { let f = $('ordFlota'); if (!f) { f = document.createElement('div'); f.id = 'ordFlota'; f.className = 'nuc'; f.setAttribute('role', 'status'); $('app')?.append(f); } const h = ordenesHTML(); if (f.innerHTML !== h) f.innerHTML = h; }
 
@@ -84,20 +85,22 @@ function decideHTML(p) {
   return `<div class="accion decide d-${p.tipo}" data-decide="${id}">${cabD(p)}${C[p.tipo]()}<p class="errh" role="alert">${esc(d.error)}</p><button class="ok" data-ctl="dsi:${id}">${{ precio: `Dar <span data-precio>${esc(String(d.alto))}</span> €`, visita: d.dias.length > 1 ? `Ofrecer ${d.dias.length} huecos` : d.dias.length ? 'Ofrecer este hueco' : 'Elige día y hora', cierre: 'Sí, ciérralo', duda: 'Que se lo diga' }[p.tipo]}</button><button class="d-no" data-ctl="dno:${id}">Lo llevo yo</button></div>`;
 }
 // Pregunta pendiente: lo que quiere enviar. Solo sale si Luis toca Enviar.
-export const preguntaHTML = () => preguntas().map((p) => (DT[p.tipo] ? decideHTML(p) : `<div class="accion"><div class="t">¿Lo envío? · ${esc(p.cliente)} (${esc(p.lugar)})</div><div>${esc(p.texto)}</div><div class="row"><button class="ok" data-ctl="nsi:${esc(p.id)}">Enviar</button><button class="no" data-ctl="nno:${esc(p.id)}">No</button></div></div>`)).join('');
+export const preguntaHTML = (items=preguntas()) => items.map((p) => (DT[p.tipo] ? decideHTML(p) : `<div class="accion"><div class="t">¿Lo envío? · ${esc(p.cliente)} (${esc(p.lugar)})</div><div>${esc(p.texto)}</div><div class="row"><button class="ok" data-ctl="nsi:${esc(p.id)}">Enviar</button><button class="no" data-ctl="nno:${esc(p.id)}">No</button></div></div>`)).join('');
 export const nocaClave = () => JSON.stringify([nc()?.contestado?.[0]?.t, preguntas().map((p) => p.id), nc()?.sola, nc()?.haciendo]);
 export const nocaLinea = () => (nc()?.sola ? `<p class="viva-e nolin"><i></i>Activa · ${esc(enTxt(nc().donde))}</p>` : '');
 function nocaHTML() {
   const n = nc(), g = n?.grupo, P = g?.pendientes || [], u = g?.ultimo;
   return `${K.card('nova', 'NOCA en la laptop', `<div class="caja">${n?.sola ? `<p class="viva-e"><i></i>Activa · ${esc(enTxt(n.donde))}</p>` : `<b class="rango-n">${!conectado() ? 'Sin conexión' : n?.ocupada ? 'Trabajando' : 'Parada'}</b>`}<p class="sub">${esc(n?.sola ? n.haciendo || 'Empiezo' : nocaEstado().replace(/^Parada: n/, 'N'))}</p>
   ${n?.sola ? '<button class="btn mt" data-ctl="nparar">Parar</button>' : `<div class="chips sel" role="group" aria-label="En qué trabaja">${SITIOS.map((k) => `<button data-ctl="nelige:${k}" aria-pressed="${elige.includes(k)}">${DONDE[k]}</button>`).join('')}</div><button class="btn mt" data-ctl="ncomenzar">Comenzar</button>`}</div>
-  <button class="f" data-ctl="nllegado"><span class="t"><b>¿Qué ha llegado?</b><span>Mira los mensajes y te lo cuenta en el chat</span></span></button><button class="f" data-ctl="nprecios"><span class="t"><b>Precios y visitas</b><span>Lo que ha dado y cerrado esta semana</span></span></button><p class="nota-p">Pide los datos y contesta lo corriente sola. Te avisa para el precio, los días de visita, cerrar un trabajo y lo serio.</p>`)}
-  ${contestadoHTML()}
+  <p class="nota-p">Pide los datos y contesta lo corriente sola. Te avisa para el precio, los días de visita, cerrar un trabajo y lo serio.</p>`)}
+
   ${K.card('trabajos', 'Grupo Logística', `<div class="f alr"><span class="t"><b>Avisar solo</b><span>Trabajo nuevo, cancelado, 1 día, 2 h y 30 min antes</span></span><button class="intr" role="switch" aria-checked="${!!g?.activo}" aria-label="Avisar solo al grupo Logística" data-ctl="ngrupo"><i></i></button></div>${P.map((x) => `<div class="caja"><b>${esc(x.titulo)}</b><p class="sub pre">${esc(x.texto)}</p><button class="b2 mt" data-ctl="nenvia:${esc(x.clave)}">Enviar al grupo ahora</button></div>`).join('')}${P.length ? '' : K.vacio(g ? (g.error ? 'No he podido leer los trabajos.' : 'No hay ningún aviso que mandar ahora.') : 'Saldrá cuando NOCA esté encendida.')}${u ? `<p class="nota-p">Último: ${esc(u.titulo)}, ${diaDe(u.cuando) === hoy() ? 'hoy' : fechaDM(diaDe(u.cuando))} a las ${hhmm(u.cuando)}. ${u.ok ? 'Enviado.' : esc(u.motivo)}</p>` : ''}`)}`;
 }
 
 // ---------- piezas ----------
-export const pestNoca = (v) => `<div class="pest noca-p" role="group" aria-label="NOCA"><a href="#control"${v === 'control' ? ' aria-current="page"' : ''}>Mi control</a><a href="#hablar"${v === 'hablar' ? ' aria-current="page"' : ''}>Chat</a></div>`;
+export const pestNoca = v=>header(v,conectado());
+export const pendientesAgente=()=>preguntas().filter(p=>!DEC[p.id]?.hecho);
+export const vMensajes=()=>pestNoca('mensajes')+inbox(nc(),preguntas().filter(p=>!DEC[p.id]?.hecho),p=>preguntaHTML([p]));
 const pr = () => { const p = pc().proxima; return p && p > Date.now() ? p : null; };
 const cuando = (ms) => { const d = diaDe(ms); return d === hoy() ? 'Hoy' : d === sumaDias(hoy(), 1) ? 'Mañana' : cap(new Date(ms).toLocaleDateString('es-ES', { weekday: 'long' })); };
 const alarmaDe = (ms) => { const h = hhmm(ms); return (pc().alarmas || []).find((a) => a.activa && a.hora === h); };
@@ -111,15 +114,14 @@ export function vControl() {
   if (son) return `<section class="oscura"><p>${esc(pc().nombre || 'Alarma')}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>Alarma sonando en la laptop</p><button class="btn" data-ctl="despierto">Me desperté · apagar alarma</button><button class="b2" data-ctl="posponer">10 minutos más</button></section>`;
   if (d && !todo) return `<section class="oscura"><p>Descansando desde las ${hhmm(d.acostado)}</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p>${p ? `Alarma: ${cuando(p).toLowerCase()} a las ${hhmm(p)}` : conectado() ? 'Sin alarma puesta' : 'La laptop no da señal'}</p>${s ? `<p>${esc(nom(s.cual))} · ${s.volumen} % · ${queda(s).toLowerCase()}</p>` : ''}<button class="b2 suave" data-per="despertar">Me desperté</button>${s ? '<button class="b2 suave" data-ctl="parar">Parar sonido</button>' : ''}<button class="lnk" data-ctl="todo">Ver todos los mandos</button></section>`;
   const L = [...(pc().alarmas || [])].sort((x, y) => x.hora.localeCompare(y.hora));
-  return `${pestNoca('control')}${preguntaHTML()}${chipHTML()}
-  ${d ? `<section class="caja viva"><p class="viva-e"><i></i>Descansando</p><b class="crono num" data-crono="${esc(d.acostado)}">${crono(Date.now() - new Date(d.acostado))}</b><button class="btn" data-per="despertar">Me desperté</button></section>` : ''}
-  <section class="caja reloj"><div><p class="rango-et">Tu hora</p><b class="hora num" data-reloj>${hhmm(Date.now())}</b><p class="sub">${cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }))}</p></div><div><p class="rango-et">Próxima alarma</p><b class="hora nar num">${p ? hhmm(p) : '—'}</b><p class="sub">${p ? `${cuando(p)}${a?.nombre ? ' · ' + esc(a.nombre) : ''}` : conectado() ? 'Ninguna puesta' : 'Sin conexión'}</p></div></section>
-  ${activaHTML('gimnasio')}${activaHTML('guitarra')}
-  ${nocaHTML()}
-  ${K.card('nova', 'Sonido de descanso', `<div class="caja"><div class="rango-c"><div><b class="rango-n">${esc(nom(m.cual))}</b><p class="sub">${s ? 'Sonando · ' + queda(s).toLowerCase() : 'Preparado · ' + tTxt(S.minutos)}</p></div><button class="play" data-ctl="${s ? 'parar' : 'poner'}" aria-label="${s ? 'Parar' : 'Poner'} ${esc(nom(m.cual))}">${K.I(s ? 'pausa' : 'suena')}</button></div>${mandos(m)}<div class="chips sel" aria-label="Sonido">${sonidos().map(([k, t]) => `<button data-ctl="cual:${esc(k)}" aria-pressed="${m.cual === k}">${esc(t)}</button>`).join('')}</div><div class="chips sel" aria-label="Cuánto tiempo">${TIEMPOS.map(([k, t]) => `<button data-ctl="min:${k}" aria-pressed="${m.minutos === k}">${t}</button>`).join('')}</div></div>${d ? '' : `<button class="btn con-ico" data-hj="dormir">${K.I('luna')}<span>Me voy a dormir</span></button>`}`)}
+  return `${pestNoca('control')}
+  ${controls({p,alarm:p?cuando(p)+(a?.nombre?' · '+esc(a.nombre):''):'Sin alarma',m,playing:!!s,sounds:sonidos(),times:TIEMPOS,online:conectado(),n:nc(),selected:elige,mode:pc().vista,rest:d})}
+  ${d?'<button class="btn" data-per="despertar">Me desperté</button>':''}
+  <details id="nxAlarms"><summary>Alarmas</summary>
   ${K.card('bell', 'Alarmas', L.map((x) => `<div class="f alr${x.activa ? '' : ' no'}"><button class="alr-t" data-hj="alarma:${esc(x.id)}"><b class="num">${x.hora}</b><span>${esc(x.nombre || 'Alarma')} · ${diasTxt(x.dias)}${x.salta ? ` · se salta la del ${fechaDM(diaDe(x.salta))}` : ''}</span></button><button class="intr" role="switch" aria-checked="${!!x.activa}" aria-label="Alarma de las ${x.hora}" data-ctl="act:${esc(x.id)}"><i></i></button></div>`).join('') + (L.length ? '' : K.vacio(N.pc ? 'No hay alarmas puestas.' : 'Saldrán cuando la laptop dé señal.')) + `<button class="b2 con-ico" data-hj="alarma:nueva">${K.I('plus')}<span>Programar alarma</span></button>${L.length ? `<p class="nota-p">${conectado() ? 'Guardadas en la laptop.' : 'Es lo último que se sabe de la laptop.'} Suenan aunque no haya internet, si está encendida.</p>` : ''}`)}
+  </details><details id="nxMore"><summary>Logística, anuncios y más</summary>${chipHTML()}${nocaHTML()}${activaHTML('gimnasio')}${activaHTML('guitarra')}
   ${K.card('trabajos', 'Mi laptop', `<div class="g3">${[['abrir', 'Personal Space', 'laptop', !!pc().pantalla], ['dia', 'Modo día', 'sol', pc().vista === 'dia'], ['noche', 'Modo noche', 'luna', pc().vista === 'noche']].map(([k, t, i, on]) => `<button class="k tilec${on && conectado() ? ' si' : ''}" data-ctl="${k}">${K.I(i)}<span>${t}</span></button>`).join('')}</div>`)}
-  ${activa('gimnasio') && activa('guitarra') ? '' : K.card('tarea', 'Acciones rápidas', ['gimnasio', 'guitarra'].filter((t) => !activa(t)).map((t) => `<button class="f" data-per="empezar:${t}">${K.ico(TA[t].ico)}<span class="t"><b>${TA[t].entro}</b><span>Empieza a contar ahora</span></span></button>`).join(''), K.enl('#personal', 'Ver Personal ›'))}`;
+  ${activa('gimnasio') && activa('guitarra') ? '' : K.card('tarea', 'Acciones rápidas', ['gimnasio', 'guitarra'].filter((t) => !activa(t)).map((t) => `<button class="f" data-per="empezar:${t}">${K.ico(TA[t].ico)}<span class="t"><b>${TA[t].entro}</b><span>Empieza a contar ahora</span></span></button>`).join(''), K.enl('#personal', 'Ver Personal ›'))}</details>`;
 }
 
 // ---------- hojas ----------
@@ -175,7 +177,7 @@ async function accion(s, b) {
       return decide(p, d, { si: true }, `Cerrar el trabajo de ${p.cliente}`);
     },
     nelige: () => { const q = SITIOS.filter((x) => (x === a ? !elige.includes(x) : elige.includes(x))); if (!q.length) return K.X.toast('Deja marcado al menos uno.'); elige = q; localStorage.setItem('noca-donde', JSON.stringify(q)); K.pintar(); },
-    ncomenzar: () => desdeWidget('comenzar'), nparar: () => nocaPc({ que: 'parar' }, 'Parar NOCA'),
+    ncomenzar: () => confirm('¿Iniciar NOCA en '+enTxt(elige.join('+'))+'? Puede responder automáticamente.') && desdeWidget('comenzar'), nparar: () => nocaPc({ que: 'parar' }, 'Parar NOCA'),
     nllegado: () => { location.hash = '#hablar'; LAP.pedir?.(QUE_HA_LLEGADO('todo'), '¿Qué ha llegado?'); }, nprecios: () => { location.hash = '#hablar'; LAP.pedir?.('', 'Precios y visitas de esta semana', 'precios'); },
     nsi: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: true }, 'Enviar el mensaje'); }, nno: () => { b.closest('.row')?.remove(); return nocaPc({ que: 'decide', id: a, si: false }, 'No enviar el mensaje'); },
     ngrupo: () => { const si = b.getAttribute('aria-checked') !== 'true'; return nocaPc({ que: 'grupo', activo: si }, si ? 'Avisar solo al grupo' : 'Dejar de avisar al grupo'); },
@@ -222,6 +224,30 @@ export async function desdeNoca({ accion: q, sonido, volumen, minutos: min, hora
 
 export function iniciarControl(k) {
   K = k;
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-nx]'); if(!b)return;
+    const key=b.dataset.nx;
+    if(key==='alarms'){const panel=$('nxAlarms');panel.open=true;panel.scrollIntoView({block:'center'});return}
+    if(key==='switch'){
+      const channel=b.dataset.channel,n=nc();
+      if(!n?.sola)return accion('nelige:'+channel,b);
+      const old=n.donde==='todo'?SITIOS:n.donde.split('+');
+      const next=SITIOS.filter(x=>x===channel?!old.includes(x):old.includes(x));
+      if(!next.length)return desdeWidget('parar');
+      if(!confirm('Reiniciar las revisiones en '+enTxt(next.join('+'))+'?'))return;
+      elige=next;localStorage.setItem('noca-donde',JSON.stringify(next));
+      return desdeWidget('comenzar');
+    }
+    navAction(key,b);K.pintar();if(key==='search')$('nxSearch')?.focus()
+  });
+  document.addEventListener('change',e=>{
+    if(e.target.id==='nxMin')accion('min:'+e.target.value,e.target);
+    if(e.target.id==='nxMonth'){navAction('month',e.target);K.pintar()}
+  });
+  document.addEventListener('input',e=>{
+    if(e.target.id!=='nxSearch')return;
+    const pos=e.target.selectionStart;navAction('query',e.target);K.pintar();$('nxSearch').focus();$('nxSearch').setSelectionRange(pos,pos)
+  });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ctl]'); if (b) accion(b.dataset.ctl, b); });
   document.addEventListener('input', (e) => { const q = e.target.dataset?.dec; if (q) { const j = q.indexOf(':'), k = q.slice(j + 1), d = DEC[q.slice(0, j)]; if (d) { d[k] = e.target.value; if (k === 'alto') { const c = e.target.closest('.decide'); for (const b of c.querySelectorAll('.d-ops button')) b.setAttribute('aria-pressed', parseInt(b.textContent) === +d.alto); c.querySelector('[data-precio]').textContent = d.alto || '—'; } } } if (e.target.id === 'vol') { moviendo = true; $('volN').textContent = e.target.value + ' %'; } });
   document.addEventListener('change', (e) => { if (e.target.id !== 'vol') return; moviendo = false; S.volumen = +e.target.value; recuerda(); if (suena()) orden('volumen', { volumen: S.volumen }, `Volumen al ${S.volumen} %`); });

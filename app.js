@@ -1,3 +1,4 @@
+import {solicitudDatos,solicitudMensaje,solicitudCanales} from './comun/solicitud-contacto.js';
 import {resumenCasa, ajusteImagin, guardarVivienda, fijosConCasa, cuotaDeCasa, editarCasa, tarjetaCasa} from "./comun/vivienda.js";
 // Núcleo — datos reales en directo desde Supabase (Tramo + datos de Google de las webs + Solicitudes + Finanzas + Agentes).
 // Las claves de abajo son las "publishable" de cada proyecto: son públicas por diseño;
@@ -1047,7 +1048,7 @@ const SVG_MAIL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" st
 function contactoHTML(r) {
   const web = WEB[r.source] || 'nuestra web', serv = r.service ? ` de ${r.service.toLowerCase()}` : '';
   const nom = (r.name || '').split(' ')[0];
-  const msg = `Hola ${nom}, soy Luis de ${web}. He visto tu solicitud${serv} y me gustaría darte presupuesto. ¿Cuándo te viene bien que hablemos?`;
+  const msg = solicitudMensaje(r, web);
   const tel = String(r.phone || '').replace(/[^\d+]/g, '');
   const wa = tel ? (tel.startsWith('+') ? tel.slice(1) : tel.length === 9 ? '34' + tel : tel) : '';
   const sinWa = /no tengo whatsapp/i.test(r.description || '');
@@ -1059,26 +1060,27 @@ function contactoHTML(r) {
   </div>`;
 }
 function solTarjeta(r) {
-  const d = r.details || {}, ruta = [d.origen || d.recogida, d.destino || d.entrega].filter(Boolean).join(' → ') || d.zona || d.direccion || '';
-  const que = [r.service, ruta].filter(Boolean).join(' · ') || limpio(r.description || '').slice(0, 140);
-  const tel = String(r.phone || '').replace(/[^\d+]/g, ''), wa = tel ? (tel.startsWith('+') ? tel.slice(1) : tel.length === 9 ? '34' + tel : tel) : '';
-  const sinWa = /no tengo whatsapp/i.test(r.description || ''), web = WEB[r.source] || 'nuestra web', serv = r.service ? ` de ${r.service.toLowerCase()}` : '';
-  const msg = `Hola ${(r.name || '').split(' ')[0]}, soy Luis de ${web}. He visto tu solicitud${serv} y me gustaría darte presupuesto. ¿Cuándo te viene bien que hablemos?`;
-  const rev = !!r.reviewed_at;
-  return `<article class="card sol-t${rev ? ' hecha' : ''}">
-    <button class="sol-chk${rev ? ' on' : ''}" ${rev ? 'disabled aria-checked="true"' : `data-rev="${esc(r.id)}" aria-checked="false"`} role="checkbox" aria-label="Marcar como revisada">${rev ? '<svg class="i"><use href="#i-check"/></svg>' : ''}</button>
-    <div class="sol-c">
-      <div class="sol-l1"><span class="hp-punto" style="background:var(${COL_WEB[r.source] || '--mut'})"></span><b>${esc(r.name || 'Sin nombre')}</b><span class="sm mut">${esc(haceCuanto(r.created_at))}</span></div>
-      ${que ? `<div class="sol-l2">${esc(que)}</div>` : ''}
-      <div class="sol-l3 sm mut">${esc(web)} · ${esc(new Date(r.created_at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }))}${sinWa ? ' · pidió que le contestes por correo' : ''}</div>
-      ${r.description && r.description.trim() !== que ? `<details class="sol-desc"><summary class="sm">Lo que escribió</summary><p class="sm" style="white-space:pre-wrap;margin:6px 0 0">${esc(r.description)}</p></details>` : ''}
-      <div class="sol-bot"><div class="sol-btns">
-        ${wa && !sinWa ? `<a class="btn-wa sm" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${SVG_WA} WhatsApp</a>` : ''}
-        ${tel ? `<a class="btn2 sm" href="tel:${esc(tel)}">${SVG_TEL} Llamar</a>` : ''}
-        ${r.email ? `<a class="btn2 sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Tu presupuesto${serv} · ${web}`)}&body=${encodeURIComponent(msg)}">${SVG_MAIL} Correo</a>` : ''}
-      </div><span class="sol-dcha"><button class="btn-enlace" data-conv="${esc(r.id)}">Crear trabajo →</button><button class="btn-enlace sol-borra" data-borrasol="${esc(r.id)}">Eliminar</button></span></div>
-    </div></article>`;
+ const d=solicitudDatos(r), web=WEB[r.source]||'nuestra web', rev=!!r.reviewed_at, msg=solicitudMensaje(r,web), canales=solicitudCanales(r);
+ const wa=telefonoWhatsApp(r.phone),tel=String(r.phone||'').replace(/[^\d+]/g,'');
+ const dato=(et,val)=>'<div class="lead-dato"><small>'+esc(et)+'</small><b>'+esc(val||'Por confirmar')+'</b></div>';
+ const fechaDato=d.fecha&&/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)?fecha(d.fecha):d.fecha;
+ return `<article class="card lead-card ${rev?'lead-revisada':''}" data-lead="${esc(r.id)}">
+ <header class="lead-cab"><div><span class="lead-web">${esc(web)} · ${esc(haceCuanto(r.created_at))}</span><h3>${esc(r.name||'Sin nombre')}</h3></div><span class="lead-estado ${rev?'visto':''}">${rev?'Revisada':'Nueva'}</span></header>
+ <div class="lead-servicio">${esc(r.service||'Solicitud de presupuesto')}${d.tamano?' · '+esc(d.tamano):''}</div>
+ ${d.mudanza?`<div class="lead-ruta"><div><small>RECOGIDA</small><b>${esc(d.origen||'Por confirmar')}</b><span>${esc(d.ao||'Piso y ascensor por confirmar')}</span></div><i></i><div><small>ENTREGA</small><b>${esc(d.destino||'Por confirmar')}</b><span>${esc(d.ad||'Piso y ascensor por confirmar')}</span></div></div><div class="lead-grid">${dato('Fecha solicitada',fechaDato)}${dato('Tamaño',d.tamano)}</div>`:''}
+ ${d.extras?'<p class="lead-extra">BUSCA TAMBIÉN · '+esc(d.extras)+'</p>':''}
+ ${d.notas?'<p class="lead-nota">'+esc(d.notas)+'</p>':''}
+ <div class="lead-contacto">
+ ${wa&&canales.wa?`<a class="btn-wa lead-wa" data-sol-wa="${esc(wa)}" href="${esc(enlaceWhatsApp(r.phone,msg))}" target="_blank" rel="noopener noreferrer">${SVG_WA} Continuar por WhatsApp</a>`:''}
+ <div class="lead-sec">${tel&&canales.tel?`<a class="btn2" href="tel:${esc(tel)}">${SVG_TEL} Llamar</a>`:''}${r.email&&canales.mail?`<a class="btn2" data-sol-mail="${esc(r.email)}" data-sol-subj="${esc('Tu presupuesto · '+web)}" href="mailto:${esc(r.email)}?subject=${encodeURIComponent('Tu presupuesto · '+web)}&body=${encodeURIComponent(msg)}">${SVG_MAIL} Correo</a>`:''}</div>
+ </div>
+ ${d.faltan.length?`<div class="lead-faltan"><b>Para preparar el presupuesto</b><div>${d.faltan.map(f=>'<span>'+esc(f)+'</span>').join('')}</div></div>`:''}
+ ${r.description?`<details class="lead-det"><summary>Ver formulario completo</summary><p>${esc(r.description)}</p></details>`:''}
+ <details class="lead-det lead-msg"><summary>Ver y editar mensaje preparado</summary><textarea data-solmsg aria-label="Mensaje para el cliente" rows="8">${esc(msg)}</textarea><small>Se abre como borrador; tú decides cuándo enviarlo.</small></details>
+ <div class="lead-pie"><button class="btn-enlace" data-conv="${esc(r.id)}">Crear trabajo →</button>${rev?'<span class="sm mut">Marcada como revisada</span>':`<button class="btn-enlace" data-rev="${esc(r.id)}">Marcar revisada</button>`}<button class="btn-enlace sol-borra" data-borrasol="${esc(r.id)}">Eliminar</button></div>
+ </article>`;
 }
+document.addEventListener('input',e=>{if(!e.target.matches('[data-solmsg]'))return;const a=e.target.closest('[data-lead]');const wa=a.querySelector('[data-sol-wa]'),mail=a.querySelector('[data-sol-mail]');if(wa)wa.href='https://wa.me/'+wa.dataset.solWa+'?text='+encodeURIComponent(e.target.value);if(mail)mail.href='mailto:'+mail.dataset.solMail+'?subject='+encodeURIComponent(mail.dataset.solSubj)+'&body='+encodeURIComponent(e.target.value)});
 function vSolicitudes() {
   if (!D.solOk) {
     return `${head('Solicitudes de clientes', 'Mudanzas360 · ObraLocal Madrid · ArmaMuebles')}
@@ -1105,10 +1107,10 @@ function vSolicitudes() {
   const meses = ultimosMeses(6);
   const porMes = meses.map((m) => D.requests.filter((r) => r.created_at.startsWith(m)).length);
   const pend = D.requests.filter((r) => !r.reviewed_at).length;
-  return `${srcErr('solicitudes')}${head('Solicitudes de clientes', `Las peticiones de presupuesto que llegan por las webs · ${D.requests.length} en total · ${pend} sin contestar`)}
+  return `${srcErr('solicitudes')}${head('Solicitudes de clientes', `Las peticiones de presupuesto que llegan por las webs · ${D.requests.length} en total · ${pend} sin revisar`)}
   <p class="mut sm sol-conexion">${accesoSol.modo() === 'puente' ? 'Conectado con tu sesión de Tramo' : 'Conectado con la sesión guardada, sin otro inicio de sesión'}</p>
-  ${cabecera}
-  <section class="card mt"><div class="card-h"><div><h2>${solWeb ? esc(WEB[solWeb] || solWeb) : 'Todas las webs'}</h2>${solWeb ? '<button class="btn2 sm" data-solweb="">Ver las 3 webs</button>' : ''}</div><div class="tabs">${[['pendientes', 'Nuevas', rsWeb.filter((r) => !r.reviewed_at).length], ['revisadas', 'Revisadas', rsWeb.filter((r) => r.reviewed_at).length], ['todas', 'Todas', rsWeb.length]].map(([k, l, c]) => `<button data-sf="${k}" class="${solFilter === k ? 'on' : ''}">${l} <span class="mut num">${c}</span></button>`).join('')}</div></div>
+  ${EN_APP ? `<div class="lead-resumen"><div><b>${tot.pend}</b><span>Sin revisar</span></div><div><b>${tot.hoy}</b><span>Hoy</span></div><div><b>${tot.total}</b><span>Total</span></div></div><div class="lead-fuentes"><button data-solweb="" class="${!solWeb?'on':''}">Todas</button>${WEBS_SOL.map(([k,nom])=>`<button data-solweb="${k}" class="${solWeb===k?'on':''}">${nom} <b>${cuenta(D.requests.filter(r=>r.source===k)).pend}</b></button>`).join('')}</div>` : cabecera}
+  <section class="card mt lead-lista"><div class="card-h"><div><h2>${solWeb ? esc(WEB[solWeb] || solWeb) : 'Todas las webs'}</h2>${solWeb ? '<button class="btn2 sm" data-solweb="">Ver las 3 webs</button>' : ''}</div><div class="tabs">${[['pendientes', 'Nuevas', rsWeb.filter((r) => !r.reviewed_at).length], ['revisadas', 'Revisadas', rsWeb.filter((r) => r.reviewed_at).length], ['todas', 'Todas', rsWeb.length]].map(([k, l, c]) => `<button data-sf="${k}" class="${solFilter === k ? 'on' : ''}">${l} <span class="mut num">${c}</span></button>`).join('')}</div></div>
   <div class="sol-lista">${rs.map(solTarjeta).join('') || vacio('i-solicitudes', 'Sin solicitudes nuevas', 'Cuando alguien escriba desde una web, saldrá aquí.')}</div></section>
 `;
 }
@@ -1127,7 +1129,7 @@ function tareasHTML() {
   const abiertas = T.filter((t) => t.estado !== 'hecha'), hechas = T.filter((t) => t.estado === 'hecha').slice(0, 5);
   const fila = (t) => `<div class="item"><span class="ico">${t.prioridad === 'urgente' ? '🔴' : t.estado === 'hecha' ? '✅' : '📌'}</span><div class="grow"><b class="sm">${esc(t.titulo)}</b><div class="xs mut">Para ${esc(nombre(t.asignada_a))}${t.fecha_limite ? ` · antes del ${esc(fecha(t.fecha_limite))}` : ''} · mandada ${esc(fechaHora(t.created_at))}</div>${t.respuesta ? `<div class="xs" style="margin-top:3px">💬 ${esc(t.respuesta)}</div>` : ''}</div><span class="pill ${EST_TAREA[t.estado]?.[1] || ''}">${EST_TAREA[t.estado]?.[0] || esc(t.estado)}</span></div>`;
   return `<section class="card" style="margin-bottom:18px"><div class="card-h"><div><h2>📌 Tareas mandadas</h2><div class="sub">Le llegan como aviso al móvil en Tramo y te avisa cuando las termina.</div></div></div>
-    ${T.length ? `<div class="list">${abiertas.map(fila).join('')}${hechas.map(fila).join('')}</div>` : '<div class="empty">Aún no has mandado ninguna. Pulsa «Mandar tarea» o díselo a Nova.</div>'}</section>`;
+    ${T.length ? `<div class="list">${abiertas.map(fila).join('')}${hechas.map(fila).join('')}</div>` : '<div class="empty">Aún no has mandado ninguna. Pulsa «Mandar tarea».</div>'}</section>`;
 }
 function formTarea(pre = {}) {
   const ds = destinatarios();
@@ -3425,7 +3427,7 @@ function enviarTexto(t) {
   DIR.error = ''; DIR.msgs.push({ rol: 'yo', texto: t }); pintarHilo(); botonPrincipal();
   directora.enviarTexto(t);
 }
-function empezarVoz() { DIR.sub = ''; if (view !== 'directora') location.hash = '#directora'; setTimeout(() => { directora.empezarVoz(); pintarEstadoDir(); }, view === 'directora' ? 0 : 120); }
+function empezarVoz() { toast('El chat está ahora en Compay.'); }
 function colgarVoz() { DIR.sub = ''; directora.pararVoz(); pintarEstadoDir(); }
 // ----- dictar: el micrófono escribe por ti y lo envía (la respuesta llega escrita) -----
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -5621,7 +5623,7 @@ function vAvisosAg() {
   ${L.length ? porAg.map((ag) => `<section class="card mt"><h2>${ICO_AG[agentePorNombre(ag)?.clave] || '🤖'} ${esc(ag)}</h2><div class="list" style="margin-top:8px">${L.filter((x) => x.agente === ag).slice(0, 8).map((x) => `<div class="item" style="align-items:flex-start"><span class="ico">${x.nivel === 'urgente' ? '🔴' : x.nivel === 'atencion' ? '🟠' : '🔵'}</span><div class="grow"><b class="sm">${esc(x.titulo)}${x.leido ? '' : ' <span class="pill est-test">nuevo</span>'}</b>${x.texto ? `<div class="sm">${esc(x.texto)}</div>` : ''}<div class="xs mut">${esc(fechaHora(x.created_at))}${x.area ? ' · ' + esc(x.area) : ''}${x.fuente ? ' · ' + esc(x.fuente) : ''}</div></div></div>`).join('')}</div></section>`).join('') : '<section class="card"><div class="empty">Aún no hay avisos. Cada agente deja los suyos en su turno.</div></section>'}`;
 }
 // ================= render y rutas =================
-const VISTAS = { 'empresa-dinero': vEmpresaDinero, anuncios: vAnuncios, inicio: vInicio, informe: vInforme, 'informe-diario': vInforme, calendario: vCalendario, cerebro: vCerebro, trabajos: vTrabajos, solicitudes: vSolicitudes, clientes: vSolicitudes, equipo: vEquipo, webs: vWebs, proyectos: vProyectos, finanzas: vFinanzasHub, banco: vBanco, inversiones: vInversiones, agentes: vAgentes, torre: vTorre, directora: vDirectora, propuestas: vPropuestas, mejoras: vMejoras };
+const VISTAS = { 'empresa-dinero': vEmpresaDinero, anuncios: vAnuncios, inicio: vInicio, informe: vInforme, 'informe-diario': vInforme, calendario: vCalendario, cerebro: vCerebro, trabajos: vTrabajos, solicitudes: vSolicitudes, clientes: vSolicitudes, equipo: vEquipo, webs: vWebs, proyectos: vProyectos, finanzas: vFinanzasHub, banco: vBanco, inversiones: vInversiones, agentes: vAgentes, torre: vTorre, propuestas: vPropuestas, mejoras: vMejoras };
 let vistaPintada = null;
 function globo(id, n, titulo) { const el = $(id); if (!el) return; el.hidden = !n; el.textContent = n > 99 ? '99+' : n; el.title = titulo || ''; }
 function insignia(id, clave, aqui, ids, titulo) {
@@ -5638,7 +5640,7 @@ function render() {
   const side = $('side'); if (side?.classList.contains('abierta')) { side.classList.remove('abierta'); $('masBtn')?.setAttribute('aria-expanded', 'false'); }
   const md = $('masDrawer'); if (md && !md.hidden) { md.hidden = true; $('masBtn')?.setAttribute('aria-expanded', 'false'); }
   const sec = document.querySelector(`#nav a[data-v="${vNav}"]`)?.dataset.sec;
-  $('fabDir').hidden = view === 'directora' || (view === 'agentes' && ageTab === 'pedidos');
+  $('fabDir').hidden = true;
 
   // (3-12-2026) Los números del menú cuentan solo lo NUEVO que aún no has visto: al entrar en el apartado se quitan.
   // (paso 4, R12) Los globos cuentan lo PENDIENTE: bajan solo cuando lo resuelves
@@ -5657,7 +5659,7 @@ function render() {
   try { $('main').innerHTML = VISTAS[view](); document.querySelectorAll('#main .bform').forEach(syncBForm); const tj = document.querySelector('.tj-tabs .on'); if (tj) tj.parentElement.scrollLeft = Math.max(0, tj.offsetLeft - 12); if (mismaVista && scrollY !== yAntes) scrollTo(0, yAntes); } catch (e) { console.error(e); $('main').innerHTML = errorCaja('Esta sección no se ha podido mostrar.', e.message, 'redibujar'); }
 }
 function ruta() {
-  let [v, q] = location.hash.slice(1).split('?');
+  let [v, q] = location.hash.slice(1).split('?'); if(v==='directora'){v='inicio';history.replaceState(null,'','#inicio');}
   if (ALIAS[v] && !(EN_APP && ['banco','inversiones'].includes(v))) { const [base, tab] = ALIAS[v]; if (base === 'finanzas') hubTab = tab; else { ageTab = tab; agFiltro = { mejorar: 'prop' }[tab] || 'todo'; } v = base; } else if (v === 'finanzas') hubTab = 'resumen'; else if (v === 'agentes') { ageTab = 'mejorar'; agFiltro = FILTRO_AG[new URLSearchParams(q || '').get('f')] || 'todo'; } view = VISTAS[v] ? v : 'inicio'; render(); $('main').focus({ preventScroll: true }); scrollTo(0, 0); if (q === 'prestamos') requestAnimationFrame(() => $('prestamos')?.scrollIntoView({ block: 'start' })); leerAvisosRuta(); }
 addEventListener('hashchange', ruta);
 // (9-12) La app del móvil pide abrir un trabajo o una solicitud: #trabajos?job=ID (&editar=1) · #solicitudes?conv=ID.

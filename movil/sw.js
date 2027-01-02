@@ -1,6 +1,7 @@
 // Núcleo Voz · service worker: guarda la app para abrir rápido y muestra los avisos.
-const CACHE = 'nucleo-v1';
-const APP = ['./', 'index.html', 'estilo.css?v=1', 'app.js?v=1', 'icono.svg', 'manifest.webmanifest'];
+importScripts('./clase-aviso.js');
+const CACHE = 'nucleo-v47';
+const APP = ['./', 'index.html', 'estilo.css?v=5','nucleo.css?v=45','midnight.css?v=8','noca-ui.css?v=47','agente.png','icono-192.png','app.js?v=92', 'icono.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
@@ -10,7 +11,13 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json(); } catch { d = { titulo: 'Tramo', cuerpo: e.data?.text() || '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Tramo', { body: d.cuerpo || '', tag: d.etiqueta || 'nucleo', icon: 'icono-192.png', badge: 'icono-192.png', data: { url: d.url || './#avisos' } }));
+  const tipo = self.claseAvisoTramo(d), pide = tipo === 'decision';
+  const prefijo = pide ? 'Agente · Necesita tu respuesta' : tipo ? 'Agente · Mensaje' : 'Tramo';
+  const icon = tipo ? 'agente.png' : 'icono-192.png';
+  e.waitUntil(self.registration.showNotification(prefijo + (d.titulo && d.titulo!==prefijo ? ' · '+d.titulo : ''), {
+    body:d.cuerpo || '', tag:d.etiqueta && d.etiqueta!=='nucleo' ? (tipo||'tramo')+'-'+d.etiqueta : undefined,
+    icon, badge:icon, vibrate:pide?[180,120,240]:[90], data:{url:d.url || (pide?'./#propuestas':tipo?'./#avisos':'./#notificaciones')}
+  }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

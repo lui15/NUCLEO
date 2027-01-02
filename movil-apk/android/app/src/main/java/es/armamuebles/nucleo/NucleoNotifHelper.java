@@ -45,7 +45,7 @@ final class NucleoNotifHelper {
         if (nm == null) return;
         NotificationChannel ch = new NotificationChannel(
                 CANAL_ID,
-                "Avisos de Núcleo",
+                "Avisos de TRAMO",
                 NotificationManager.IMPORTANCE_HIGH
         );
         ch.setDescription("Avisos de agentes, solicitudes web y trabajos");
@@ -86,8 +86,8 @@ final class NucleoNotifHelper {
                     String key = "notif:" + id;
                     if (vistos.contains(key)) continue;
 
-                    String title = n.optString("title", "Núcleo").trim();
-                    if (title.isEmpty()) title = "Núcleo";
+                    String title = n.optString("title", "TRAMO").trim();
+                    if (title.isEmpty()) title = "TRAMO";
                     String body = n.optString("body", "").trim();
                     String type = n.optString("type", "").toLowerCase(Locale.ROOT);
                     JSONObject data = n.optJSONObject("data");
@@ -149,7 +149,7 @@ final class NucleoNotifHelper {
                     if (vistos.contains(key)) continue;
                     if (primera && i > 0) { vistos.add(key); cambio = true; continue; }
 
-                    String title = it.optString("title", it.optString("titulo", "Núcleo")).trim();
+                    String title = it.optString("title", it.optString("titulo", "TRAMO")).trim();
                     String body = it.optString("body", it.optString("texto", "")).trim();
                     String ruta = it.optString("ruta", "#avisos");
                     if (!ruta.matches("#(negocio|inicio|dinero|avisos)")) ruta = "#avisos";
@@ -173,7 +173,7 @@ final class NucleoNotifHelper {
                     String key = "sol:" + hoyMadrid() + ":" + sol;
                     if (!vistos.contains(key)) {
                         String title = sol == 1 ? "1 solicitud web nueva" : sol + " solicitudes web nuevas";
-                        String body = "Tienes solicitudes nuevas esperando revisión en Núcleo.";
+                        String body = "Tienes solicitudes nuevas esperando revisión en TRAMO.";
                         java.util.Map<String, String> campos = new java.util.HashMap<>(); campos.put("type", "solicitud"); campos.put("ruta", "#solicitudes"); NucleoFcm.mostrar(ctx, key, title, body, campos);
                         vistos.add(key);
                         cambio = true;

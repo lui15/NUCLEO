@@ -288,19 +288,31 @@ public abstract class NucleoWidget extends AppWidgetProvider {
         // Toques
         v.setOnClickPendingIntent(R.id.w_raiz, abrirApp(ctx, "", 2));
         v.setOnClickPendingIntent(R.id.z_cab, abrirApp(ctx, "#avisos", 1));
-        v.setOnClickPendingIntent(R.id.z_nova, abrirApp(ctx, "#hablar?voz=1", 7));
+        v.setOnClickPendingIntent(R.id.z_nova, abrirApp(ctx, "#control", 7));
         // Todo abre la app por su apartado (Luis, 9-12): nada va a la web
         PendingIntent trab = abrirApp(ctx, "#negocio?ir=caja", 5), din = abrirApp(ctx, "#dinero?ir=tarjetas", 6), lista = abrirApp(ctx, "#negocio", 4);
         v.setOnClickPendingIntent(R.id.z_din, din);
         v.setOnClickPendingIntent(R.id.z_mov, trab);
-        v.setOnClickPendingIntent(R.id.z_ing, trab);
-        v.setOnClickPendingIntent(R.id.z_gas, trab);
         v.setOnClickPendingIntent(R.id.z_aho, abrirApp(ctx, "#dinero?ir=ahorro", 8));
         v.setOnClickPendingIntent(R.id.z_trab, lista);
         v.setOnClickPendingIntent(R.id.z_cerrar, lista);
         v.setOnClickPendingIntent(R.id.z_sol, lista);
         v.setOnClickPendingIntent(R.id.z_webby, abrirApp(ctx, "#avisos", 1));
         v.setOnClickPendingIntent(R.id.z_hoy, lista);
+        // Mediano (27-12-2026): si NOCA espera algo, arriba lleva a decidirlo
+        if (lay == R.layout.widget_mediano) {
+            JSONObject nc = d.optJSONObject("noca");
+            v.setOnClickPendingIntent(R.id.z_cab, nc != null && nc.optInt("n") > 0 ? abrirApp(ctx, "#control", 11) : lista);
+            // Botón de NOCA: comenzar o parar. Si espera algo de Luis o la laptop está apagada, solo abre su pantalla.
+            boolean espera = nc != null && nc.optInt("n") > 0, viva = nc != null && nc.optBoolean("activa"), con = nc != null && nc.optBoolean("conectada");
+            v.setOnClickPendingIntent(R.id.z_noca, abrirApp(ctx, espera || !con ? "#control" : viva ? "#control?noca=parar" : "#control?noca=comenzar", 17));
+            v.setContentDescription(R.id.z_noca, espera || !con ? "Abrir NOCA" : viva ? "NOCA trabajando. Toca para parar" : "NOCA parada. Toca para comenzar");
+            v.setOnClickPendingIntent(R.id.z_din, abrirApp(ctx, "#dinero?t=general", 12));
+            v.setOnClickPendingIntent(R.id.z_trab, abrirApp(ctx, "#actividad?t=empresa", 16));
+            v.setOnClickPendingIntent(R.id.z_uber, abrirApp(ctx, "#actividad?t=uber", 13));
+            v.setOnClickPendingIntent(R.id.z_pagar, abrirApp(ctx, "#dinero?ir=pagas", 14));
+            v.setOnClickPendingIntent(R.id.z_cobrar, abrirApp(ctx, "#dinero?ir=cobras", 15));
+        }
         return v;
     }
 

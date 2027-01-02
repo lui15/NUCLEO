@@ -5,12 +5,12 @@
     <color name="w_pos">#FF15803D</color>
     <color name="w_neg">#FFDC2626</color>
     <color name="w_amar">#FFB45309</color>
-    <color name="w_acc">#FFF0532A</color>
+    <color name="w_acc">#FFC6F432</color>
     <color name="w_blanco">#FFFFFFFF</color>
     <color name="w_blanco_mut">#D9FFFFFF</color>
-    <string name="w_grande">Núcleo · grande</string>
-    <string name="w_mediano">Núcleo · mediano</string>
-    <string name="w_pequeno">Núcleo · pequeño</string>
-    <string name="w_micro">Núcleo · micrófono</string>
-    <string name="w_micro_d">Un toque y Nova te escucha</string>
+    <string name="w_grande">TRAMO · grande</string>
+    <string name="w_mediano">TRAMO · mediano</string>
+    <string name="w_pequeno">TRAMO · pequeño</string>
+    <string name="w_micro">TRAMO · micrófono</string>
+    <string name="w_micro_d">Un toque y NOCA te escucha</string>
 </resources>

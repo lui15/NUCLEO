@@ -1,3 +1,4 @@
+import {chatHead,hello} from './noca-ui.js';
 // Núcleo en el móvil — NOCA (Claude Haiku) como pantalla principal: escribir, dictar, «+» al cerebro y hablar.
 // Avisos (aprobar/rechazar) y notas en el menú. La clave de Supabase es la "publishable" (pública por diseño):
 // los datos los protege tu sesión y el RLS. La de Haiku nunca llega al móvil: vive en Supabase.
@@ -12,7 +13,7 @@ import { esDebo } from '../comun/prestamos.js';
 import { vigilarLetra } from '../comun/letra.js?v=1';
 vigilarLetra();
 import { PANTALLAS, PRINCIPALES, I as IC, CO, nuevas, iniciar, hojaAbierta, cerrarHoja, irParte, abrirSol, abrirMenu, verPestana } from './pantallas.js?v=70';
-import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, contestadoHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO, desdeWidget } from './control.js?v=8';
+import { pestNoca, desdeNoca, dormir, puedePintar, alSalir, conectado, LAP, nocaPc, nocaEstado, preguntaHTML, pendientesAgente, contestadoHTML, nocaClave, nocaLinea, QUE_HA_LLEGADO, desdeWidget } from './control.js?v=9';
 import { empezar, terminar, apuntarHecho, activa, descanso, levantarse, TA } from './personal.js?v=1';
 
 const sb = createClient('https://cheyhtidyfthlgodzrhh.supabase.co', 'sb_publishable_6HCszFYUY90QLTkNaeRKWA_FhJIgRsP', { auth: { storageKey: 'nucleo-movil', persistSession: true, autoRefreshToken: true } });
@@ -424,16 +425,17 @@ const I = {
 };
 const saludo = () => { const h = new Date().getHours(); return h < 13 ? 'Buenos días, Luis' : h < 20 ? 'Buenas tardes, Luis' : 'Buenas noches, Luis'; };
 function hiloHTML() {
-  const vacio = !DIR.msgs.length && !ACC.length, pre = preguntaHTML(), sug = `<div class="sugs">${SUGS.map((s) => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
-  if (vacio && (pre || contestadoHTML()) && DIR.estado !== 'pensando' && !DIR.error) return pre + contestadoHTML() + sug;
-  if (!DIR.msgs.length && !ACC.length && !preguntaHTML()) return `<div class="hola"><img src="icono.svg" alt="" width="52" height="52"><h1>${esc(saludo())}.<br><span>¿En qué nos enfocamos?</span></h1><div class="sugs">${SUGS.map((s) => `<button data-sug="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`;
-  return contestadoHTML(true) + DIR.msgs.map((m) => m.rol === 'tool' ? `<div class="tool">🔎 ${esc(m.texto)}</div>`
+  const consultas = pendientesAgente();
+  const avisos = D.campana.filter(n=>!n.read_at && claseAviso(n));
+  const extras = avisos.map(n=>'<a class="ag-card '+claseAviso(n)+'" href="#notificaciones"><strong>'+origenCampana(n)[0]+'</strong>'+esc(n.title||n.body||'Ver aviso')+'</a>').join('') + preguntaHTML(consultas);
+  if(!DIR.msgs.length&&!ACC.length&&!DIR.error&&DIR.estado!=='pensando')return extras || hello;
+  return DIR.msgs.map((m) => m.rol === 'tool' ? `<div class="tool">🔎 ${esc(m.texto)}</div>`
     : m.rol === 'archivo' ? `<div class="archivo ${m.estado}"><span>${m.estado === 'error' ? '⚠️' : m.estado === 'listo' ? '✅' : '📄'}</span><div><b>${esc(m.texto)}</b><small>${esc(m.detalle || '')}</small></div></div>`
     : `<div class="msg ${m.rol}">${m.rol === 'ella' ? (otroIdioma(m.texto) ? '…' : md(m.texto)) : esc(m.texto)}</div>`).join('')
     + ACC.map((a) => { const [t, x] = descAccion(a); return `<div class="accion"><div class="t">${esc(t)}</div><div>${esc(x)}</div><div class="row"><button class="ok" data-acc="si">Sí, guárdalo</button><button class="no" data-acc="no">No</button></div></div>`; }).join('')
-    + preguntaHTML()
+
     + (DIR.estado === 'pensando' ? '<div class="pensando"><i></i><i></i><i></i></div>' : '')
-    + (DIR.error ? `<div class="aviso-error">⚠️ ${esc(DIR.error)}</div>` : '');
+    + (DIR.error ? `<div class="aviso-error">⚠️ ${esc(DIR.error)}</div>` : '') + extras;
 }
 document.addEventListener('click', (e) => { if (e.target.closest?.('#orbe')) directora.cortar(); }); // tocar el círculo: se calla y te escucha
 function pintarHilo() { const h = $('hilo'); if (!h) return; h.innerHTML = hiloHTML(); h.scrollTop = DIR.msgs.length || ACC.length ? h.scrollHeight : 0; }
@@ -468,22 +470,29 @@ function enviar(t) {
 const ajustar = (ta) => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 150) + 'px'; };
 function principal() { const b = $('btnPrincipal'), ta = $('txt'); if (!b || !ta) return; const hay = !!ta.value.trim(); b.dataset.a = hay ? 'enviar' : 'vivo'; b.innerHTML = hay ? I.enviar : I.ondas; b.setAttribute('aria-label', hay ? 'Enviar' : 'Hablar en directo'); }
 
-// ----- dictar: el micrófono escribe y lo envía; la respuesta llega escrita -----
+let holding=false;
+function draftVoice(t){const ta=$('txt');if(!ta)return;ta.value=(ta.value+' '+t).trim();ajustar(ta);principal()}
+document.addEventListener('pointerdown',e=>{
+ const b=e.target.closest('#btnDictar');if(!b||e.button!==0||DIR.dictando)return;
+ e.preventDefault();b.setPointerCapture(e.pointerId);holding=true;dictar()
+});
+document.addEventListener('lostpointercapture',e=>{if(e.target.id==='btnDictar'){holding=false;if(DIR.dictando)dictar()}});
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 async function dictar() {
   if (DIR.dictando) { try { NATIVO?.SpeechRecognition ? await NATIVO.SpeechRecognition.stop() : DIR.rec?.stop(); } catch { /* */ } return; }
   if (NATIVO?.SpeechRecognition) {
     const P = NATIVO.SpeechRecognition;
     try { let p = await P.checkPermissions(); if (p.speechRecognition !== 'granted') p = await P.requestPermissions(); if (p.speechRecognition !== 'granted') return toast('Permite el micrófono para dictar.', true); } catch { /* */ }
-    DIR.dictando = true; pintarEstado();
+    if(!holding)return; DIR.dictando = true; pintarEstado();
     let t = ''; try { const r = await P.start({ language: 'es-ES', maxResults: 1, partialResults: false, popup: false }); t = (r?.matches?.[0] || '').trim(); } catch { /* */ }
     DIR.dictando = false; pintarEstado();
-    if (t) enviar(t);
+    if (t) draftVoice(t);
     return;
   }
   if (!SR) return toast('Aquí no puedo dictar. Usa el botón de las ondas.', true);
   const r = new SR(); DIR.rec = r; r.lang = 'es-ES'; r.interimResults = false;
-  r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript; if (t) enviar(t); };
+  r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript; if (t) draftVoice(t); };
   r.onend = () => { DIR.dictando = false; pintarEstado(); };
   DIR.dictando = true; pintarEstado(); try { r.start(); } catch { DIR.dictando = false; pintarEstado(); }
 }
@@ -527,18 +536,26 @@ async function subir(files) {
 
 // ================= vistas =================
 let view = 'inicio';
+const sessions=[];
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-history]'))return;
+  const panel=$('nxHistory');panel.hidden=!panel.hidden;
+  panel.innerHTML='<button data-history>Cerrar historial</button><h2>Esta sesión</h2>'+[DIR.msgs,...sessions].filter(l=>l.length).map(l=>'<details><summary>'+esc(l[0].texto.slice(0,60))+'</summary>'+l.map(m=>'<p>'+esc(m.texto)+'</p>').join('')+'</details>').join('')+'<small>Solo se conserva mientras la app sigue abierta.</small>';
+});
+
 function vHablar() {
-  return `<section class="gem">
-    <div class="noca-cab">${pestNoca('hablar')}<div id="nocaLin">${nocaLinea()}</div>${directora.enVoz ? '' : `<button class="btn con-ico" data-a="vivo">${I.mic}<span>Hablar con NOCA</span></button>`}</div>
+  return `${pestNoca('hablar')}<section class="gem">${chatHead}
+    <div hidden id="nxHistory"></div>
     <div class="hilo" id="hilo">${hiloHTML()}</div>
     <div class="abajo">
       <div class="estado" id="estado"></div>
       <form class="barra" id="fTxt">
         <button type="button" class="b" data-a="mas" aria-label="Subir factura, foto o documento">${I.mas}</button>
-        <textarea id="txt" rows="1" placeholder="Pregúntale a NOCA" enterkeyhint="send"></textarea>
+        <textarea id="txt" rows="1" placeholder="Escribe al agente…" enterkeyhint="send"></textarea>
         <button type="button" class="b" id="btnDictar" data-a="dictar" aria-label="Dictar">${I.mic}</button>
         <button type="button" class="p" id="btnPrincipal" data-a="vivo" aria-label="Hablar en directo">${I.ondas}</button>
       </form>
+      <small class="hint">Mantén pulsado el micrófono para dictar</small>
       <input type="file" id="archivo" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.heic">
     </div>
     <div class="capa" id="capa" hidden>
@@ -582,7 +599,12 @@ function tarjeta(i) {
 const campFecha = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Madrid', year:'numeric', month:'2-digit', day:'2-digit' });
 const campHora = new Intl.DateTimeFormat('es-ES', { timeZone:'Europe/Madrid', hour:'2-digit', minute:'2-digit' });
 let campAbierta = '';
+import './clase-aviso.js';
+const claseAviso=globalThis.claseAvisoTramo;
 function origenCampana(n) {
+  const clase=claseAviso(n);
+  if(clase==='decision') return ['Agente · Necesita tu respuesta','agentes','#ffc155','#propuestas','Revisar'];
+  if(clase==='mensaje') return ['Agente · Mensaje','agentes','#68dedc','#avisos','Ver avisos'];
   const tipo = String(n.type || '').toLowerCase(), web = String(n.data?.web || n.data?.source || '').toLowerCase();
   if (/resumen|agenda_diaria/.test(tipo)) return ['Agenda de hoy', 'calendario', '#7cccf9', '#calendario','Ver agenda'];
   if (/solicitud|request|lead/.test(tipo)) return [WEB_OPP[web] || (web === 'obralocalmadrid' ? 'ObraLocal Madrid' : 'Solicitudes'), 'bell', web === 'armamuebles' ? '#ffd178' : web.startsWith('obralocal') ? '#ff898e' : '#7cccf9', '#solicitudes','Ver solicitudes'];
@@ -590,7 +612,6 @@ function origenCampana(n) {
   if (/banco|nomina|pago|payment/.test(tipo)) return ['Finanzas', 'dinero', '#75dfb1', '#finanzas','Ver finanzas'];
   if (/agenda|evento/.test(tipo)) return ['Calendario', 'calendario', '#7cccf9', '#calendario','Ver calendario'];
   if (/nota|recordatorio/.test(tipo)) return ['Notas', 'nota', '#ffd178', '#notas','Ver notas'];
-  if (/agente|informe|tarea|propuesta/.test(tipo)) return ['Agentes', 'agentes', '#ffad87', '#avisos','Ver agentes'];
   return ['Tramo', 'bell', '#a8bbfb', '', ''];
 }
 function vNotificaciones() {
@@ -609,7 +630,7 @@ function vNotificaciones() {
     const destino = (ruta === '#trabajos' && id) ? ruta + '?job=' + id + '&desde=inicio' : ruta;
     const resumen = n.body ? '<span class="camp-vista-previa">' + esc(n.body) + '</span>' : '';
     return '<details class="camp-fila' + (n.read_at ? '' : ' camp-nueva') + '" data-camp-id="' + esc(n.id) + '"' + (campAbierta === n.id ? ' open' : '') + '>'
-      + '<summary><span class="camp-icono" style="--origen:' + color + '" aria-hidden="true">' + IC(ico) + '</span>'
+      + '<summary><span class="camp-icono" style="--origen:' + color + '" aria-hidden="true">' + '<img width="32" height="32" src="'+(claseAviso(n)?'agente.png':'icono-192.png')+'" alt=""></span>'
       + '<span class="camp-texto"><span class="camp-meta">' + esc(origen) + (dia ? ' · ' + esc(dia === hoy ? campHora.format(fecha) : fechaCorta(n.created_at)) : '') + '</span>'
       + '<b>' + esc(n.title || 'Aviso de Tramo') + '</b>' + resumen + '</span><span class="camp-punto" aria-label="' + (n.read_at ? 'Leído' : 'Sin leer') + '"></span></summary>'
       + '<div class="camp-detalle">' + (n.body ? '<p>' + esc(n.body) + '</p>' : '') + (destino ? '<a href="' + esc(destino) + '">' + esc(accion) + '</a>' : '') + '</div></details>';
@@ -830,7 +851,7 @@ hojaConAtras($('d'));
 function vAjustes() {
   const actual = localStorage.getItem('nv-ritmo') || 'Normal';
   return `<section class="pag">
-    <div class="card"><b>Voz de NOCA</b><p class="sm mut">Lo rápido que habla. El tipo de voz se cambia en los ajustes de voz de tu móvil.</p><div class="voces">${RITMOS.map((v) => `<button class="${v === actual ? 'on' : ''}" data-voz="${v}">${v}</button>`).join('')}</div></div>
+
     <div class="card"><b>Avisos</b><p class="sm mut">Todo lo de tus agentes (propuestas, avisos, informes y respuestas) está en Avisos, en una sola lista, igual que en Tramo del ordenador.</p></div>
     <div class="card"><b>Sesión</b><p class="sm mut" id="quien"></p><button class="btn2" data-act="salir">Salir</button></div>
     </section>`;
@@ -888,7 +909,7 @@ addEventListener('message', (e) => {
     if (h !== location.hash) location.hash = h;
   }
 });
-const VISTAS = { panel: [() => '', ''], ...PANTALLAS, hablar: [vHablar, 'NOCA'], avisos: [vAvisos, 'AGENTES'], notificaciones: [vNotificaciones, 'NOTIFICACIONES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
+const VISTAS = { panel: [() => '', ''], ...PANTALLAS, avisos: [vAvisos, 'AGENTES'], notificaciones: [vNotificaciones, 'NOTIFICACIONES'], notas: [vNotas, 'NOTAS'], ajustes: [vAjustes, 'AJUSTES'] };
 // Al volver a pintar la misma pantalla, lo que Luis está mirando se queda en su sitio aunque arriba entre o salga algo.
 let tocado = 0, dedo = null; document.addEventListener('pointerdown', (e) => { tocado = Date.now(); dedo = e.target.closest?.('a[href],button,summary,[data-id]') || null; }, true);
 const seVe = (e) => e.getClientRects().length && (!e.checkVisibility || e.checkVisibility()), rotulo = (e) => e.tagName + (e.getAttribute('aria-label') || e.textContent).trim();
@@ -908,7 +929,9 @@ let pintada = '', secc = '', ultima = 'inicio'; // ultima = última pantalla de 
 function pintar() {
   const m = $('main'), nueva = pintada !== view, y = m.scrollTop, yPag = m.querySelector('.pag')?.scrollTop || 0, nuc = !!PANTALLAS[view], ancla = nueva ? null : anclar(m, nuc ? m : m.querySelector('.pag') || m);
   m.className = nuc ? 'nuc' + (nueva ? ' entra' : '') : '';
-  m.innerHTML = VISTAS[view][0](); m.scrollTop = nuc && !nueva ? y : 0;
+  if(!nueva&&view==='mensajes'&&document.activeElement?.closest('.decide')&&!puedePintar())return;
+  const expanded=[...m.querySelectorAll('details[open][id]')].map(e=>e.id);
+  m.innerHTML = VISTAS[view][0]();for(const id of expanded)if($(id))$(id).open=true; m.scrollTop = nuc && !nueva ? y : 0;
   const pag = m.querySelector('.pag'); if (pag && !nueva) pag.scrollTop = yPag; if (ancla) volverA(m, nuc ? m : pag || m, ancla);
   if (view === 'avisos') { const c = m.querySelector('.ag-chips'), o = c?.querySelector('.on'); if (o) c.scrollLeft = o.offsetLeft - c.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; }
   pintada = view;
@@ -922,21 +945,42 @@ function pintar() {
 // Cabecera (título grande en las pantallas de la barra) y barra de abajo, con sus globos
 const cap1 = (t) => (t === 'NOCA' ? t : t[0] + t.slice(1).toLowerCase());
 const NAV = [['inicio', 'Inicio', 'inicio'], ['actividad', 'Actividad', 'actividad'], 0, ['dinero', 'Mi dinero', 'dinero'], ['personal', 'Personal', 'personal']];
+// La alerta de actividad es "sin ver", no "sin atender". No modifica el estado de la solicitud.
+const CLAVE_SOL_VISTAS = 'solicitudes-vistas-47';
+let solVistas = new Set();
+try { solVistas = new Set(JSON.parse(localStorage.getItem(CLAVE_SOL_VISTAS) || '[]')); } catch {}
+function solicitudesSinVer() {
+ if (!N.solOk) return 0;
+ const activas = N.requests.filter(r => !r.reviewed_at);
+ return activas.filter(r => !solVistas.has(String(r.id))).length;
+}
+function verSolicitudesActividad() {
+ if (!N.solOk) return;
+ let cambio=false;
+ for (const r of N.requests) if (!r.reviewed_at && !solVistas.has(String(r.id))) { solVistas.add(String(r.id)); cambio=true; }
+ if (cambio) try { localStorage.setItem(CLAVE_SOL_VISTAS, JSON.stringify([...solVistas])); } catch {}
+}
 function globoAv() {
+  if ((view === 'actividad' || (view === 'panel' && secc === 'solicitudes')) && document.visibilityState === 'visible') verSolicitudesActividad();
   const av = D.campana.filter((n) => !n.read_at).length, globo = (k) => (k ? `<span class="gl">${k > 99 ? '99+' : k}</span>` : '');
   const pp = PRINCIPALES.includes(view), P = PANTALLAS[view], tit = view === 'panel' ? cap1(SECC[secc]) : P ? P[1] : cap1(VISTAS[view][1]);
   $('cab').className = 'cab' + (pp ? ' grande' : '');
   $('cab').innerHTML = `${pp ? '' : `<a class="ico" href="#${ultima}" aria-label="Volver">${IC('atras')}</a>`}<div class="cab-t">${P ? `<h1 class="cab-tit">${tit}</h1><span class="cab-sub">${P[2]()}</span>` : `<span class="cab-tit">${tit}</span>`}</div>${view === 'hablar' ? `<button class="ico" data-act="nueva" aria-label="Nueva conversación">${IC('plus')}</button>` : ''}<a class="ico campana" href="#notificaciones" aria-label="Notificaciones sin leer: ${av}">${IC('bell')}${globo(av)}</a>`;
-  const b = pp ? view : ['gimnasio', 'guitarra', 'sueno', 'peso'].includes(view) ? 'personal' : ''; $('fab').classList.toggle('on', view === 'control' || view === 'hablar');
-  $('nav').innerHTML = NAV.map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''}>${IC(x[2])}<span>${x[1]}</span>${x[0] === 'actividad' && nuevas() ? `<span class="gl">${nuevas()}<span class="vh"> solicitudes sin ver</span></span>` : ''}</a>` : `<button class="mas" data-hj="menu" aria-label="Todos tus accesos">${IC('menu')}</button>`)).join('');
+  const b = pp ? view : ['gimnasio', 'guitarra', 'sueno', 'peso'].includes(view) ? 'personal' : '';
+  $('mando').classList.toggle('on',view==='control');
+  const tipos = D.campana.filter(n=>!n.read_at).map(claseAviso);
+  const decidir = tipos.includes('decision') || pendientesAgente().length>0;
+  const mensajes = tipos.filter(k=>k==='mensaje').length;
+  $('nav').innerHTML = NAV.map((x) => (x ? `<a href="#${x[0]}"${b === x[0] ? ' class="on" aria-current="page"' : ''}>${IC(x[2])}<span>${x[1]}</span>${x[0] === 'actividad' && solicitudesSinVer() ? `<span class="gl">${solicitudesSinVer()}<span class="vh"> solicitudes sin ver</span></span>` : ''}</a>` : `<button class="mas" data-hj="menu" aria-label="Todos tus accesos">${IC('menu')}</button>`)).join('');
 }
 // Los avisos al móvil abren #agentes?f=…, #observaciones o #propuestas: todos llevan a la bandeja de Avisos con su filtro
 const ALIAS = { agentes: ['avisos', 'todo'], observaciones: ['avisos', 'todo'], 'te-informan': ['avisos', 'todo'], propuestas: ['avisos', 'prop'], 'por-mejorar': ['avisos', 'prop'], decides: ['avisos', 'prop'], respuestas: ['avisos', 'resp'] };
 const FILTRO = { todo: 'todo', prop: 'prop', av: 'av', inf: 'inf', resp: 'resp', propuestas: 'prop', avisos: 'av', informes: 'inf', respuestas: 'resp' };
 function ruta() {
   let [v, q] = location.hash.slice(1).split('?');
+  if(['mensajes','hablar','voz','directora'].includes(v)){v='control';history.replaceState(null,'','#control');}
   const params = new URLSearchParams(q || '');
-  const autoVoz = v === 'voz' || params.get('voz') === '1';
+  const autoVoz = false;
   if (v === 'voz') v = 'hablar';
   if (ALIAS[v]) { agF = FILTRO[params.get('f')] || ALIAS[v][1]; v = ALIAS[v][0]; }
   const intencion = (v==='trabajos' && params.has('job')) ? 'trabajo' : (v==='solicitudes' && params.has('conv')) ? 'solicitud' : '';
@@ -998,8 +1042,8 @@ async function refrescar() {
 }
 // Mi control: mientras se mira, el estado del ordenador se pregunta cada 5 segundos
 let pcAntes = false;
-let nocaAntes = ''; setInterval(async () => { if (view !== 'hablar' || document.hidden || $('app').hidden) return; try { await cargarPc(); const c = nocaClave(); if (c !== nocaAntes && puedePintar()) { nocaAntes = c; const l = $('nocaLin'); if (l) l.innerHTML = nocaLinea(); pintarHilo(); } } catch { /* se ve en Mi control */ } }, 4000);
-setInterval(async () => { if (view !== 'control' || document.hidden || $('app').hidden) return; try { const c = await cargarPc(), v = conectado(); if ((c || v !== pcAntes) && puedePintar() && !hojaAbierta() && view === 'control') pintar(); pcAntes = v; } catch { /* se ve en la señal */ } }, 5000);
+let nocaAntes = ''; setInterval(async () => { if (view !== 'hablar' || document.hidden || $('app').hidden) return; try { await cargarPc(); const c = conectado()+nocaClave()+JSON.stringify(D.campana.filter(n=>!n.read_at&&claseAviso(n)).map(n=>n.id)); if (c !== nocaAntes && puedePintar()) { nocaAntes = c; globoAv(); pintarHilo(); } } catch { /* se ve en Mi control */ } }, 4000);
+setInterval(async () => { if (!['control','mensajes'].includes(view) || document.hidden || $('app').hidden) return; try { const c = await cargarPc(), v = conectado(); if ((c || v !== pcAntes) && puedePintar() && !hojaAbierta() && ['control','mensajes'].includes(view)) pintar(); pcAntes = v; } catch { /* se ve en la señal */ } }, 5000);
 iniciar({
   toast, pintar, repintaChat: pintarHilo, notas: () => cargarAvisos(),
   porDecidir: () => D.opps.length,
@@ -1010,11 +1054,11 @@ iniciar({
 // ================= eventos =================
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('button'); if (!el) return;
-  if ('nova' in el.dataset) { if (view !== 'hablar') location.hash = '#hablar'; directora.empezarVoz(el.dataset.nova === 'nota' ? SAL_NOTA : undefined); return pintarEstado(); }
+  if ('nova' in el.dataset) { location.hash = '#control'; return; }
   if (el.dataset.sube) { elegirYSubir(el.dataset.sube); return cerrarHoja(); }
   const a = el.dataset.a;
   if (a === 'mas') return $('archivo').click();
-  if (a === 'dictar') return dictar();
+  if (a === 'dictar') {if(e.detail===0){holding=!DIR.dictando;return dictar()}return}
   if (a === 'vivo') { directora.empezarVoz(); return pintarEstado(); }
   if (a === 'enviar') return enviar($('txt').value);
   if (a === 'abrirApp') { directora.cerrar(); return MB?.abrirApp(); }
@@ -1024,7 +1068,7 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.sug) return enviar(el.dataset.sug);
   if (el.dataset.acc === 'si') { const r = await guardarAcciones(); DIR.msgs.push({ rol: 'ella', texto: r.every((x) => x.ok) ? 'Hecho, guardado.' : 'No he podido guardarlo todo.' }); return pintarHilo(); }
   if (el.dataset.acc === 'no') { ACC = []; return pintarHilo(); }
-  if (el.dataset.act === 'nueva') { directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
+  if (el.dataset.act === 'nueva') { if(DIR.estado==='pensando'||ACC.length||directora.enVoz||DIR.dictando)return toast('Termina primero la acción pendiente.'); if(DIR.msgs.length)sessions.unshift(DIR.msgs.slice());directora.olvidar(); DIR.msgs = []; ACC = []; DIR.error = ''; location.hash = '#hablar'; return pintar(); }
   if (el.dataset.act === 'salir') { directora.cerrar(); await sb.auth.signOut({ scope: 'local' }); location.reload(); return; }
   if (el.dataset.voz) { localStorage.setItem('nv-ritmo', el.dataset.voz); toast(`Velocidad: ${el.dataset.voz}.`); return pintar(); }
   if (el.dataset.agf) { agF = el.dataset.agf; abierto = null; return pintar(); }
@@ -1097,7 +1141,7 @@ async function arrancarMini() {
   window.nucleoListo = 1; directora.empezarVoz(SAL_NOTA); pintarEstado();
 }
 async function arrancar() {
-  if (MINI) return arrancarMini();
+  if (MINI) { MB?.abrirApp?.(); return MB?.cerrar?.(); }
   const { data } = await sb.auth.getSession();
   if (!data.session) { $('login').hidden = false; $('app').hidden = true; return; }
   const { data: dueno } = await sb.rpc('es_dueno_finanzas');

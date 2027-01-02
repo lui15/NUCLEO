@@ -17,9 +17,9 @@ mkdirSync(`${out}/panel`);
 await build({ ...comun, entryPoints: ['../app.js'], outfile: `${out}/panel/app.js` });
 for (const f of ['estilo.css', 'moderno.css', 'midnight-app.css', 'logo.svg']) cpSync(`../${f}`, `${out}/panel/${f}`);
 writeFileSync(`${out}/panel/index.html`, readFileSync('../index.html', 'utf8').replace(/\?v=\d+/g, ''));
-for (const f of ['estilo.css', 'nucleo.css', 'midnight.css', 'icono.svg', 'icono-192.png', 'icono-512.png']) cpSync(`${src}/${f}`, `${out}/${f}`);
+for (const f of ['estilo.css', 'nucleo.css', 'midnight.css', 'noca-ui.css', 'agente.png', 'icono.svg', 'icono-192.png', 'icono-512.png']) cpSync(`${src}/${f}`, `${out}/${f}`);
 let html = readFileSync(`${src}/index.html`, 'utf8')
   .replace(/<link rel="manifest"[^>]*>\n?/, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '')
-  .replace(/app\.js\?v=\d+/, 'app.js').replace(/(estilo|nucleo|midnight)\.css\?v=\d+/g, '$1.css');
+  .replace(/app\.js\?v=\d+/, 'app.js').replace(/(estilo|nucleo|midnight|noca-ui)\.css\?v=\d+/g, '$1.css');
 writeFileSync(`${out}/index.html`, html);
 console.log('www listo');
