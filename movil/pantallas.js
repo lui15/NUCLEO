@@ -1,3 +1,4 @@
+import {renderUber, iniciarUber, resumenUberInicio, valorRangoUber} from './uber.js';
 import {solicitudDatos,solicitudMensaje,solicitudCanales} from '../comun/solicitud-contacto.js';
 import {editarCasa, tarjetaCasa} from "../comun/vivienda.js";
 import {guardarCasa} from "./datos.js";
@@ -134,7 +135,7 @@ function vInicio() {
     ${((R) => `<p class="rango-l">${insignia(R.r)}<span>Rango <b style="--rc:${R.r.c}">${R.r.n}</b>${R.sig ? ` · faltan ${eur(R.falta)} para ${R.sig.n}` : ''}</span></p>`)(rangoDe(em.ing, RANGOS.empresa))}
     <p class="sub">Te queda ${eur(em.margen)} · ${esc(textoReal(em, eur))}</p>
     <p class="sub">${dif ? `<span class="${dif > 0 ? 'up' : 'dn'}">${dif > 0 ? '▲' : '▼'} ${Math.abs(dif)} %</span> frente al ${Number(H.slice(8))} de ${mesNom(shiftMes(m, -1))}` : `${em.nFin} trabajo${em.nFin === 1 ? '' : 's'} terminado${em.nFin === 1 ? '' : 's'}`}${em.previsto ? ` · por hacer ${eur(em.previsto)}` : ''}</p>
-    <p class="sub">Uber · sin datos todavía</p>
+    <a class="sub" href="#actividad?t=uber">${resumenUberInicio()} ›</a>
     <button class="b2" data-hj="meta">${obj ? 'Cambiar meta' : 'Poner meta del mes'}</button>`), enl('#actividad?t=empresa', 'Actividad ›')) : ''}
   ${card('calendario', 'Lo siguiente', (ag.map(cosaFila).join('') || vacio('Hoy no tienes nada en la agenda.')) + (man.length ? `<p class="dia-sep">Mañana</p>${man.map(cosaFila).join('')}` : ''), enl('#calendario', 'Calendario ›'))}
   ${avisosEventosHTML()}
@@ -165,14 +166,9 @@ function escaleraHTML(escala, valor) {
 // ---------- ACTIVIDAD: mi empresa y Uber, por separado ----------
 function vActividad() {
   if (!N.ok) return cargando();
-  return `${pestanas('act', [['empresa', 'Mi empresa'], ['uber', 'Mi trabajo · Uber']])}${E.act === 'uber' ? vUber() : vEmpresa()}`;
+  return `${pestanas('act', [['empresa', 'Mi empresa'], ['uber', 'Uber y Cabify']])}${E.act === 'uber' ? vUber() : vEmpresa()}`;
 }
-function vUber() {
-  return `${rangoHTML('Uber', RANGOS.uber, null, 'Subirá con lo que ganes en cada jornada.')}
-  ${escaleraHTML(RANGOS.uber, null)}
-  ${card('dinero', 'Tu jornada', vacio('Todavía no hay jornadas de Uber apuntadas. El botón de comenzar a trabajar, las horas y las ganancias llegan en la fase de Uber.'))}
-  ${card('informe', 'Historial', vacio('Sin datos todavía.'))}`;
-}
+function vUber() { const v=valorRangoUber();return renderUber()+rangoHTML('Uber y Cabify',RANGOS.uber,v,'Facturación de jornadas registradas.')+escaleraHTML(RANGOS.uber,v); }
 function vEmpresa() {
   const mes = mesAct(), H = hoy(), em = empresaMes(mes), obj = N.error.central ? 0 : n(N.metas[mes]?.objetivo), p = obj ? Math.round((em.ing / obj) * 100) : 0;
   const gn = N.expenses.filter((e) => e.expense_date?.startsWith(mes)).length;
@@ -403,7 +399,7 @@ document.addEventListener('click',e=>{
 export function iniciar(prestado) {
   X = prestado;
   const kit = { I, card, fila, ico, dia, vacio, enl, fallo, cargando, hoja, cierra, D, X, pintar: () => X.pintar(), despertarExtra, trasDespertar };
-  iniciarPersonal(kit); iniciarControl(kit);
+  iniciarPersonal(kit); iniciarControl(kit); iniciarUber(kit);
   iniciarHistorial(() => X.pintar());
   let arrastre = false; // tras deslizar la pila, el toque no cuenta
   document.addEventListener('click', (e) => {

@@ -409,3 +409,85 @@ html.midnight #app .nuc .f.hecho .cx::before{background:#c6f432;border-color:#c6
 html.midnight #app .calp .si{background:#c6f432;color:#14171a}
 html.midnight body[data-vista=peso] #app .av.ic,html.midnight body[data-vista=personal] #app .caja .av.ic{background:#262d14}html.midnight body:is([data-vista=peso],[data-vista=personal]) #app .av.ic svg{color:#c6f432}
 html.midnight #app .nuc .tp-mb i{background:#c6f432}
+
+
+/* Jornadas: componentes Midnight de Tramo, no una paleta independiente. */
+html.midnight #pie nav a{position:relative;display:grid;grid-template-rows:38px 13px;align-content:center;justify-items:center;gap:3px;padding:3px 0;min-height:60px;border-radius:16px;overflow:visible}
+html.midnight #pie nav a svg,html.midnight #pie nav a.on svg{box-sizing:border-box!important;width:40px;height:38px;padding:8px!important;background:transparent!important;color:inherit;border:1px solid transparent!important;border-radius:11px!important}
+html.midnight #pie nav a.on{background:transparent!important;color:#d0f7df!important;box-shadow:none}
+html.midnight #pie nav a.on svg{background:#153d2a!important;border-color:#285c40!important;color:#e0f9e8!important}
+html.midnight #pie nav .gl{top:0;right:4px}
+.uber-screen{display:grid;gap:26px;padding-bottom:8px;min-width:0}
+.uber-screen *,.uber-dialog *{box-sizing:border-box}
+.uber-section{display:grid;gap:12px;min-width:0}
+.uber-line,.uber-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.uber-line h2,.uber-screen h2,.uber-dialog h2{color:var(--tx);margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.uber-jornada,.uber-panel,.uber-pend{border-radius:24px;padding:18px;background:var(--m-ficha);color:var(--tx);min-width:0}
+.uber-jornada{display:grid;gap:12px}
+.uber-jornada h2{font-size:22px}
+.uber-jornada p,.uber-screen p{margin:0;font-size:14px;color:var(--mut);line-height:1.45}
+.uber-kicker{font-size:12px;font-weight:600;color:var(--mut)}
+.uber-live{white-space:nowrap;display:flex;align-items:center;gap:6px;border-radius:99px;background:var(--m-pozo);color:var(--mut);padding:7px 10px;font-size:12px;font-weight:600}
+.uber-live::before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:#7d858b}
+.uber-live.vivo{color:var(--m-verde);background:var(--ok-b)}
+.uber-live.vivo::before{background:var(--m-verde)}
+.uber-btn{width:100%;border:0;min-height:50px;border-radius:99px;padding:11px 8px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;line-height:1.2}
+.uber-btn.principal{background:var(--m-naranja);color:var(--ctx);min-height:54px}
+.uber-btn.secundario{background:var(--m-pozo);color:var(--tx);border:1px solid var(--m-borde)}
+.uber-dos,.uber-sal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.uber-crono{display:block;color:var(--m-verde);font-size:36px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.uber-pend{display:grid;gap:12px;padding:16px}
+.uber-pend .uber-top b{font-size:16px;color:var(--tx)}
+.uber-pend p{margin-top:4px}
+.uber-pend .uber-btn{min-height:46px}
+.uber-text{border:0;background:transparent;color:var(--m-naranja);font:inherit;font-size:13px;font-weight:700;padding:8px 0;white-space:nowrap}
+.uber-mes{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;text-align:center;gap:8px;margin-bottom:18px}
+.uber-mes button{display:grid;place-items:center;min-height:38px;border:0;border-radius:50%;background:var(--m-pozo);color:var(--tx);font:inherit;font-size:23px}
+.uber-mes button:disabled{opacity:.35}
+.uber-mes b{font-size:15px;text-transform:capitalize}
+.uber-fact{display:grid;gap:4px}.uber-fact small,.uber-fact span{color:var(--mut);font-size:14px}
+.uber-fact strong{font-size:clamp(30px,9vw,38px);font-weight:800;letter-spacing:-.04em;color:var(--m-verde);line-height:1.2;overflow-wrap:anywhere}
+.uber-fact span{font-size:13px}
+.uber-bar{height:9px;border-radius:9px;background:var(--m-pozo);overflow:hidden;margin-top:12px}
+.uber-bar i{display:block;background:var(--m-verde);height:100%;border-radius:9px}
+.uber-meta{margin-top:9px;font-size:13px;color:var(--mut)}
+.uber-meta b{color:var(--m-verde);text-align:right}
+.uber-plataforma,.uber-box,.uber-sal>div{display:grid;align-content:start;gap:8px;min-width:0;padding:16px;border-radius:24px;background:var(--m-ficha)}
+.uber-plataforma .uber-account{display:flex;align-items:center;gap:8px}
+.uber-logo{flex:none;width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff}
+.uber-logo.u{background:#101113;border:1px solid #41464a}.uber-logo.c{background:#5e3a9d}
+.uber-plataforma b{font-size:15px;color:var(--tx)}
+.uber-plataforma strong,.uber-box b,.uber-sal b{font-size:clamp(20px,5.6vw,25px);font-weight:800;letter-spacing:-.035em;color:var(--tx);overflow-wrap:anywhere}
+.uber-plataforma small,.uber-box small,.uber-sal small,.uber-sal span{font-size:13px;color:var(--mut);line-height:1.35}
+.uber-box{background:var(--m-pozo);padding:14px;border-radius:17px}
+.uber-sal>div{gap:7px;min-height:132px}
+.uber-sal b.uber-green{color:var(--m-verde)}
+.uber-total{padding:18px;border-radius:24px;background:var(--m-ficha);display:grid;gap:5px}
+.uber-total span{font-size:14px;color:var(--mut)}.uber-total strong{font-size:25px;color:var(--tx);letter-spacing:-.03em}
+.uber-screen .uber-nota,.uber-dialog .uber-nota{color:var(--mut);font-size:13px;line-height:1.45;display:block;margin:0}
+.uber-hist-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.uber-hist-res span{background:var(--m-ficha);padding:12px 6px;border-radius:18px;color:var(--mut);font-size:12px;text-align:center;line-height:1.35}
+.uber-hist-res b{display:block;font-size:19px;color:var(--tx);font-weight:800;letter-spacing:-.025em;margin-bottom:3px}
+.uber-hfila{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--m-ficha);color:var(--tx);border:0;border-radius:24px;padding:15px 16px;text-align:left;font:inherit}
+.uber-hfila>span{display:grid;gap:4px;flex:1;min-width:0}.uber-hfila small{font-size:13px;color:var(--mut)}.uber-hfila>b{font-size:16px;color:var(--m-verde);white-space:nowrap}.uber-hfila i{font-style:normal;color:var(--mut)}
+.uber-dialog{width:min(calc(100vw - 24px),480px);max-width:480px;max-height:88dvh;background:var(--m-hoja);color:var(--tx);border:1px solid var(--m-borde);border-radius:28px;padding:18px;overflow:auto;box-shadow:0 20px 70px #0009}
+.uber-dialog::backdrop{background:#000a}
+.uber-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.uber-x{display:grid;place-items:center;background:var(--m-ficha);color:var(--tx);border:0;width:42px;height:42px;flex:none;border-radius:50%;font-size:26px}
+.uber-campo{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:600;color:var(--mut);min-width:0}
+.uber-campo input{display:block;min-width:0;width:100%;min-height:49px;color-scheme:dark;background:var(--m-pozo);color:var(--tx);border:1px solid var(--m-borde);border-radius:16px;padding:11px;font:inherit;font-size:15px;font-weight:500}
+.uber-entrada{background:var(--m-ficha);border-radius:24px;padding:16px;margin:12px 0}
+.uber-entrada h3{margin:0;font-size:16px;color:var(--tx)}
+.uber-foto{display:grid;gap:8px;color:var(--mut);font-size:13px;margin:8px 0;cursor:pointer}
+.uber-foto input{max-width:100%;min-width:0;font:inherit;font-size:12px}
+.uber-foto input::file-selector-button{background:var(--m-pozo);color:var(--tx);border:1px solid var(--m-borde);padding:9px 10px;border-radius:99px;font:inherit}
+.uber-foto img{display:block;max-height:140px;max-width:100%;border-radius:12px;margin-top:4px}.uber-foto img[hidden]{display:none}
+.uber-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mut);margin:14px 0;line-height:1.45}.uber-check input{flex:none;accent-color:var(--m-verde);width:18px;height:18px}
+.uber-prev-total{background:var(--m-ficha);border-radius:24px;padding:18px;display:grid;gap:4px;margin:14px 0}.uber-prev-total span,.uber-prev-total small{font-size:13px;color:var(--mut)}.uber-prev-total strong{font-size:32px;color:var(--m-verde);letter-spacing:-.03em}
+.uber-dialog #uberError{color:var(--mal-t);font-size:13px;margin:6px 0;line-height:1.4}.uber-dialog #uberError:empty{display:none}.uber-dialog .principal{margin-top:8px}
+@media(max-width:350px){.uber-jornada,.uber-panel,.uber-pend,.uber-plataforma,.uber-sal>div{padding:13px}.uber-dos,.uber-sal{gap:8px}.uber-btn{font-size:13px}.uber-live{font-size:11px}.uber-meta{font-size:12px}.uber-box b{font-size:20px}}
+
+/* Botones centrados, mismo contraste y alineación de Tramo. */
+html.midnight #app .uber-btn,html.midnight .uber-dialog .uber-btn{display:grid;place-items:center;align-content:center;text-align:center;padding:11px 8px;line-height:1.2}
+html.midnight #app .uber-btn.principal,html.midnight .uber-dialog .uber-btn.principal{background:var(--m-naranja);color:#14171a!important}
+html.midnight #app .uber-btn.secundario,html.midnight .uber-dialog .uber-btn.secundario{color:var(--tx)!important}
